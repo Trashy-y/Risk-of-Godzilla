@@ -120,7 +120,7 @@ public sealed class RendingClaws : RiftmawSkill
     {
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
-        Reactor.Rig.Pose(strike == 2 ? KaijuAction.Bite : KaijuAction.Claw, progress, strike == 1);
+        Reactor.Rig.Pose(strike == 2 ? KaijuAction.Bite : KaijuAction.Claw, progress, 1f / duration, strike == 1);
         SetMovement(inputBank.moveVector * 0.76f, Facing);
         if (!hit && progress >= 0.42f)
         {
@@ -155,7 +155,7 @@ public sealed class TailSweep : RiftmawSkill
     {
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
-        Reactor.Rig.Pose(KaijuAction.Tail, progress);
+        Reactor.Rig.Pose(KaijuAction.Tail, progress, 1f / duration);
         SetMovement(inputBank.moveVector * 0.5f, Facing);
         if (!hit && progress >= 0.47f)
         {
@@ -221,7 +221,7 @@ public sealed class SeismicStomp : RiftmawSkill
 
         SetMovement(Vector3.zero, travel);
         float recovery = Mathf.Clamp01((fixedAge - landedAt) / 0.41f);
-        Reactor.Rig.Pose(KaijuAction.Stomp, 0.5f + recovery * 0.5f);
+        Reactor.Rig.Pose(KaijuAction.Stomp, 0.5f + recovery * 0.5f, 0.5f / 0.41f);
         if (isAuthority && recovery >= 1f)
             outer.SetNextStateToMain();
     }
@@ -248,7 +248,7 @@ public sealed class AtomicBreath : RiftmawSkill
 
         if (fixedAge < Charge)
         {
-            Reactor.Rig.Pose(KaijuAction.Charge, fixedAge / Charge);
+            Reactor.Rig.Pose(KaijuAction.Charge, fixedAge / Charge, 1f / Charge);
             return;
         }
         if (fireTime < 0f)
@@ -258,7 +258,7 @@ public sealed class AtomicBreath : RiftmawSkill
             channel = 0.6f + 2f * Reactor.Discharge();
         }
 
-        Reactor.Rig.Pose(KaijuAction.Beam, Mathf.Clamp01((fixedAge - fireTime) / channel));
+        Reactor.Rig.Pose(KaijuAction.Beam, Mathf.Clamp01((fixedAge - fireTime) / channel), 1f / channel);
         Vector3 target = aim.GetPoint(Range);
         if (Physics.Raycast(aim, out var sightHit, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
             target = sightHit.point;
