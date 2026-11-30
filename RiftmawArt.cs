@@ -62,6 +62,12 @@ public sealed class RiftmawRig : MonoBehaviour
         Beam.enabled = BeamCore.enabled = true;
     }
 
+    internal void AttackImpact(float strength)
+    {
+        ShakeEmitter.CreateSimpleShakeEmitter(transform.position + Vector3.up, new Wave { amplitude = strength, frequency = 8f },
+            0.16f, 11f, true);
+    }
+
     internal void Shockwave(Vector3 position, float radius)
     {
         var impact = new GameObject("Riftmaw Stomp");
@@ -142,11 +148,19 @@ public sealed class RiftmawRig : MonoBehaviour
 
         float phase = Mathf.Clamp01(progress + Mathf.Max(0f, Time.time - Time.fixedTime) * progressRate);
         float cycle = gait * Mathf.PI * 2f;
-        float step = Mathf.Sin(cycle - 0.2f) * stride;
-        float shoulder = Mathf.Sin(cycle - 1.12f) * stride;
+        float attackBlend = action switch
+        {
+            KaijuAction.Idle => 0f,
+            KaijuAction.Charge => Ease(0f, 0.28f, phase),
+            KaijuAction.Beam => 1f,
+            _ => Ease(0f, 0.15f, phase) * (1f - Ease(0.73f, 1f, phase))
+        };
+        float gaitWeight = stride * (1f - 0.72f * attackBlend);
+        float step = Mathf.Sin(cycle - 0.2f) * gaitWeight;
+        float shoulder = Mathf.Sin(cycle - 1.12f) * gaitWeight;
         float idle = Time.time * 1.18f;
         float breath = Mathf.Sin(idle);
-        float height = stride * (-0.142f - 0.037f * Mathf.Cos(cycle * 2f - 0.46f)) +
+        float height = gaitWeight * (-0.142f - 0.037f * Mathf.Cos(cycle * 2f - 0.46f)) +
             breath * 0.017f - 0.075f * footImpact;
         float travel = (0.10f + 0.036f * Mathf.Sin(cycle * 2f - 0.7f)) * stride;
         float lateral = -step * 0.15f;
@@ -156,14 +170,19 @@ public sealed class RiftmawRig : MonoBehaviour
         var rightArm = new Vector3(shoulder * 12f + 8f * stride, -step * 5f, 6f * stride);
         float leftElbow = -8f - 13f * Mathf.Max(0f, shoulder);
         float rightElbow = -8f + 13f * Mathf.Min(0f, shoulder);
-        torso.x += -8f * air + 13f * landing;
-        head.x += 5f * air - 9f * landing;
-        height += 0.08f * air - 0.22f * landing;
+        float leftForearmTurn = 0f, rightForearmTurn = 0f;
+        float landResponse = action == KaijuAction.Stomp ? 0.3f * landing : landing;
+        torso.x += -8f * air + 13f * landResponse;
+        head.x += 5f * air - 9f * landResponse;
+        height += 0.08f * air - 0.22f * landResponse;
         leftArm.x -= 11f * air;
         rightArm.x -= 11f * air;
         float jaw = Body ? -18f + breath * 1.3f : 0f;
-        float tailStrike = 0f;
-        float footTravel = 0f;
+        Vector3 leftFoot = Vector3.zero, rightFoot = Vector3.zero;
+        float leftToe = 0f, rightToe = 0f;
+        float hipTwist = 0.22f;
+        float planted = 1f - Ease(0.55f, 3.2f, speed);
+        float tailCounter = 0f, tailLift = 0f;
         float heat = reactor ? reactor.Heat / 100f : 0f;
         float ignition = 0f;
 
@@ -171,108 +190,175 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             case KaijuAction.Claw:
             {
-                StrikePhases(phase, 0.24f, 0.42f, 0.62f, out float wind, out float strike);
+                const float contact = RendingClaws.Contact;
+                StrikePhases(phase, 0.25f, contact, 0.61f, out float wind, out float strike);
+                float extension = Ease(0.30f, contact + 0.02f, phase) * (1f - Ease(0.62f, 0.86f, phase));
+                float carry = Pulse(phase - contact, 0.15f, 0.45f);
                 float side = mirrored ? -1f : 1f;
-                torso.y += side * (24f * wind - 39f * strike);
-                torso.x += -7f * wind + 14f * strike;
-                head.y -= torso.y * 0.68f;
-                travel += -0.08f * wind + 0.18f * strike;
-                height -= 0.065f * wind + 0.15f * strike;
-                lateral -= side * (0.09f * wind - 0.16f * strike);
-                var swipe = new Vector3(-30f * wind - 63f * strike, side * (24f * wind - 36f * strike),
-                    side * (-26f * wind + 38f * strike));
+                hipTwist = 0.38f;
+                torso += new Vector3(-5f * wind + 19f * strike, side * (31f * wind - 34f * strike - 18f * carry),
+                    side * (10f * wind - 14f * strike));
+                head += new Vector3(3f * wind - 9f * strike, -0.79f * torso.y, -0.6f * torso.z);
+                travel += -0.12f * wind + 0.24f * strike;
+                height -= 0.115f * wind + 0.19f * strike;
+                lateral += side * (0.13f * wind - 0.23f * strike);
+                jaw += 5f * wind + 9f * carry;
+                tailCounter = side * (-10f * wind + 15f * strike);
+                var swipe = new Vector3(12f * wind - 83f * extension + 19f * carry,
+                    side * (28f * wind - 32f * strike - 21f * carry), side * (-36f * wind + 44f * strike + 16f * carry));
+                var brace = new Vector3(-21f * wind + 34f * strike, side * -14f * strike, side * -16f * strike);
+                float placement = Ease(0.10f, contact, phase) * (1f - Ease(0.64f, 0.99f, phase));
+                float lift = 0.085f * Pulse(phase, 0.23f, contact) + 0.045f * Pulse(phase - 0.62f, 0.17f, 0.38f);
+                var stepIntoStrike = new Vector3(-side * 0.045f * placement, lift, 0.12f * placement) * planted;
                 if (mirrored)
                 {
                     rightArm += swipe;
-                    rightElbow -= 43f * wind + 10f * strike;
-                    leftArm.x += 15f * strike;
+                    rightElbow += -56f * wind + 16f * extension - 22f * carry;
+                    rightForearmTurn = -17f * wind + 27f * carry;
+                    leftArm += brace;
+                    leftElbow -= 22f * wind;
+                    rightFoot = stepIntoStrike;
+                    leftToe = -17f * strike * planted;
                 }
                 else
                 {
                     leftArm += swipe;
-                    leftElbow -= 43f * wind + 10f * strike;
-                    rightArm.x += 15f * strike;
+                    leftElbow += -56f * wind + 16f * extension - 22f * carry;
+                    leftForearmTurn = 17f * wind - 27f * carry;
+                    rightArm += brace;
+                    rightElbow -= 22f * wind;
+                    leftFoot = stepIntoStrike;
+                    rightToe = 17f * strike * planted;
                 }
                 break;
             }
             case KaijuAction.Bite:
             {
-                StrikePhases(phase, 0.30f, 0.42f, 0.52f, out float open, out float snap);
-                torso.x += -11f * open + 17f * snap;
-                head.x += -16f * open + 13f * snap;
-                jaw += 28f * open - 3f * snap;
-                travel += -0.09f * open + 0.19f * snap;
-                leftArm.x += 18f * snap;
-                rightArm.x += 18f * snap;
+                const float contact = RendingClaws.Contact;
+                StrikePhases(phase, 0.32f, contact, 0.57f, out float recoil, out float thrust);
+                float mouthOpen = Ease(0.08f, 0.28f, phase) * (1f - Ease(0.345f, contact, phase));
+                float recoilAfterBite = Pulse(phase - contact, 0.15f, 0.51f);
+                torso += new Vector3(-13f * recoil + 26f * thrust - 6f * recoilAfterBite, -8f * recoil + 6f * thrust,
+                    -6f * recoil + 4f * thrust);
+                head += new Vector3(-15f * recoil + 11f * thrust - 8f * recoilAfterBite, -torso.y * 0.85f, -torso.z * 0.65f);
+                jaw += 29f * mouthOpen - 4.5f * thrust + 7f * recoilAfterBite;
+                travel += -0.14f * recoil + 0.29f * thrust;
+                height -= 0.12f * recoil + 0.23f * thrust;
+                leftArm += new Vector3(-25f * recoil + 35f * thrust, 0f, -15f * thrust);
+                rightArm += new Vector3(-25f * recoil + 35f * thrust, 0f, 15f * thrust);
+                leftElbow -= 25f * recoil + 11f * recoilAfterBite;
+                rightElbow -= 25f * recoil + 11f * recoilAfterBite;
+                leftFoot = new Vector3(0f, 0.1f * Pulse(phase, 0.27f, contact), 0.16f * thrust) * planted;
+                rightToe = 13f * thrust * planted;
+                tailLift = -3f * recoil + 5f * thrust;
                 break;
             }
             case KaijuAction.Tail:
             {
-                StrikePhases(phase, 0.31f, 0.47f, 0.74f, out float wind, out tailStrike);
-                torso.y += 28f * wind - 43f * tailStrike;
-                torso.z += -8f * wind + 10f * tailStrike;
-                head.y -= torso.y * 0.58f;
-                height -= 0.15f * wind + 0.22f * tailStrike;
-                lateral += 0.14f * wind - 0.19f * tailStrike;
-                leftArm.z -= 19f * tailStrike;
-                rightArm.z += 19f * tailStrike;
+                const float contact = TailSweep.Contact;
+                StrikePhases(phase, 0.32f, contact, 0.68f, out float wind, out float strike);
+                float carry = Pulse(phase - contact, 0.17f, 0.49f);
+                hipTwist = 0.74f;
+                torso += new Vector3(8f * wind + 14f * strike, 38f * wind - 48f * strike - 19f * carry,
+                    -13f * wind + 17f * strike);
+                head += new Vector3(-6f * strike, -torso.y * 0.58f, -torso.z * 0.7f);
+                height -= 0.21f * wind + 0.24f * strike;
+                lateral += 0.19f * wind - 0.25f * strike;
+                travel += 0.10f * strike;
+                leftArm += new Vector3(-36f * wind + 29f * strike, 15f * wind, -27f * strike);
+                rightArm += new Vector3(26f * wind - 35f * strike, -20f * strike, 29f * wind + 18f * strike);
+                leftElbow -= 27f * wind;
+                rightElbow -= 28f * strike;
+                jaw += 8f * strike + 5f * carry;
+                rightFoot = new Vector3(0.13f * wind, 0.105f * Pulse(phase, 0.21f, 0.34f), -0.12f * wind) * planted;
+                leftToe = (-13f * wind - 32f * strike) * planted;
+                rightToe = (20f * wind - 20f * carry) * planted;
                 break;
             }
             case KaijuAction.Stomp:
             {
-                StrikePhases(phase, 0.38f, 0.54f, 0.65f, out float approach, out float impact);
-                height += (grounded ? 0.01f : 0.12f) * approach - 0.34f * impact;
-                torso.x += -10f * approach + 24f * impact;
-                head.x -= 16f * impact;
-                leftArm.x += 31f * approach - 15f * impact;
-                rightArm.x += 31f * approach - 15f * impact;
-                footTravel = 0.15f * approach;
+                const float contact = SeismicStomp.Contact;
+                float gather = Pulse(phase, 0.15f, 0.36f);
+                float plant = Ease(0.33f, contact + 0.055f, phase);
+                float hold = 1f - Ease(0.62f, 0.98f, phase);
+                float approach = Ease(0.06f, 0.28f, phase) * (1f - plant);
+                float impact = plant * hold;
+                float lift = Pulse(phase - 0.07f, 0.235f, contact - 0.07f);
+                height += -0.13f * gather + 0.06f * approach - 0.43f * impact;
+                travel += -0.09f * gather + 0.21f * impact;
+                lateral += 0.11f * approach - 0.10f * impact;
+                torso += new Vector3(14f * gather - 14f * approach + 28f * impact, 9f * approach - 5f * impact,
+                    -8f * approach + 7f * impact);
+                head += new Vector3(8f * approach - 18f * impact, -torso.y * 0.75f, -torso.z * 0.62f);
+                leftArm += new Vector3(33f * approach - 35f * impact, 0f, -15f * impact);
+                rightArm += new Vector3(39f * approach - 28f * impact, 0f, 18f * impact);
+                leftElbow -= 19f * approach + 23f * impact;
+                rightElbow -= 23f * approach + 18f * impact;
+                leftFoot = new Vector3(-0.10f * impact, 0.05f * lift, -0.08f * approach);
+                float replant = Pulse(phase - 0.64f, 0.15f, 0.36f);
+                rightFoot = new Vector3(0.11f * impact, 0.30f * lift + 0.075f * replant, 0.27f * Ease(0.1f, contact, phase) * hold);
+                leftToe = -11f * impact;
+                rightToe = 13f * approach + 9f * impact;
+                jaw += 14f * impact;
+                tailLift = 3f * approach - 7f * impact;
                 break;
             }
             case KaijuAction.Charge:
             case KaijuAction.Beam:
             {
                 bool charging = action == KaijuAction.Charge;
-                float brace = charging ? Ease(0f, 0.65f, phase) : 1f - 0.34f * Ease(0.80f, 1f, phase);
-                float kick = charging ? 0f : Pulse(phase, 0.065f, 0.38f);
-                float aimUp = Body ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.8f)) * Mathf.Rad2Deg : 0f;
-                torso.x += -7f * brace - 12f * kick;
-                head.x += (-aimUp - torso.x) * brace - (charging ? 11f * Pulse(phase, 0.57f, 1f) : 0f);
-                jaw = Mathf.Lerp(jaw, 9f, charging ? Ease(0.35f, 1f, phase) : brace);
-                height -= 0.105f * brace + 0.065f * kick;
-                travel -= 0.10f * brace + 0.10f * kick;
-                leftArm.x += 15f * brace;
-                rightArm.x += 15f * brace;
-                leftElbow -= 12f * brace;
-                rightElbow -= 12f * brace;
-                ignition = charging ? Ease(0.05f, 1f, phase) : 1f - Ease(0.91f, 1f, phase) * 0.36f;
+                float elapsed = progressRate > 0f ? phase / progressRate : 0f;
+                float unload = charging || progressRate <= 0f ? 0f : 1f - Ease(0f, 0.24f, (1f - phase) / progressRate);
+                float brace = charging ? Ease(0f, 0.69f, phase) : 1f - 0.32f * unload;
+                float gather = charging ? Pulse(phase - 0.06f, 0.49f, 0.94f) : 0f;
+                float kick = charging ? 0f : Pulse(elapsed, 0.047f, 0.26f);
+                float aimUp = Body && Body.inputBank
+                    ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.8f)) * Mathf.Rad2Deg : 0f;
+                torso.x += -9f * brace + 11f * gather - 16f * kick;
+                head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + 19f * gather - 7f * kick;
+                head.y -= torso.y * 0.62f * brace;
+                head.z -= torso.z * 0.72f * brace;
+                jaw = Mathf.Lerp(jaw, 10f + 3f * kick, charging ? Ease(0.34f, 1f, phase) : 1f - 0.25f * unload);
+                height -= 0.15f * brace + 0.12f * gather + 0.12f * kick;
+                travel -= 0.10f * brace + 0.13f * gather + 0.17f * kick;
+                leftArm += new Vector3(22f * brace - 34f * gather + 13f * kick, -8f * brace, -14f * brace);
+                rightArm += new Vector3(22f * brace - 34f * gather + 13f * kick, 8f * brace, 14f * brace);
+                leftElbow -= 25f * brace + 23f * gather;
+                rightElbow -= 25f * brace + 23f * gather;
+                leftFoot = new Vector3(-0.08f * brace, 0f, 0.09f * brace);
+                rightFoot = new Vector3(0.08f * brace, 0f, -0.13f * brace);
+                leftToe = -12f * brace;
+                rightToe = 14f * brace;
+                tailLift = 2f * gather - 5f * kick;
+                ignition = charging ? Ease(0.05f, 1f, phase) : (1f - 0.32f * unload);
                 break;
             }
         }
 
-        Torso.localPosition = Vector3.Lerp(Torso.localPosition, TorsoRestPosition + new Vector3(lateral, height, travel), response);
-        float twistAtHips = action == KaijuAction.Tail ? 0.64f : 0.22f;
-        var pelvis = new Vector3(torso.x * 0.36f, torso.y * twistAtHips - step * 4f, torso.z * 0.42f);
-        Rotate(Torso, pelvis, 1f - Mathf.Exp(-dt * 24f));
+        float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 45f), attackBlend);
+        Torso.localPosition = Vector3.Lerp(Torso.localPosition, TorsoRestPosition + new Vector3(lateral, height, travel), bodyResponse);
+        var pelvis = new Vector3(torso.x * 0.36f, torso.y * hipTwist - step * 4f, torso.z * 0.42f);
+        Rotate(Torso, pelvis, 1f - Mathf.Exp(-dt * Mathf.Lerp(24f, 39f, attackBlend)));
         Quaternion chestPose = Quaternion.Inverse(Torso.localRotation) * Quaternion.Euler(torso);
-        Chest.localRotation = Quaternion.Slerp(Chest.localRotation, chestPose, response);
-        Rotate(Head, head, response);
-        Rotate(Jaw, new Vector3(jaw, 0f, 0f), response);
-        Rotate(LeftArm, leftArm, response);
-        Rotate(RightArm, rightArm, response);
-        Rotate(LeftElbow, new Vector3(leftElbow, 0f, 0f), response);
-        Rotate(RightElbow, new Vector3(rightElbow, 0f, 0f), response);
+        Chest.localRotation = Quaternion.Slerp(Chest.localRotation, chestPose, bodyResponse);
+        float strikeResponse = 1f - Mathf.Exp(-dt * Mathf.Lerp(32f, 62f, attackBlend));
+        Rotate(Head, head, strikeResponse);
+        Rotate(Jaw, new Vector3(jaw, 0f, 0f), strikeResponse);
+        Rotate(LeftArm, leftArm, strikeResponse);
+        Rotate(RightArm, rightArm, strikeResponse);
+        Rotate(LeftElbow, new Vector3(leftElbow, leftForearmTurn, 0f), strikeResponse);
+        Rotate(RightElbow, new Vector3(rightElbow, rightForearmTurn, 0f), strikeResponse);
 
         float tuck = Mathf.Lerp(0.13f, 0.28f, Mathf.InverseLerp(-12f, 9f, velocity.y));
         Vector3 lead = Vector3.ClampMagnitude(move * 0.19f, 0.96f);
         bool leftContact = leftLeg.Plant(gait, stepping, teleported, grounded, lead, yaw, stride, air,
-            tuck, footTravel, motion, Body);
+            tuck, leftFoot, leftToe, motion, Body);
         bool rightContact = rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), stepping, teleported, grounded, lead, yaw,
-            stride, air, tuck * 0.8f, footTravel, motion, Body);
-        if (Body && stride > 0.28f && (leftContact || rightContact))
+            stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body);
+        if (Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
-        AnimateTail(dt, phase, cycle, idle, ignition);
+        AnimateTail(dt, phase, cycle, idle, ignition, tailCounter, tailLift);
 
         glow ??= new MaterialPropertyBlock();
         float brightness = Mathf.Lerp(0.025f, 2.9f, Mathf.Max(heat * heat, ignition));
@@ -286,7 +372,7 @@ public sealed class RiftmawRig : MonoBehaviour
         }
     }
 
-    private void AnimateTail(float dt, float phase, float cycle, float idle, float ignition)
+    private void AnimateTail(float dt, float phase, float cycle, float idle, float ignition, float counter, float lift)
     {
         if (action == KaijuAction.Tail)
         {
@@ -311,14 +397,15 @@ public sealed class RiftmawRig : MonoBehaviour
                 + inertia.z * 1.1f - ignition * 0.8f - landing * 1.8f * Mathf.Sin(distance * 3.8f);
             float roll = -turn * Mathf.Lerp(1.5f, 0.3f, distance);
 
-            float localPhase = sweepPhase - distance * 0.18f;
-            StrikePhases(localPhase, 0.28f, 0.46f, 0.66f, out float coil, out float whip);
-            float rebound = Pulse(localPhase - 0.66f, 0.13f, 0.37f) * distance;
+            float localPhase = sweepPhase - distance * 0.19f;
+            StrikePhases(localPhase, 0.27f, TailSweep.Contact - 0.06f, 0.64f, out float coil, out float whip);
+            float rebound = Pulse(localPhase - 0.61f, 0.16f, 0.39f) * distance;
             // Lead with the hips, then open the hooked end and let it snap back during recovery.
             float baseWeight = 1f - Ease(0f, 0.32f, distance);
-            yaw += (24f * baseWeight - 3.8f * distance) * coil
-                + (-32f * baseWeight + 11f * Ease(0.08f, 0.82f, distance)) * whip - rebound * 6.3f;
-            pitch += 2.3f * coil + (3.1f - distance * 1.65f) * whip - rebound * 1.2f;
+            yaw += counter * (0.12f + 0.7f * baseWeight) + (28f * baseWeight - 4.4f * distance) * coil
+                + (-37f * baseWeight + 14f * Ease(0.08f, 0.82f, distance)) * whip - rebound * 8.4f;
+            pitch += lift * (0.13f + 0.60f * baseWeight) + 2.1f * coil + (4.5f - distance * 2.2f) * whip
+                - rebound * 2.5f;
             roll += 2.4f * (coil - whip) * (1f - distance);
 
             Vector3 target = new Vector3(pitch, yaw, roll);
@@ -370,6 +457,8 @@ internal sealed class RiftmawLeg
     private readonly float thigh, shin;
     private Vector3 anchor, target, swingStart, touchdown;
     private Quaternion anchorRotation, footRotation, swingRotation, touchdownRotation;
+    private Vector3 attackOffset;
+    private float attackToe;
     private bool wasGrounded, wasSwinging;
 
     internal RiftmawLeg(Transform root, Transform hip, Transform knee, Transform ankle)
@@ -390,14 +479,14 @@ internal sealed class RiftmawLeg
     }
 
     internal bool Plant(float phase, bool stepping, bool reset, bool grounded, Vector3 lead, float yaw, float stride,
-        float air, float tuck, float lunge, float settle, CharacterBody body)
+        float air, float tuck, Vector3 strikeOffset, float toe, float settle, CharacterBody body)
     {
         Vector3 neutral = root.TransformPoint(restFoot);
         bool swing = grounded && stepping && phase >= Contact;
         bool planted = grounded && wasGrounded && wasSwinging && !swing && stepping && !reset;
         if (!grounded)
         {
-            target = root.TransformPoint(restFoot + new Vector3(0f, tuck * air, lunge - 0.14f * air));
+            target = root.TransformPoint(restFoot + new Vector3(0f, tuck * air, -0.14f * air));
             footRotation = root.rotation * Quaternion.Euler(24f * air, 0f, 0f);
         }
         else
@@ -451,7 +540,14 @@ internal sealed class RiftmawLeg
 
         wasSwinging = swing;
         wasGrounded = grounded;
-        Solve(target, footRotation);
+        // Keep the normal gait anchor intact underneath the attack pose.
+        float strikeResponse = 1f - Mathf.Exp(-Time.deltaTime * 65f);
+        attackOffset = Vector3.Lerp(attackOffset, strikeOffset, strikeResponse);
+        attackToe = Mathf.Lerp(attackToe, toe, strikeResponse);
+        Vector3 horizontal = root.TransformVector(new Vector3(attackOffset.x, 0f, attackOffset.z));
+        Vector3 up = grounded ? footRotation * Vector3.up : Vector3.up;
+        Vector3 offset = Vector3.ProjectOnPlane(horizontal, up) + Vector3.up * (attackOffset.y * root.lossyScale.y);
+        Solve(target + offset, Quaternion.AngleAxis(attackToe, up) * footRotation);
         return planted;
     }
 
