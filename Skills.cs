@@ -266,6 +266,8 @@ public sealed class SeismicStomp : RiftmawSkill
 
 public sealed class AtomicBreath : RiftmawSkill
 {
+    internal const float DamagePerTick = 1.12f;
+    internal const float SkywardDamage = 1.70f;
     private const float Charge = 0.68f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
@@ -322,7 +324,7 @@ public sealed class AtomicBreath : RiftmawSkill
             {
                 nextTick += SkywardPulseInterval;
                 if (isAuthority)
-                    Blast(characterBody.corePosition, SkywardRadius, 1.8f, 0.35f, 75f, DamageType.Generic);
+                    Blast(characterBody.corePosition, SkywardRadius, SkywardDamage, 0.35f, 75f, DamageType.Generic);
             }
             if (isAuthority && fixedAge >= fireTime + channel)
                 outer.SetNextStateToMain();
@@ -352,7 +354,7 @@ public sealed class AtomicBreath : RiftmawSkill
                 origin = origin,
                 aimVector = direction,
                 bulletCount = 1,
-                damage = damageStat * 1.2f,
+                damage = damageStat * DamagePerTick,
                 damageType = new DamageTypeCombo(DamageType.Generic, DamageTypeExtended.Generic, DamageSource.Special),
                 procCoefficient = 0.35f,
                 isCrit = RollCrit(),
@@ -490,6 +492,9 @@ public sealed class FlyingDropkick : RiftmawSkill
 
 public sealed class AtomicBlast : RiftmawSkill
 {
+    internal const float MinimumDamage = 9f;
+    internal const float PartialHeatCeiling = 16f;
+    internal const float FullHeatDamage = 20.5f;
     private const float Charge = 1.14f;
     internal const float FlashDuration = 0.17f;
     private const float Recovery = 0.58f;
@@ -536,7 +541,8 @@ public sealed class AtomicBlast : RiftmawSkill
             FindImpact(new Ray(origin, direction), out target, out Vector3 normal);
             float radius = fullHeat ? 24f : Mathf.Lerp(12.5f, 20f, heat);
             if (isAuthority)
-                Blast(target + normal * 0.38f, radius, fullHeat ? 24f : Mathf.Lerp(9.5f, 17.5f, heat), 1f,
+                Blast(target + normal * 0.38f, radius,
+                    fullHeat ? FullHeatDamage : Mathf.Lerp(MinimumDamage, PartialHeatCeiling, heat), 1f,
                     fullHeat ? 350f : 1050f, DamageType.Generic);
             Reactor.Rig.AtomicDetonation(target, normal, radius, heat, fullHeat, GetTeam());
         }

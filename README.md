@@ -9,8 +9,12 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Utility alternate | Flying Dropkick | Launch feet-first and stun enemies on impact or landing for 640% damage. Build Heat on hit. 9-second cooldown. |
-| Special | Atomic Breath | Aim a piercing beam below full Heat. At 100% Heat, Godzilla fires upward for 3.8 seconds and pulses for 180% damage within 16 meters. Firing empties the meter. |
-| Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 950% to 1750% damage. At 100% Heat, the impact deals 2400% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
+| Special | Atomic Breath | Aim a piercing beam for 112% damage per tick below full Heat. At 100% Heat, Godzilla fires upward for 3.8 seconds and pulses for 170% damage within 16 meters. Firing empties the meter. |
+| Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 900% to 1600% damage. At 100% Heat, the impact deals 2050% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
+
+## Version 0.28.0
+
+Godzilla starts with 240 health, 15 armor, 15 damage, and 4.9 m/s movement speed. He gains 54 health and 3 damage per level. The higher base damage strengthens melee, and the specials use lower damage coefficients to keep beam damage in line and bring down the full-Heat blast's burst.
 
 ## Version 0.27.0
 

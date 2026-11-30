@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.27.0")]
+[BepInPlugin(Guid, "Godzilla", "0.28.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -83,9 +83,9 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = "Fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. At 100% Heat, fire straight up and pulse around Godzilla for <style=cIsDamage>180% damage per pulse</style> within 16 meters.",
+        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% damage per tick</style>. At 100% Heat, fire straight up and pulse around Godzilla for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
-        ["BLAST_DESC"] = "Spend your Heat on an impact explosion for <style=cIsDamage>950% to 1750% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>2400% damage</style> mushroom cloud and an expanding knockback wave.",
+        ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
         ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Launch feet-first in your movement direction. Impact or landing deals <style=cIsDamage>640% damage</style> and builds Heat on hit."
     };
@@ -122,14 +122,14 @@ internal sealed class RiftmawContent : IContentPackProvider
         var body = prefab.GetComponent<CharacterBody>();
         body.baseNameToken = Prefix + "NAME";
         body.subtitleNameToken = Prefix + "SUBTITLE";
-        body.baseMaxHealth = 220f;
-        body.levelMaxHealth = 48f;
-        body.baseArmor = 20f;
+        body.baseMaxHealth = 240f;
+        body.levelMaxHealth = 54f;
+        body.baseArmor = 15f;
         body.baseMoveSpeed = BaseMoveSpeed;
         body.baseAcceleration = 33f;
         body.sprintingSpeedMultiplier = 1.43f;
-        body.baseDamage = 14f;
-        body.levelDamage = 2.8f;
+        body.baseDamage = 15f;
+        body.levelDamage = 3f;
         body.portraitIcon = RiftmawArt.Icon("Portrait").texture;
 
         var motor = prefab.GetComponent<CharacterMotor>();
