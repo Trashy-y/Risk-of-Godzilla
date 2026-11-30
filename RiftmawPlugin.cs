@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.3.0")]
+[BepInPlugin(Guid, "Riftmaw", "0.4.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -145,7 +145,8 @@ internal sealed class RiftmawContent : IContentPackProvider
         reactor.Rig = rig;
 
         var characterModel = model.GetComponent<CharacterModel>();
-        characterModel.baseRendererInfos = rig.GetComponentsInChildren<MeshRenderer>(true)
+        characterModel.baseRendererInfos = rig.GetComponentsInChildren<Renderer>(true)
+            .Where(renderer => renderer is MeshRenderer || renderer is SkinnedMeshRenderer)
             .Select(renderer => new CharacterModel.RendererInfo
             {
                 renderer = renderer,
@@ -252,6 +253,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         yield break;
     }
 }
+
 
 
 
