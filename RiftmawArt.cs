@@ -16,6 +16,7 @@ public sealed class RiftmawRig : MonoBehaviour
     public Transform LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle;
     public Renderer[] DorsalRenderers;
     public Vector3 TorsoRestPosition, JawRestPosition;
+    private Vector3 headRestPosition;
     private KaijuAction action;
     private bool mirrored;
     private float progress;
@@ -79,7 +80,8 @@ public sealed class RiftmawRig : MonoBehaviour
     {
         Rotate(Jaw, new Vector3(angle, 0f, 0f), response);
         float closed = 1f - Ease(ClosedJaw, -10f, angle);
-        Jaw.localPosition = Vector3.Lerp(Jaw.localPosition, JawRestPosition + Vector3.forward * (0.026f * closed), response);
+        var seat = new Vector3(0f, 0.004f, -0.027f);
+        Jaw.localPosition = Vector3.Lerp(Jaw.localPosition, JawRestPosition + seat * closed, response);
     }
 
     internal void DrawBeam(Vector3 target, Vector3 hitNormal, float heat)
@@ -147,6 +149,7 @@ public sealed class RiftmawRig : MonoBehaviour
 
     private void Start()
     {
+        headRestPosition = Head.localPosition;
         leftLeg = new RiftmawLeg(transform, LeftHip, LeftKnee, LeftAnkle);
         rightLeg = new RiftmawLeg(transform, RightHip, RightKnee, RightAnkle);
         previousPosition = transform.position;
@@ -265,6 +268,7 @@ public sealed class RiftmawRig : MonoBehaviour
         leftArm.x -= 11f * air;
         rightArm.x -= 11f * air;
         float jaw = ClosedJaw;
+        float headReach = 0f;
         Vector3 leftFoot = Vector3.zero, rightFoot = Vector3.zero;
         float leftToe = 0f, rightToe = 0f;
         float kickSoles = 0f;
@@ -327,21 +331,24 @@ public sealed class RiftmawRig : MonoBehaviour
             case KaijuAction.Bite:
             {
                 const float contact = RendingClaws.BiteContact;
-                StrikePhases(phase, 0.29f, contact - 0.03f, 0.67f, out float recoil, out float thrust);
-                float mouthOpen = Ease(0.12f, 0.32f, phase) * (1f - Ease(contact - 0.075f, contact, phase));
+                StrikePhases(phase, 0.30f, contact, 0.64f, out float recoil, out float thrust);
+                float mouthOpen = Ease(0.13f, 0.335f, phase) * (1f - Ease(contact - 0.072f, contact, phase));
                 float recoilAfterBite = Pulse(phase - contact, 0.20f, 1f - contact);
-                float neckDrive = Ease(0.35f, contact - 0.01f, phase) * (1f - Ease(0.58f, 0.87f, phase));
+                float neckDrive = Ease(0.32f, contact - 0.025f, phase) * (1f - Ease(0.57f, 0.84f, phase));
+                float snap = Ease(contact - 0.09f, contact, phase) * (1f - Ease(contact + 0.07f, 0.80f, phase));
                 float recoilRipple = Pulse(phase - (contact + 0.055f), 0.15f, 0.40f);
-                torso += new Vector3(-13f * recoil + 26f * thrust - 6f * recoilAfterBite, -8f * recoil + 6f * thrust,
-                    -6f * recoil + 4f * thrust);
-                head += new Vector3(-16f * recoil + 17f * neckDrive - 10f * recoilAfterBite, -torso.y * 0.85f, -torso.z * 0.65f);
-                jaw += 38f * mouthOpen;
-                travel += -0.14f * recoil + 0.29f * thrust - 0.065f * recoilRipple;
-                height -= 0.12f * recoil + 0.23f * thrust;
-                leftArm += new Vector3(-25f * recoil + 35f * thrust, 0f, -15f * thrust);
-                rightArm += new Vector3(-25f * recoil + 35f * thrust, 0f, 15f * thrust);
-                leftElbow -= 25f * recoil + 11f * recoilAfterBite;
-                rightElbow -= 25f * recoil + 11f * recoilAfterBite;
+                torso += new Vector3(-10f * recoil + 14f * thrust - 5f * recoilAfterBite, -6f * recoil + 4f * thrust,
+                    -4f * recoil + 3f * thrust);
+                head += new Vector3(-15f * recoil - 8f * neckDrive + 22f * snap - 9f * recoilAfterBite,
+                    -torso.y * 0.85f, -torso.z * 0.65f);
+                headReach = -0.022f * recoil + 0.077f * neckDrive - 0.029f * recoilRipple;
+                jaw += 41f * mouthOpen;
+                travel += -0.11f * recoil + 0.31f * thrust - 0.061f * recoilRipple;
+                height -= 0.105f * recoil + 0.18f * thrust;
+                leftArm += new Vector3(3f * recoil + 16f * thrust, 3f * thrust, -8f * thrust);
+                rightArm += new Vector3(3f * recoil + 16f * thrust, -3f * thrust, 8f * thrust);
+                leftElbow -= 17f * recoil + 17f * thrust + 7f * recoilAfterBite;
+                rightElbow -= 17f * recoil + 17f * thrust + 7f * recoilAfterBite;
                 float footDown = contact - 0.055f;
                 float placement = Ease(0.14f, footDown, phase) * (1f - Ease(0.73f, 1f, phase));
                 float lift = 0.10f * Pulse(phase - 0.10f, 0.20f, footDown - 0.10f)
@@ -491,7 +498,9 @@ public sealed class RiftmawRig : MonoBehaviour
         Chest.localRotation = Quaternion.Slerp(Chest.localRotation, chestPose, bodyResponse);
         float strikeResponse = 1f - Mathf.Exp(-dt * Mathf.Lerp(32f, 62f, attackBlend));
         Rotate(Head, head, strikeResponse);
-        PoseJaw(jaw, 1f - Mathf.Exp(-dt * (action == KaijuAction.Bite ? 57f : 24f)));
+        Head.localPosition = Vector3.Lerp(Head.localPosition, headRestPosition + Vector3.forward * headReach, strikeResponse);
+        float jawResponse = action == KaijuAction.Bite ? 1f : 1f - Mathf.Exp(-dt * 24f);
+        PoseJaw(jaw, jawResponse);
         Rotate(LeftArm, leftArm, strikeResponse);
         Rotate(RightArm, rightArm, strikeResponse);
         Rotate(LeftElbow, new Vector3(leftElbow, leftForearmTurn, 0f), strikeResponse);

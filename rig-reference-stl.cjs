@@ -61,16 +61,16 @@ function weights(point, arm) {
   const tailInfluence = Math.max(tailBase, tailReturn) * (1 - lowerLeg);
 
   const chest = fade(-21, -3, z);
-  const head = fade(6.2, 13.4, z) * (1 - fade(9.1, 15, y));
+  const head = fade(3.5, 13.0, z) * (1 - fade(7.5, 17, y));
   // The opening is already sculpted into the reference. Follow that gap to the jaw hinge.
   const mouthLine = 13.1 + Math.max(0, -y - 3.5) * .16;
-  const jaw = (1 - fade(mouthLine - .7, mouthLine + .75, z)) *
-    (1 - fade(-3.2, 2.7, y)) * fade(7.5, 10, z);
+  const jaw = (1 - fade(mouthLine - .9, mouthLine + .92, z)) *
+    (1 - fade(-5.2, 3.8, y)) * fade(6.1, 10.8, z);
   const leg = Math.max(lowerLeg, (1 - fade(-31, -20, z)) * fade(1.5, 5, ax) *
     (1 - fade(footBoundary, footBoundary + 4, y)));
   const shin = 1 - fade(-40, -30, z);
   const foot = 1 - fade(-46, -41, z);
-  const elbow = 1 - fade(-12.5, -5.5, z);
+  const elbow = 1 - fade(-13.8, -4.2, z);
   // The connected arm surface is already isolated from the hip and flank.
   const limb = (1 - head) * arm;
   const legInfluence = (1 - head) * (1 - arm) * leg;
@@ -97,7 +97,7 @@ function isolateArms(vertices, faces) {
   const collar = [];
   const neighbors = new Map();
   for (const [i, { point: [x, y, z] }] of vertices.entries()) {
-    if (z >= cut && z < 6.0 && Math.abs(x - .3) > 6.5 && y > -1.9 && y < 11.6) {
+    if (z >= cut && z < 8 && Math.abs(x - .3) > 5.7 && y > -3.4 && y < 13.3) {
       collar.push(i);
       neighbors.set(i, []);
     }
@@ -153,14 +153,12 @@ function isolateArms(vertices, faces) {
     counts[side]++;
   }
   assert(counts.every(count => count > 500), "The arm branches must contain the complete forearms");
-  for (let pass = 0; pass < 160; pass++)
+  for (let pass = 0; pass < 240; pass++)
     for (const i of collar) {
       const adjacent = neighbors.get(i);
       if (adjacent.length)
         mask[i] = adjacent.reduce((sum, j) => sum + mask[j], 0) / adjacent.length;
     }
-  for (const i of collar)
-    mask[i] = fade(.02, .96, mask[i]);
   console.log(`Isolated ${counts[0]} left-arm and ${counts[1]} right-arm vertices using mesh connectivity.`);
   return mask;
 }
