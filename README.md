@@ -12,6 +12,10 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | Special | Atomic Breath | Aim a piercing beam below full Heat. At 100% Heat, Godzilla fires upward for 3.8 seconds and pulses for 180% damage within 16 meters. Firing empties the meter. |
 | Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 950% to 1750% damage. At 100% Heat, the impact deals 2400% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
+## Version 0.27.0
+
+Select Godzilla 2024 Evolved in the Loadout tab. The skin has a narrower waist, swept-back pink dorsal spines, and magenta effects for aimed and skyward Atomic Breath and the alternate Atomic Blast.
+
 ## Version 0.26.0
 
 Select Godzilla 2019 in the Loadout tab for darker slate scales, larger serrated dorsal plates, a saturated blue Atomic Breath, and a blue Atomic Blast. The default Godzilla 2014 still has a white flame core and now has a bluer edge glow.

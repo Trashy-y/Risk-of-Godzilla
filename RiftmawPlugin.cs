@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.26.0")]
+[BepInPlugin(Guid, "Godzilla", "0.27.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -71,6 +71,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.",
         ["SKIN"] = "Godzilla 2014",
         ["SKIN_2019"] = "Godzilla 2019",
+        ["SKIN_2024"] = "Godzilla 2024 Evolved",
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
@@ -162,10 +163,9 @@ internal sealed class RiftmawContent : IContentPackProvider
         reactor.Rig = rig;
 
         var display = RiftmawArt.CreateDisplay();
-        var defaultIcon = RiftmawArt.Icon("Portrait");
-        var kingIcon = RiftmawArt.Icon("Portrait 2019");
-        yield return RegisterSkins(model.gameObject, rig, defaultIcon, kingIcon);
-        yield return RegisterSkins(display, display.GetComponentInChildren<RiftmawRig>(true), defaultIcon, kingIcon);
+        var skinIcons = new[] { RiftmawArt.Icon("Portrait"), RiftmawArt.Icon("Portrait 2019"), RiftmawArt.Icon("Portrait 2024") };
+        yield return RegisterSkins(model.gameObject, rig, skinIcons);
+        yield return RegisterSkins(display, display.GetComponentInChildren<RiftmawRig>(true), skinIcons);
 
         var survivor = ScriptableObject.CreateInstance<SurvivorDef>();
         ((ScriptableObject)survivor).name = "Riftmaw";
@@ -202,33 +202,37 @@ internal sealed class RiftmawContent : IContentPackProvider
         args.ReportProgress(1f);
     }
 
-    private static IEnumerator RegisterSkins(GameObject model, RiftmawRig rig, Sprite defaultIcon, Sprite kingIcon)
+    private static IEnumerator RegisterSkins(GameObject model, RiftmawRig rig, Sprite[] icons)
     {
         var controller = model.AddComponent<ModelSkinController>();
         var characterModel = model.GetComponent<CharacterModel>();
         var renderers = rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-        controller.skins = new SkinDef[2];
+        controller.skins = new SkinDef[icons.Length];
         for (int i = 0; i < controller.skins.Length; i++)
         {
-            bool king = i == RiftmawModel.KingOfTheMonstersSkin;
+            var style = (GodzillaSkin)i;
             var skin = ScriptableObject.CreateInstance<SkinDef>();
-            skin.name = king ? "Godzilla2019" : "RiftmawBasaltback";
-            skin.nameToken = Prefix + (king ? "SKIN_2019" : "SKIN");
-            skin.icon = king ? kingIcon : defaultIcon;
+            (skin.name, skin.nameToken) = style switch
+            {
+                GodzillaSkin.Evolved => ("Godzilla2024Evolved", Prefix + "SKIN_2024"),
+                GodzillaSkin.KingOfTheMonsters => ("Godzilla2019", Prefix + "SKIN_2019"),
+                _ => ("RiftmawBasaltback", Prefix + "SKIN")
+            };
+            skin.icon = icons[i];
             skin.rootObject = model;
             skin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
             skin.skinDefParams.rendererInfos = renderers.Select(renderer => new CharacterModel.RendererInfo
             {
                 renderer = renderer,
-                defaultMaterial = king ? RiftmawModel.SkinMaterial(renderer.sharedMaterial) : renderer.sharedMaterial,
+                defaultMaterial = RiftmawModel.SkinMaterial(renderer.sharedMaterial, style),
                 defaultShadowCastingMode = renderer.shadowCastingMode
             }).ToArray();
-            skin.skinDefParams.meshReplacements = RiftmawModel.SkinPlates(rig, king);
+            skin.skinDefParams.meshReplacements = RiftmawModel.SkinMeshes(rig, style);
             skin.skinDefParams.gameObjectActivations = new[]
             {
                 new SkinDefParams.GameObjectActivation { gameObject = rig.gameObject, shouldActivate = true }
             };
-            if (!king)
+            if (style == GodzillaSkin.Original)
                 characterModel.baseRendererInfos = skin.skinDefParams.rendererInfos;
             yield return skin.BakeAsync();
             controller.skins[i] = skin;

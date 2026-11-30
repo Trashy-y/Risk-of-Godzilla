@@ -7,6 +7,8 @@ internal sealed class SkywardBreathEffect
     private const int Samples = 56;
     private static readonly Color Cyan = new(0.27f, 0.84f, 1f);
     private static readonly Color Pale = new(0.79f, 0.95f, 1f);
+    private static readonly Color Pink = new(1f, 0.25f, 0.63f);
+    private static readonly Color PalePink = new(1f, 0.72f, 0.89f);
     private readonly Transform root;
     private readonly LineRenderer boundary, surge, echo;
     private readonly LineRenderer[] arcs = new LineRenderer[8];
@@ -40,7 +42,7 @@ internal sealed class SkywardBreathEffect
         root.gameObject.SetActive(false);
     }
 
-    internal void Draw(Vector3 origin, float elapsed, float channel)
+    internal void Draw(Vector3 origin, float elapsed, float channel, GodzillaSkin skin)
     {
         root.gameObject.SetActive(true);
         const float radius = AtomicBreath.SkywardRadius;
@@ -48,6 +50,9 @@ internal sealed class SkywardBreathEffect
         int pulse = Mathf.FloorToInt(elapsed / interval);
         float time = Mathf.Repeat(elapsed / interval, 1f);
         float life = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.93f, 1f, channel));
+        bool evolved = skin == GodzillaSkin.Evolved;
+        Color edge = evolved ? Pink : Cyan;
+        Color pulseColor = evolved ? PalePink : Pale;
         if (lastPulse != pulse)
         {
             lastPulse = pulse;
@@ -55,11 +60,12 @@ internal sealed class SkywardBreathEffect
                 out Vector3 ground);
             root.SetPositionAndRotation(ground, slope);
         }
+        light.color = edge;
         light.intensity = (0.7f + 3.2f * Mathf.Exp(-time * 6f)) * life;
-        DrawRing(boundary, radius, 0.14f, 0.13f * life, Cyan, 0.48f * life);
+        DrawRing(boundary, radius, 0.14f, 0.13f * life, edge, 0.48f * life);
         float reach = radius * Mathf.Lerp(0.10f, 1f, 1f - Mathf.Pow(1f - time, 2.1f));
-        DrawRing(surge, reach, 0.22f, (1f - time) * 0.53f * life, Pale, (1f - time) * life);
-        DrawRing(echo, reach * 0.8f, 0.37f, (1f - time) * 0.21f * life, Cyan, (1f - time) * life * 0.75f);
+        DrawRing(surge, reach, 0.22f, (1f - time) * 0.53f * life, pulseColor, (1f - time) * life);
+        DrawRing(echo, reach * 0.8f, 0.37f, (1f - time) * 0.21f * life, edge, (1f - time) * life * 0.75f);
         for (int i = 0; i < arcs.Length; i++)
         {
             var arc = arcs[i];
@@ -70,7 +76,7 @@ internal sealed class SkywardBreathEffect
             if (!arc.enabled)
                 continue;
             arc.widthMultiplier = 0.20f * (1f - time) * life;
-            arc.startColor = arc.endColor = new Color(Cyan.r, Cyan.g, Cyan.b, (1f - time) * life);
+            arc.startColor = arc.endColor = new Color(edge.r, edge.g, edge.b, (1f - time) * life);
             for (int p = 0; p < arc.positionCount; p++)
             {
                 float distance = p / (arc.positionCount - 1f);

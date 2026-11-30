@@ -28,18 +28,24 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private Light flash;
     private float radius, heat, age, started, lastReach;
     private bool fullHeat;
-    private bool kingSkin;
     private Color energy, ember, flashColor;
+    private Color cloudGlow, smokeShadow, smokeHighlight;
 
-    internal void Begin(float blastRadius, float reactorHeat, bool full, Vector3 waveCenter, TeamIndex team, bool king)
+    internal void Begin(float blastRadius, float reactorHeat, bool full, Vector3 waveCenter, TeamIndex team, GodzillaSkin skin)
     {
         radius = blastRadius;
         heat = reactorHeat;
         fullHeat = full;
-        kingSkin = king;
-        energy = king ? new Color(0.17f, 0.63f, 1f) : Cyan;
-        ember = king ? new Color(0.10f, 0.32f, 1f) : Ember;
-        flashColor = king ? new Color(0.59f, 0.86f, 1f) : White;
+        (energy, ember, flashColor, cloudGlow, smokeShadow, smokeHighlight) = skin switch
+        {
+            GodzillaSkin.Evolved => (new Color(1f, 0.26f, 0.67f), new Color(0.92f, 0.04f, 0.46f),
+                new Color(1f, 0.68f, 0.88f), new Color(1f, 0.34f, 0.72f),
+                new Color(0.25f, 0.13f, 0.21f), new Color(0.48f, 0.31f, 0.44f)),
+            GodzillaSkin.KingOfTheMonsters => (new Color(0.17f, 0.63f, 1f), new Color(0.10f, 0.32f, 1f),
+                new Color(0.59f, 0.86f, 1f), new Color(0.17f, 0.63f, 1f),
+                new Color(0.16f, 0.20f, 0.26f), new Color(0.37f, 0.45f, 0.54f)),
+            _ => (Cyan, Ember, White, new Color(1f, 0.94f, 0.74f), Smoke, new Color(0.47f, 0.34f, 0.28f))
+        };
         started = Time.time;
         waveOrigin = waveCenter;
         pressure = new LineRenderer[full ? 3 : 0];
@@ -220,9 +226,6 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         float fade = 1f - Mathf.SmoothStep(0f, 1f, fullHeat
             ? Mathf.InverseLerp(1.85f, CloudLifetime, age)
             : Mathf.InverseLerp(0.19f, ExplosionLifetime, age));
-        Color ignition = kingSkin ? energy : new Color(1f, 0.94f, 0.74f);
-        Color darkSmoke = kingSkin ? new Color(0.16f, 0.20f, 0.26f) : Smoke;
-        Color lightSmoke = kingSkin ? new Color(0.37f, 0.45f, 0.54f) : new Color(0.47f, 0.34f, 0.28f);
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
@@ -256,8 +259,8 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             sprite.transform.rotation = camera.transform.rotation * Quaternion.Euler(0f, 0f, 90f * seed + age * 8f);
             sprite.transform.localScale = Vector3.one * size;
             float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f + slice * 0.30f, 1.46f, age));
-            Color tint = Color.Lerp(Color.Lerp(ignition, ember, Mathf.Clamp01(age * 1.7f)),
-                Color.Lerp(darkSmoke, lightSmoke, seed), cool);
+            Color tint = Color.Lerp(Color.Lerp(cloudGlow, ember, Mathf.Clamp01(age * 1.7f)),
+                Color.Lerp(smokeShadow, smokeHighlight, seed), cool);
             tint.a = fade * Mathf.Lerp(0.3f, 1f, grow) * (cap ? 0.85f : 0.78f);
             sprite.color = tint;
         }

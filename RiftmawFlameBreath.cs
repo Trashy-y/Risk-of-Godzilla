@@ -11,6 +11,8 @@ internal sealed class RiftmawFlameBreath
     private static readonly Color HotFlame = new(1f, 0.99f, 0.97f);
     private static readonly Color KingFringe = new(0.07f, 0.34f, 1f);
     private static readonly Color KingFlame = new(0.25f, 0.71f, 1f);
+    private static readonly Color EvolvedFringe = new(0.95f, 0.07f, 0.47f);
+    private static readonly Color EvolvedFlame = new(1f, 0.43f, 0.79f);
     private static Sprite flameSprite;
     private readonly Transform mouth, root;
     private readonly SpriteRenderer[] stream = new SpriteRenderer[StreamCount];
@@ -50,7 +52,7 @@ internal sealed class RiftmawFlameBreath
         SetLight(mouthLight, mouth.position, 1.35f, 1.55f * glow * glow);
     }
 
-    internal void Fire(Vector3 end, Vector3 normal, float heat, float phase, float elapsed, bool king = false)
+    internal void Fire(Vector3 end, Vector3 normal, float heat, float phase, float elapsed, GodzillaSkin skin = GodzillaSkin.Original)
     {
         root.gameObject.SetActive(true);
         if (!camera)
@@ -70,8 +72,13 @@ internal sealed class RiftmawFlameBreath
         float reach = Mathf.Clamp01(elapsed * 545f / distance);
         float release = 1f - 0.84f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, phase));
         float power = Mathf.Lerp(0.87f, 1.12f, heat);
-        Color fringe = king ? KingFringe : FlameFringe;
-        Color hot = king ? KingFlame : HotFlame;
+        var (fringe, hot) = skin switch
+        {
+            GodzillaSkin.Evolved => (EvolvedFringe, EvolvedFlame),
+            GodzillaSkin.KingOfTheMonsters => (KingFringe, KingFlame),
+            _ => (FlameFringe, HotFlame)
+        };
+        bool original = skin == GodzillaSkin.Original;
 
         // Hold the first few tongues of flame in the mouth while the rest travel downrange.
         const int muzzleCount = 5;
@@ -95,10 +102,10 @@ internal sealed class RiftmawFlameBreath
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
             DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
                 radius * (outer ? 2.6f : 3.25f), length,
-                opacity * (outer ? 0.40f : 1f) * (king ? 0.84f : 1f));
+                opacity * (outer ? 0.40f : 1f) * (original ? 1f : 0.84f));
         }
 
-        if (!king)
+        if (original)
         {
             SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
             DrawImpact(end, normal, elapsed, reach, release);

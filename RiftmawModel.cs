@@ -6,6 +6,8 @@ using UnityEngine.Rendering;
 
 namespace Riftmaw;
 
+internal enum GodzillaSkin { Original, KingOfTheMonsters, Evolved }
+
 internal static class RiftmawModel
 {
     private const float Scale = 2.65f / 73.47f;
@@ -19,32 +21,50 @@ internal static class RiftmawModel
     };
     private static Vector3[] jointPositions;
     private static int[] jointParents;
-    private static Mesh bodyMesh, faceMesh;
-    private static Mesh[] dorsalMeshes, dorsalMeshes2019;
+    private static Mesh bodyMesh, faceMesh, evolvedBody;
+    private static Mesh[] dorsalMeshes, dorsalMeshes2019, evolvedPlates;
     private static Material hide, faceMaterial, dorsal;
     private static Material hide2019, face2019, dorsal2019;
-    internal const int KingOfTheMonstersSkin = 1;
+    private static Material evolvedHide, evolvedFace, evolvedDorsal;
     private const int DorsalBands = 9;
     private static float floor;
 
     private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x - 0.3f, point.z - floor, 8.2f - point.y) * Scale;
 
-    internal static bool Uses2019Plates(Renderer plate) =>
-        plate is SkinnedMeshRenderer skinned && skinned.sharedMesh == dorsalMeshes2019[0];
-
-    internal static Material SkinMaterial(Material material)
+    internal static GodzillaSkin SkinFor(Renderer plate)
     {
-        if (material == dorsal)
-            return dorsal2019;
-        return material == faceMaterial ? face2019 : hide2019;
+        var mesh = ((SkinnedMeshRenderer)plate).sharedMesh;
+        if (mesh == evolvedPlates[0])
+            return GodzillaSkin.Evolved;
+        return mesh == dorsalMeshes2019[0] ? GodzillaSkin.KingOfTheMonsters : GodzillaSkin.Original;
     }
 
-    internal static SkinDefParams.MeshReplacement[] SkinPlates(RiftmawRig rig, bool king)
+    internal static Material SkinMaterial(Material material, GodzillaSkin skin)
     {
-        Mesh[] meshes = king ? dorsalMeshes2019 : dorsalMeshes;
-        var replacements = new SkinDefParams.MeshReplacement[DorsalBands];
-        for (int i = 0; i < replacements.Length; i++)
+        return skin switch
+        {
+            GodzillaSkin.KingOfTheMonsters => material == dorsal ? dorsal2019 : material == faceMaterial ? face2019 : hide2019,
+            GodzillaSkin.Evolved => material == dorsal ? evolvedDorsal : material == faceMaterial ? evolvedFace : evolvedHide,
+            _ => material
+        };
+    }
+
+    internal static SkinDefParams.MeshReplacement[] SkinMeshes(RiftmawRig rig, GodzillaSkin skin)
+    {
+        Mesh[] meshes = skin switch
+        {
+            GodzillaSkin.KingOfTheMonsters => dorsalMeshes2019,
+            GodzillaSkin.Evolved => evolvedPlates,
+            _ => dorsalMeshes
+        };
+        var replacements = new SkinDefParams.MeshReplacement[DorsalBands + 1];
+        for (int i = 0; i < DorsalBands; i++)
             replacements[i] = new SkinDefParams.MeshReplacement { renderer = rig.DorsalRenderers[i], mesh = meshes[i] };
+        replacements[DorsalBands] = new SkinDefParams.MeshReplacement
+        {
+            renderer = rig.HideRenderer,
+            mesh = skin == GodzillaSkin.Evolved ? evolvedBody : bodyMesh
+        };
         return replacements;
     }
 
@@ -97,7 +117,7 @@ internal static class RiftmawModel
         if (!bodyMesh)
             BuildAssets(bones, root);
 
-        CreateRenderer(root, bones, "Godzilla Hide", bodyMesh, hide);
+        rig.HideRenderer = CreateRenderer(root, bones, "Godzilla Hide", bodyMesh, hide);
         rig.FaceRenderer = CreateRenderer(root, bones, "Godzilla Face", faceMesh, faceMaterial);
         rig.DorsalRenderers = new Renderer[DorsalBands];
         for (int i = 0; i < DorsalBands; i++)
@@ -196,12 +216,7 @@ internal static class RiftmawModel
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
 
-        var connectedMesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = positions, subMeshCount = 2 };
-        connectedMesh.SetTriangles(body, 0);
-        connectedMesh.SetTriangles(fins, 1);
-        connectedMesh.RecalculateNormals();
-        Vector3[] normals = connectedMesh.normals;
-        Object.Destroy(connectedMesh);
+        Vector3[] normals = ConnectedNormals(positions);
         Vector2[] paint = RiftmawSculpt.PaintCoordinates(source, positions, normals, body, fins, pigments);
         var hideIndices = new List<int>(body.Count);
         var faceIndices = new List<int>();
@@ -237,34 +252,48 @@ internal static class RiftmawModel
         }
         dorsalMeshes = new Mesh[DorsalBands];
         dorsalMeshes2019 = new Mesh[DorsalBands];
+        evolvedPlates = new Mesh[DorsalBands];
         var largePlates = (Vector3[])positions.Clone();
+        var evolvedPositions = (Vector3[])positions.Clone();
         var weldedToHide = new bool[positions.Length];
         foreach (int vertex in body)
             weldedToHide[vertex] = true;
         for (int i = 0; i < largePlates.Length; i++)
         {
+            Vector3 point = source[i];
+            // Keep the extremities on their original joints as the abdomen narrows.
+            float waist = Smooth(-34f, -20f, point.z) * (1f - Smooth(-15f, 0f, point.z));
+            float trunk = 1f - Smooth(20f, 32f, point.y);
+            float arm = weights[i].boneIndex0 is 4 or 5 or 16 or 17 ? weights[i].weight0 : 0f;
+            float pinch = waist * trunk * (1f - arm);
+            evolvedPositions[i].x *= 1f - 0.20f * pinch;
+            evolvedPositions[i].z -= 0.065f * pinch * Smooth(-1f, 13f, -point.y);
             if (!paintedCrest[i] || weldedToHide[i])
                 continue;
 
-            Vector3 point = source[i];
             float crest = Smooth(0.11f, 0.92f, crestPaint[i].x);
             float shoulder = Smooth(-30f, -15f, point.z) * Smooth(10f, 19f, point.y) * (1f - Smooth(17f, 25f, point.z));
             // Larger rear-facing lobes interrupt the major plates' outline between shoulder and tail.
             float lobe = Smooth(-0.52f, 0.92f, Mathf.Cos((point.z + 0.48f * point.y) * 1.02f));
             largePlates[i] += new Vector3((point.x - 0.30f) * 0.13f * shoulder,
                 1.05f + shoulder * (1.7f + 2.0f * lobe), -0.45f - shoulder * (2.0f + 2.65f * lobe)) * (crest * Scale);
+
+            float tip = Smooth(0.40f, 0.97f, crestPaint[i].x);
+            float rake = 0.8f + 2.7f * shoulder;
+            evolvedPositions[i] += new Vector3(point.x * 0.15f * shoulder,
+                1.8f + shoulder * (3.6f + 1.5f * lobe), -rake - 1.9f * shoulder * lobe) * (tip * Scale);
         }
-        var plateMesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = largePlates, subMeshCount = 2 };
-        plateMesh.SetTriangles(body, 0);
-        plateMesh.SetTriangles(fins, 1);
-        plateMesh.RecalculateNormals();
-        Vector3[] largePlateNormals = plateMesh.normals;
-        Object.Destroy(plateMesh);
+        Vector3[] largePlateNormals = ConnectedNormals(largePlates);
+        Vector3[] evolvedNormals = ConnectedNormals(evolvedPositions);
+        RiftmawSculpt.AddScaleRelief(source, evolvedNormals);
+        evolvedBody = BuildPart("Godzilla Evolved hide", hideIndices, partGeometry: evolvedPositions, partLighting: evolvedNormals);
         for (int i = 0; i < bands.Length; i++)
         {
             dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], vertexUv: crestPaint);
             dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], vertexUv: crestPaint,
                 partGeometry: largePlates, partLighting: largePlateNormals);
+            evolvedPlates[i] = BuildPart($"Godzilla Evolved dorsal spines {i + 1}", bands[i], vertexUv: crestPaint,
+                partGeometry: evolvedPositions, partLighting: evolvedNormals);
         }
 
         hide = RiftmawArt.Material("Riftmaw charcoal hide", Color.white);
@@ -282,6 +311,22 @@ internal static class RiftmawModel
         face2019 = new Material(faceMaterial) { name = "Godzilla 2019 face", color = hide2019.color };
         dorsal2019 = new Material(dorsal) { name = "Godzilla 2019 dorsal fins", color = new Color(0.69f, 0.81f, 0.94f) };
         dorsal2019.SetFloat("_Smoothness", 0.19f);
+        evolvedHide = new Material(hide) { name = "Godzilla Evolved charcoal hide", color = new Color(0.83f, 0.74f, 0.79f) };
+        evolvedFace = new Material(faceMaterial) { name = "Godzilla Evolved face", color = evolvedHide.color };
+        evolvedDorsal = new Material(dorsal) { name = "Godzilla Evolved pink dorsal spines" };
+        evolvedDorsal.SetTexture("_MainTex", RiftmawSculpt.EvolvedDorsalTexture());
+        evolvedDorsal.SetFloat("_Smoothness", 0.27f);
+
+        Vector3[] ConnectedNormals(Vector3[] points)
+        {
+            var connectedMesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = points, subMeshCount = 2 };
+            connectedMesh.SetTriangles(body, 0);
+            connectedMesh.SetTriangles(fins, 1);
+            connectedMesh.RecalculateNormals();
+            Vector3[] result = connectedMesh.normals;
+            Object.Destroy(connectedMesh);
+            return result;
+        }
 
         int Band(int vertex) => weights[vertex].boneIndex0 switch
         {

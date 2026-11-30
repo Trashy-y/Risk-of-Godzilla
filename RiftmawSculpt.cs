@@ -252,6 +252,21 @@ internal static class RiftmawSculpt
         return emission;
     }
 
+    internal static Texture2D EvolvedDorsalTexture()
+    {
+        var pixels = new Color32[PaintSize * PaintSize];
+        for (int y = 0; y < PaintSize; y++)
+        for (int x = 0; x < PaintSize; x++)
+        {
+            float crest = Fade(0.13f, 0.98f, x / (PaintSize - 1f));
+            float light = y / (PaintSize - 1f);
+            Color rock = Color.Lerp(new Color32(31, 25, 30, 255), new Color32(117, 87, 101, 255), light);
+            Color crystal = Color.Lerp(new Color32(89, 21, 61, 255), new Color32(255, 131, 190, 255), light);
+            pixels[y * PaintSize + x] = Color.Lerp(rock, crystal, crest);
+        }
+        return Texture("Evolved rose crystal plates", pixels, false);
+    }
+
     private static Texture2D Texture(string name, Color32[] pixels, bool linear, int size = PaintSize)
     {
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false, linear)

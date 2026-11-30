@@ -12,6 +12,9 @@ internal sealed class RiftmawBreathFx
     private static readonly Color KingBlue = new(0.085f, 0.31f, 1f);
     private static readonly Color KingCyan = new(0.16f, 0.65f, 1f);
     private static readonly Color KingCore = new(0.62f, 0.88f, 1f);
+    private static readonly Color EvolvedHalo = new(1f, 0.055f, 0.43f);
+    private static readonly Color EvolvedSheath = new(1f, 0.27f, 0.65f);
+    private static readonly Color EvolvedCore = new(1f, 0.77f, 0.91f);
     private readonly Transform mouth, head;
     private readonly GameObject root;
     private readonly LineRenderer halo, sheath, core;
@@ -48,7 +51,7 @@ internal sealed class RiftmawBreathFx
 
     internal void Hide() => root.SetActive(false);
 
-    internal void Charge(float phase, float heat, bool king)
+    internal void Charge(float phase, float heat, GodzillaSkin skin)
     {
         root.SetActive(true);
         halo.enabled = sheath.enabled = core.enabled = false;
@@ -61,13 +64,14 @@ internal sealed class RiftmawBreathFx
         Vector3 right = head.right;
         Vector3 up = head.up;
         Vector3 origin = mouth.position + forward * 0.17f;
-        SetLight(mouthLight, origin, 2.1f + build * 3.1f, pulse * (2.1f + heat), king);
+        var (fringe, plasma, hot) = Palette(skin);
+        SetLight(mouthLight, origin, 2.1f + build * 3.1f, pulse * (2.1f + heat), plasma, skin);
         for (int i = 0; i < arcs.Length; i++)
         {
             LineRenderer arc = arcs[i];
             arc.enabled = build > 0.16f;
             if (!arc.enabled) continue;
-            SetAppearance(arc, king ? KingCyan : Cyan, 0.025f + 0.044f * build, pulse * 0.8f);
+            SetAppearance(arc, plasma, 0.025f + 0.044f * build, pulse * 0.8f);
             for (int p = 0; p < BeamPoints; p++)
             {
                 float t = p / (BeamPoints - 1f);
@@ -85,7 +89,7 @@ internal sealed class RiftmawBreathFx
             Vector3 radial = Around(right, up, i * 2.39996f + time * 4f);
             Vector3 vector = radial * (0.65f + i % 4 * 0.15f) + forward * (0.20f - i % 5 * 0.18f);
             Vector3 tip = origin + vector * (1f - t) * (1.35f - build * 0.58f);
-            Color tint = i % 3 == 0 ? (king ? KingCore : White) : (king ? KingBlue : Blue);
+            Color tint = i % 3 == 0 ? hot : fringe;
             SetAppearance(spark, tint, 0.023f + 0.020f * pulse,
                 pulse * Mathf.Sin(t * Mathf.PI));
             spark.SetPosition(0, tip + vector * 0.16f);
@@ -94,7 +98,7 @@ internal sealed class RiftmawBreathFx
         }
     }
 
-    internal void Fire(Vector3 endpoint, Vector3 normal, float heat, float phase, float elapsed, bool king)
+    internal void Fire(Vector3 endpoint, Vector3 normal, float heat, float phase, float elapsed, GodzillaSkin skin)
     {
         root.SetActive(true);
         Vector3 origin = mouth.position;
@@ -113,11 +117,11 @@ internal sealed class RiftmawBreathFx
         float release = 1f - 0.55f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1f, phase));
         float surge = (0.76f + 0.24f * Mathf.Sin(elapsed * 51f)) * release;
         float width = Mathf.Lerp(0.92f, 1.27f, heat) * release * (1f + ignition * 0.80f);
-        Color hot = king ? KingCore : White;
-        Color plasma = king ? KingCyan : Cyan;
-        SetAppearance(halo, king ? KingBlue : Blue, (king ? 0.83f : 1.68f) * width, 0.30f + surge * 0.16f);
-        SetAppearance(sheath, plasma, (king ? 0.48f : 0.95f) * width, 0.53f + surge * 0.23f);
-        SetAppearance(core, hot, (king ? 0.16f : 0.35f) * width, 0.87f + surge * 0.13f);
+        var (fringe, plasma, hot) = Palette(skin);
+        bool original = skin == GodzillaSkin.Original;
+        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width, 0.30f + surge * 0.16f);
+        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width, 0.53f + surge * 0.23f);
+        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width, 0.87f + surge * 0.13f);
         for (int p = 0; p < BeamPoints; p++)
         {
             float t = p / (BeamPoints - 1f);
@@ -140,15 +144,15 @@ internal sealed class RiftmawBreathFx
                 float angle = t * (Circle * 3.2f) - elapsed * 32f + i * Circle / arcs.Length;
                 float envelope = Mathf.Sin(t * Mathf.PI);
                 float jitter = 0.80f + 0.20f * Mathf.Sin(p * 4.87f + i * 6.3f + time * 57f);
-                float radius = envelope * jitter * width * Mathf.Min(king ? 0.48f : 0.82f, distance * 0.15f);
+                float radius = envelope * jitter * width * Mathf.Min(original ? 0.82f : 0.48f, distance * 0.15f);
                 arc.SetPosition(p, centerline[p] + Around(right, up, angle) * radius);
             }
         }
-        SetLight(mouthLight, origin + forward * 0.3f, 4.1f + ignition * 2f, 1.7f + width * 1.8f, king);
-        DrawImpact(endpoint, normal, elapsed, surge, width, king);
+        SetLight(mouthLight, origin + forward * 0.3f, 4.1f + ignition * 2f, 1.7f + width * 1.8f, plasma, skin);
+        DrawImpact(endpoint, normal, elapsed, surge, width, skin);
     }
 
-    private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float surge, float width, bool king)
+    private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float surge, float width, GodzillaSkin skin)
     {
         bool hit = normal.sqrMagnitude > 0.25f;
         impactLight.enabled = hit;
@@ -161,14 +165,15 @@ internal sealed class RiftmawBreathFx
 
         BeamPlane(normal, out Vector3 right, out Vector3 up);
         Vector3 origin = end + normal * 0.14f;
-        SetLight(impactLight, origin + normal * 0.4f, 3.0f + width * 1.75f, 1.1f + surge * 2f, king);
+        var (fringe, plasma, hot) = Palette(skin);
+        SetLight(impactLight, origin + normal * 0.4f, 3.0f + width * 1.75f, 1.1f + surge * 2f, plasma, skin);
         for (int i = 0; i < rings.Length; i++)
         {
             LineRenderer ring = rings[i];
             ring.enabled = true;
             float t = Mathf.Repeat(elapsed * 3.9f + i * 0.5f, 1f);
             float radius = (0.20f + t * 1.42f) * width;
-            Color tint = i == 0 ? (king ? KingCyan : Cyan) : (king ? KingBlue : Blue);
+            Color tint = i == 0 ? plasma : fringe;
             SetAppearance(ring, tint, 0.064f * width, (1f - t) * (0.62f + 0.30f * surge));
             for (int p = 0; p < ring.positionCount; p++)
                 ring.SetPosition(p, origin + normal * 0.07f + Around(right, up, p * Circle / ring.positionCount) * radius);
@@ -182,7 +187,7 @@ internal sealed class RiftmawBreathFx
             float angle = i * 2.39996f + Mathf.Floor(tick) * 0.63f;
             Vector3 ray = Around(right, up, angle) * (1f + i % 3 * 0.38f) + normal * (0.4f + i % 4 * 0.22f);
             Vector3 tip = origin + ray * (t * width);
-            Color tint = i % 3 == 0 ? (king ? KingCore : White) : (king ? KingCyan : Cyan);
+            Color tint = i % 3 == 0 ? hot : plasma;
             SetAppearance(spark, tint, 0.048f * width, (1f - t) * 0.89f);
             spark.SetPosition(0, tip - ray * Mathf.Min(t, 0.22f) * width);
             spark.SetPosition(1, tip - ray * Mathf.Min(t, 0.10f) * width);
@@ -214,13 +219,20 @@ internal sealed class RiftmawBreathFx
         return point;
     }
 
-    private static void SetLight(Light point, Vector3 position, float range, float intensity, bool king)
+    private static (Color Fringe, Color Plasma, Color Core) Palette(GodzillaSkin skin) => skin switch
+    {
+        GodzillaSkin.Evolved => (EvolvedHalo, EvolvedSheath, EvolvedCore),
+        GodzillaSkin.KingOfTheMonsters => (KingBlue, KingCyan, KingCore),
+        _ => (Blue, Cyan, White)
+    };
+
+    private static void SetLight(Light point, Vector3 position, float range, float intensity, Color plasma, GodzillaSkin skin)
     {
         point.enabled = true;
         point.transform.position = position;
         point.range = range;
         point.intensity = intensity;
-        point.color = king ? KingCyan : new Color(0.21f, 0.62f, 1f);
+        point.color = skin == GodzillaSkin.Original ? new Color(0.21f, 0.62f, 1f) : plasma;
     }
 
     private static void SetAppearance(LineRenderer line, Color color, float width, float opacity)
