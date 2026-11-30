@@ -67,24 +67,38 @@ public sealed class RiftmawRig : MonoBehaviour
 
     internal void AttackImpact(float strength)
     {
-        ShakeEmitter.CreateSimpleShakeEmitter(transform.position + Vector3.up, new Wave { amplitude = strength, frequency = 8f },
-            0.16f, 11f, true);
+        ShakeEmitter.CreateSimpleShakeEmitter(transform.position + Vector3.up,
+            new Wave { amplitude = strength, frequency = Mathf.Lerp(7.5f, 4.8f, strength / 0.22f) },
+            Mathf.Lerp(0.14f, 0.25f, strength / 0.22f), 24f, true);
     }
 
     internal void Shockwave(Vector3 position, float radius)
     {
         var impact = new GameObject("Riftmaw Stomp");
-        impact.transform.position = position;
-        var ring = RiftmawArt.Line(impact.transform, "Impact Ring", new Color(0.49f, 0.95f, 0.81f), 0.20f);
-        ring.loop = true;
-        ring.useWorldSpace = false;
-        ring.positionCount = 40;
+        Quaternion orientation = RiftmawArt.DustAt(position, RiftmawArt.SlamDust, 1.28f, out Vector3 surface);
+        impact.transform.SetPositionAndRotation(surface, orientation);
         var wave = impact.AddComponent<StompRing>();
-        wave.Ring = ring;
+        wave.Main = MakeRing("Pressure front", new Color(0.87f, 0.95f, 0.77f), 0.29f);
+        wave.Echo = MakeRing("Ground tremor", new Color(0.67f, 0.69f, 0.47f), 0.17f);
         wave.Radius = radius;
-        ring.enabled = true;
-        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.17f, frequency = 6f },
-            0.31f, 32f, true);
+        Util.PlaySound("Play_parent_attack1_slam", gameObject);
+        ShakeEmitter.CreateSimpleShakeEmitter(surface, new Wave { amplitude = 0.30f, frequency = 4.4f },
+            0.39f, 38f, true);
+
+        LineRenderer MakeRing(string name, Color color, float width)
+        {
+            var ring = RiftmawArt.Line(impact.transform, name, color, width);
+            ring.loop = true;
+            ring.useWorldSpace = false;
+            ring.positionCount = 52;
+            return ring;
+        }
+    }
+
+    internal void BraceDust(bool right, float scale)
+    {
+        if (Body && Body.characterMotor && Body.characterMotor.isGrounded)
+            RiftmawArt.DustAt(right ? RightAnkle.position : LeftAnkle.position, RiftmawArt.FootDust, scale, out _);
     }
 
     private void Start()
@@ -122,7 +136,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float yaw = Vector3.SignedAngle(previousForward, transform.forward, Vector3.up);
         previousPosition = position;
         previousForward = transform.forward;
-        turn = Mathf.Lerp(turn, Mathf.Clamp(yaw / dt / 220f, -1f, 1f), 1f - Mathf.Exp(-dt * 6.5f));
+        turn = Mathf.Lerp(turn, Mathf.Clamp(yaw / dt / 220f, -1f, 1f), 1f - Mathf.Exp(-dt * 5.5f));
         bool teleported = delta.sqrMagnitude > 4f;
         Vector3 acceleration = teleported ? Vector3.zero : Vector3.ClampMagnitude((move - previousMove) / dt, 22f);
         tailAcceleration = Vector3.Lerp(tailAcceleration, acceleration, 1f - Mathf.Exp(-dt * 8f));
@@ -138,14 +152,14 @@ public sealed class RiftmawRig : MonoBehaviour
         previouslyGrounded = grounded;
         previousVerticalSpeed = velocity.y;
         float turningStride = Mathf.Abs(turn) * 0.42f;
-        stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(speed / 5.25f + turningStride) : 0f, motion);
+        stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(speed / RiftmawContent.BaseMoveSpeed + turningStride) : 0f, motion);
         air = Mathf.Lerp(air, grounded ? 0f : 1f, motion);
         bool walking = grounded && Body && (speed > 0.28f || Mathf.Abs(yaw) > 25f * dt);
         bool stepping = walking || (grounded && stride > 0.08f);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.013f);
-            gait = Mathf.Repeat(gait + Mathf.Max(stepDistance / Mathf.Lerp(1.3f, 3.72f, stride),
+            gait = Mathf.Repeat(gait + Mathf.Max(stepDistance / Mathf.Lerp(1.55f, 4.23f, stride),
                 !walking ? dt * 0.8f : 0f), 1f);
         }
 
@@ -163,14 +177,18 @@ public sealed class RiftmawRig : MonoBehaviour
         float shoulder = Mathf.Sin(cycle - 1.12f) * gaitWeight;
         float idle = Time.time * 1.18f;
         float breath = Mathf.Sin(idle);
-        float height = gaitWeight * (-0.142f - 0.037f * Mathf.Cos(cycle * 2f - 0.46f)) +
-            breath * 0.017f - 0.075f * footImpact;
+        float height = gaitWeight * (-0.14f - 0.047f * Mathf.Cos(cycle * 2f - 0.46f)) +
+            breath * 0.017f - 0.095f * footImpact;
         float travel = (0.10f + 0.036f * Mathf.Sin(cycle * 2f - 0.7f)) * stride;
         float lateral = -step * 0.15f;
         var torso = new Vector3(8f * stride + shoulder * 2.5f, shoulder * 9f - turn * 9f, -step * 5f - turn * 6f);
         var head = new Vector3(-5f * stride + breath * 1.4f + 2f * footImpact, -shoulder * 6f + turn * 10f, step * 3.5f);
         var leftArm = new Vector3(-shoulder * 12f + 8f * stride, -step * 5f, -6f * stride);
         var rightArm = new Vector3(shoulder * 12f + 8f * stride, -step * 5f, 6f * stride);
+        Vector3 load = transform.InverseTransformDirection(tailAcceleration) * ((1f - attackBlend) / 22f);
+        torso.x += load.z * 7f;
+        torso.z -= load.x * 5f;
+        head.x -= load.z * 3.1f;
         float leftElbow = -8f - 13f * Mathf.Max(0f, shoulder);
         float rightElbow = -8f + 13f * Mathf.Min(0f, shoulder);
         float leftForearmTurn = 0f, rightForearmTurn = 0f;
@@ -196,7 +214,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float contact = RendingClaws.Contact;
                 StrikePhases(phase, 0.25f, contact, 0.61f, out float wind, out float strike);
                 float extension = Ease(0.30f, contact + 0.02f, phase) * (1f - Ease(0.62f, 0.86f, phase));
-                float carry = Pulse(phase - contact, 0.15f, 0.45f);
+                float carry = Pulse(phase - contact, 0.17f, 0.50f);
                 float side = mirrored ? -1f : 1f;
                 hipTwist = 0.38f;
                 torso += new Vector3(-5f * wind + 19f * strike, side * (31f * wind - 34f * strike - 18f * carry),
@@ -240,7 +258,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float contact = RendingClaws.Contact;
                 StrikePhases(phase, 0.32f, contact, 0.57f, out float recoil, out float thrust);
                 float mouthOpen = Ease(0.08f, 0.28f, phase) * (1f - Ease(0.345f, contact, phase));
-                float recoilAfterBite = Pulse(phase - contact, 0.15f, 0.51f);
+                float recoilAfterBite = Pulse(phase - contact, 0.19f, 0.55f);
                 torso += new Vector3(-13f * recoil + 26f * thrust - 6f * recoilAfterBite, -8f * recoil + 6f * thrust,
                     -6f * recoil + 4f * thrust);
                 head += new Vector3(-15f * recoil + 11f * thrust - 8f * recoilAfterBite, -torso.y * 0.85f, -torso.z * 0.65f);
@@ -260,7 +278,7 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 const float contact = TailSweep.Contact;
                 StrikePhases(phase, 0.32f, contact, 0.68f, out float wind, out float strike);
-                float carry = Pulse(phase - contact, 0.17f, 0.49f);
+                float carry = Pulse(phase - contact, 0.21f, 0.53f);
                 hipTwist = 0.74f;
                 torso += new Vector3(8f * wind + 14f * strike, 38f * wind - 48f * strike - 19f * carry,
                     -13f * wind + 17f * strike);
@@ -435,8 +453,13 @@ public sealed class RiftmawRig : MonoBehaviour
         if (Time.time - lastFootfall < 0.20f)
             return;
         lastFootfall = Time.time;
-        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.042f * strength, frequency = 8f },
-            0.14f, 18f, true);
+        if (strength >= 0.45f)
+        {
+            RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.52f, 0.87f, strength), out _);
+            Util.PlaySound("Play_titanboss_step", gameObject);
+        }
+        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.056f * strength, frequency = 5.5f },
+            0.17f, 22f, true);
     }
 
     private static float Ease(float from, float to, float value) =>
@@ -597,30 +620,39 @@ internal sealed class RiftmawLeg
 
 public sealed class StompRing : MonoBehaviour
 {
-    public LineRenderer Ring;
+    public LineRenderer Main, Echo;
     public float Radius;
     private float age;
 
     private void Update()
     {
-        age += Time.deltaTime / 0.34f;
+        age += Time.deltaTime / 0.46f;
         if (age >= 1f)
         {
             Destroy(gameObject);
             return;
         }
-        float radius = Radius * (1f - Mathf.Pow(1f - age, 3f));
-        for (int i = 0; i < Ring.positionCount; i++)
+        Draw(Main, age, Radius, 0.32f, 0.085f);
+        Draw(Echo, Mathf.Clamp01((age - 0.13f) / 0.87f), Radius * 0.78f, 0.20f, 0.12f);
+    }
+
+    private static void Draw(LineRenderer ring, float phase, float range, float width, float height)
+    {
+        ring.enabled = phase > 0f;
+        if (!ring.enabled) return;
+        float radius = range * (1f - Mathf.Pow(1f - phase, 3f));
+        for (int i = 0; i < ring.positionCount; i++)
         {
-            float angle = i * (2f * Mathf.PI / Ring.positionCount);
-            Ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+            float angle = i * (2f * Mathf.PI / ring.positionCount);
+            ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius));
         }
-        Ring.widthMultiplier = 0.25f * (1f - age);
+        ring.widthMultiplier = width * (1f - phase) * (1f - phase);
     }
 }
 
 internal static class RiftmawArt
 {
+    internal static GameObject FootDust, SlamDust;
     private static Material energy;
     private static readonly Color Ice = new(0.38f, 0.87f, 1f);
 
@@ -646,6 +678,21 @@ internal static class RiftmawArt
     }
 
     internal static RiftmawRig Create(Transform parent) => RiftmawModel.Create(parent);
+
+    internal static Quaternion DustAt(Vector3 position, GameObject effect, float scale, out Vector3 surface)
+    {
+        surface = position;
+        Quaternion rotation = Quaternion.identity;
+        if (Physics.Raycast(position + Vector3.up * 0.32f, Vector3.down, out var hit,
+            1.6f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) && hit.normal.y >= 0.45f)
+        {
+            surface = hit.point;
+            rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
+            if (effect)
+                EffectManager.SpawnEffect(effect, new EffectData { origin = surface, rotation = rotation, scale = scale }, false);
+        }
+        return rotation;
+    }
 
     internal static LineRenderer Line(Transform parent, string name, Color color, float width)
     {

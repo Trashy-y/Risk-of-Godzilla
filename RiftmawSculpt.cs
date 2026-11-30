@@ -38,7 +38,7 @@ internal static class RiftmawSculpt
             Vector3 n = normals[i];
             float fine = Grain(p, 0.31f);
             float broad = Grain(p, 0.077f);
-            float ridge = Mathf.Clamp(curvature[i] / Mathf.Max(1, counts[i]) * 2.2f, -0.29f, 0.32f);
+            float ridge = Mathf.Clamp(curvature[i] / Mathf.Max(1, counts[i]) * 2.2f, -0.25f, 0.32f);
             float exposure = 0.49f + ridge + (fine - 0.5f) * 0.35f + (broad - 0.5f) * 0.50f;
             exposure += n.y * 0.065f;
             float belly = Fade(0.15f, 0.75f, n.z) * (1f - Fade(8f, 15f, Mathf.Abs(p.x))) *
@@ -72,8 +72,8 @@ internal static class RiftmawSculpt
 
     internal static Texture2D PaintTexture(bool dorsal)
     {
-        Color dark = dorsal ? new Color32(41, 46, 45, 255) : new Color32(42, 47, 46, 255);
-        Color light = dorsal ? new Color32(128, 132, 121, 255) : new Color32(112, 117, 112, 255);
+        Color dark = dorsal ? new Color32(44, 49, 47, 255) : new Color32(44, 48, 47, 255);
+        Color light = dorsal ? new Color32(146, 145, 129, 255) : new Color32(122, 129, 125, 255);
         var pixels = new Color32[PaintSize * PaintSize];
         for (int y = 0; y < PaintSize; y++)
         for (int x = 0; x < PaintSize; x++)

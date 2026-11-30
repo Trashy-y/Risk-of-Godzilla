@@ -114,7 +114,7 @@ public sealed class RendingClaws : RiftmawSkill
     {
         base.OnEnter();
         strike = Reactor.NextClaw();
-        duration = (strike == 2 ? 0.69f : 0.49f) / Mathf.Max(0.2f, attackSpeedStat);
+        duration = (strike == 2 ? 0.78f : 0.56f) / Mathf.Max(0.2f, attackSpeedStat);
         PoseStrike(0f);
     }
 
@@ -123,20 +123,27 @@ public sealed class RendingClaws : RiftmawSkill
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
         PoseStrike(progress);
-        SetMovement(inputBank.moveVector * 0.76f, Facing);
+        float commitment = 1f - Mathf.Clamp01(Mathf.Abs(progress - Contact) / 0.25f);
+        SetMovement(inputBank.moveVector * Mathf.Lerp(0.76f, 0.51f, commitment), Facing);
         if (!hit && progress >= Contact)
         {
             hit = true;
+            bool bite = strike == 2;
+            int targets = 0;
             if (isAuthority)
             {
-                bool bite = strike == 2;
                 Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
-                int targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
+                targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -0.65f);
                 if (targets > 0)
                     Reactor.AddHeat(bite ? 19f : 10f);
             }
-            Reactor.Rig.AttackImpact(strike == 2 ? 0.10f : 0.059f);
+            Util.PlaySound(bite ? "Play_lemurian_bite_attack" : "Play_bison_headbutt_attack_swing", gameObject);
+            if (targets > 0)
+                Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+            Reactor.Rig.AttackImpact(bite ? (targets > 0 ? 0.145f : 0.081f) : (targets > 0 ? 0.088f : 0.042f));
+            if (bite)
+                Reactor.Rig.BraceDust(false, 0.64f);
         }
         if (isAuthority && progress >= 1f)
             outer.SetNextStateToMain();
@@ -155,7 +162,7 @@ public sealed class TailSweep : RiftmawSkill
     public override void OnEnter()
     {
         base.OnEnter();
-        duration = 0.84f / Mathf.Max(0.2f, attackSpeedStat);
+        duration = 0.97f / Mathf.Max(0.2f, attackSpeedStat);
         Reactor.Rig.Pose(KaijuAction.Tail, 0f, 1f / duration);
     }
 
@@ -168,15 +175,20 @@ public sealed class TailSweep : RiftmawSkill
         if (!hit && progress >= Contact)
         {
             hit = true;
+            int targets = 0;
             if (isAuthority)
             {
                 Vector3 center = characterBody.corePosition + Facing * 0.8f;
-                int targets = Blast(center, 8.15f, 4.25f, 1f, 1700f, DamageType.Generic,
+                targets = Blast(center, 8.15f, 4.25f, 1f, 1700f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -3.5f);
                 if (targets > 0)
                     Reactor.AddHeat(10f + 5f * Mathf.Min(5, targets));
             }
-            Reactor.Rig.AttackImpact(0.14f);
+            Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+            if (targets > 0)
+                Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+            Reactor.Rig.AttackImpact(targets > 0 ? 0.205f : 0.11f);
+            Reactor.Rig.BraceDust(false, 0.93f);
         }
         if (isAuthority && progress >= 1f)
             outer.SetNextStateToMain();
@@ -186,6 +198,8 @@ public sealed class TailSweep : RiftmawSkill
 public sealed class SeismicStomp : RiftmawSkill
 {
     internal const float Contact = 0.5f;
+    private const float LungeDuration = 0.34f;
+    private const float RecoveryDuration = 0.49f;
     private Vector3 travel;
     private bool landed;
     private float landedAt;
@@ -203,11 +217,13 @@ public sealed class SeismicStomp : RiftmawSkill
         if (!landed)
         {
             SetMovement(travel, travel);
-            Reactor.Rig.Pose(KaijuAction.Stomp, Mathf.Min(Contact - 0.02f, fixedAge * 1.75f));
-            if (isAuthority && fixedAge <= 0.30f)
+            Reactor.Rig.Pose(KaijuAction.Stomp, Mathf.Min(Contact - 0.02f, fixedAge * 1.55f));
+            if (isAuthority && fixedAge <= LungeDuration)
             {
-                Vector3 velocity = travel * (moveSpeedStat * 1.95f);
-                velocity.y = characterMotor.isGrounded ? characterMotor.velocity.y : -32f;
+                float drive = Mathf.SmoothStep(1.05f, 2.16f, Mathf.InverseLerp(0.02f, 0.20f, fixedAge));
+                Vector3 velocity = travel * (moveSpeedStat * drive);
+                velocity.y = characterMotor.isGrounded ? characterMotor.velocity.y :
+                    Mathf.Min(characterMotor.velocity.y, -Mathf.Lerp(12f, 32f, fixedAge / 0.13f));
                 characterMotor.velocity = velocity;
             }
             else if (isAuthority && !characterMotor.isGrounded)
@@ -216,7 +232,7 @@ public sealed class SeismicStomp : RiftmawSkill
                 velocity.y = Mathf.Min(-32f, velocity.y);
                 characterMotor.velocity = velocity;
             }
-            if (fixedAge < 0.30f || !characterMotor.isGrounded)
+            if (fixedAge < LungeDuration || !characterMotor.isGrounded)
                 return;
             landed = true;
             landedAt = fixedAge;
@@ -230,8 +246,8 @@ public sealed class SeismicStomp : RiftmawSkill
         }
 
         SetMovement(Vector3.zero, travel);
-        float recovery = Mathf.Clamp01((fixedAge - landedAt) / 0.41f);
-        Reactor.Rig.Pose(KaijuAction.Stomp, Contact + recovery * (1f - Contact), (1f - Contact) / 0.41f);
+        float recovery = Mathf.Clamp01((fixedAge - landedAt) / RecoveryDuration);
+        Reactor.Rig.Pose(KaijuAction.Stomp, Contact + recovery * (1f - Contact), (1f - Contact) / RecoveryDuration);
         if (isAuthority && recovery >= 1f)
             outer.SetNextStateToMain();
     }
@@ -253,6 +269,7 @@ public sealed class AtomicBreath : RiftmawSkill
     {
         base.OnEnter();
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
+        Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }
 
     public override void FixedUpdate()
@@ -274,7 +291,8 @@ public sealed class AtomicBreath : RiftmawSkill
             nextTick = fireTime;
             heat = Reactor.Discharge();
             channel = 0.6f + 2f * heat;
-            Reactor.Rig.AttackImpact(0.115f);
+            Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+            Reactor.Rig.AttackImpact(Mathf.Lerp(0.135f, 0.18f, heat));
         }
 
         Reactor.Rig.Pose(KaijuAction.Beam, Mathf.Clamp01((fixedAge - fireTime) / channel), 1f / channel);

@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.13.0")]
+[BepInPlugin(Guid, "Riftmaw", "0.14.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -59,6 +59,8 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
 
 internal sealed class RiftmawContent : IContentPackProvider
 {
+    internal const float BaseMoveSpeed = 4.9f;
+    internal const float SizeIncrease = 1.10f;
     private readonly ContentPack pack = new();
     private static readonly FieldInfo SkillFamilyField = typeof(GenericSkill).GetField("_skillFamily", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
     private const string Prefix = "RIFTMAW_";
@@ -101,6 +103,15 @@ internal sealed class RiftmawContent : IContentPackProvider
         if (!source)
             throw new InvalidOperationException("Riftmaw could not load its movement rig.");
 
+        var footDust = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(
+            "RoR2/Base/Common/VFX/Footstep/GenericLargeFootstepDust.prefab");
+        var slamDust = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(
+            "RoR2/Base/Common/VFX/Footstep/GenericHugeFootstepDust.prefab");
+        yield return footDust;
+        yield return slamDust;
+        RiftmawArt.FootDust = footDust.Result;
+        RiftmawArt.SlamDust = slamDust.Result;
+
         var prefab = source.InstantiateClone("RiftmawBody");
         var body = prefab.GetComponent<CharacterBody>();
         body.baseNameToken = Prefix + "NAME";
@@ -108,31 +119,32 @@ internal sealed class RiftmawContent : IContentPackProvider
         body.baseMaxHealth = 160f;
         body.levelMaxHealth = 48f;
         body.baseArmor = 20f;
-        body.baseMoveSpeed = 5.25f;
-        body.baseAcceleration = 52f;
-        body.sprintingSpeedMultiplier = 1.38f;
+        body.baseMoveSpeed = BaseMoveSpeed;
+        body.baseAcceleration = 33f;
+        body.sprintingSpeedMultiplier = 1.43f;
         body.baseDamage = 14f;
         body.levelDamage = 2.8f;
         body.portraitIcon = RiftmawArt.Icon("Portrait").texture;
 
         var motor = prefab.GetComponent<CharacterMotor>();
-        motor.mass *= 1.55f;
+        motor.mass *= 1.80f;
+        prefab.GetComponent<CharacterDirection>().turnSpeed *= 0.85f;
         var groundMotor = prefab.GetComponent<KinematicCharacterMotor>();
         var capsule = prefab.GetComponent<CapsuleCollider>();
-        float expandedHeight = capsule.height * 1.18f;
+        float expandedHeight = capsule.height * 1.18f * SizeIncrease;
         float expandedCenter = capsule.center.y + (expandedHeight - capsule.height) * 0.5f;
-        groundMotor.SetCapsuleDimensions(capsule.radius * 1.15f, expandedHeight, expandedCenter);
-        body.aimOriginTransform.localPosition += Vector3.up * 0.22f;
+        groundMotor.SetCapsuleDimensions(capsule.radius * 1.19f, expandedHeight, expandedCenter);
+        body.aimOriginTransform.localPosition += Vector3.up * 0.36f;
 
         var cameraTarget = prefab.GetComponent<CameraTargetParams>();
         cameraTarget.cameraParams = Object.Instantiate(cameraTarget.cameraParams);
         var cameraData = cameraTarget.cameraParams.data;
-        cameraData.idealLocalCameraPos = new Vector3(0.95f, 0.62f, -9.8f);
-        cameraData.pivotVerticalOffset = 2.30f;
+        cameraData.idealLocalCameraPos = new Vector3(1.04f, 0.84f, -11.40f);
+        cameraData.pivotVerticalOffset = 2.18f;
         cameraTarget.cameraParams.data = cameraData;
 
         var model = prefab.GetComponent<ModelLocator>().modelTransform;
-        model.localScale *= 1.18f;
+        model.localScale *= 1.18f * SizeIncrease;
         var oldSkin = model.GetComponent<ModelSkinController>();
         if (oldSkin)
             Object.DestroyImmediate(oldSkin);
