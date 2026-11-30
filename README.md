@@ -12,6 +12,10 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | Special | Atomic Breath | Aim a piercing beam below full Heat. At 100% Heat, Godzilla fires upward for 3.8 seconds and pulses for 180% damage within 16 meters. Firing empties the meter. |
 | Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 950% to 1750% damage. At 100% Heat, the impact deals 2400% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
+## Version 0.24.0
+
+A fitted lower lip closes against the snout at rest and releases during the bite and breath. Aimed Atomic Breath builds blue light from tail to neck and fires a turbulent stream of blue-white flame with a soft impact plume, inspired by the 2014 film.
+
 ## Version 0.23.0
 
 The lower jaw sits behind the upper snout when closed. The third hit of Rending Claws leads with a head lunge and snaps the jaws shut on contact. Revised shoulder, neck, and jaw weights reduce skin stretching during attacks.

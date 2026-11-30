@@ -282,7 +282,7 @@ public sealed class AtomicBreath : RiftmawSkill
         base.OnEnter();
         if (!receivedMode)
             skyward = Reactor.Heat >= 100f;
-        Reactor.Rig.SetSkywardBreath(skyward);
+        Reactor.Rig.SetBreathMode(skyward);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }
@@ -380,7 +380,7 @@ public sealed class AtomicBreath : RiftmawSkill
         skyward = reader.ReadBoolean();
         receivedMode = true;
         if (Reactor)
-            Reactor.Rig.SetSkywardBreath(skyward);
+            Reactor.Rig.SetBreathMode(skyward);
     }
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;

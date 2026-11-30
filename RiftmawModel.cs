@@ -76,7 +76,7 @@ internal static class RiftmawModel
             BuildAssets(bones, root);
 
         CreateRenderer(root, bones, "Godzilla Hide", bodyMesh, hide);
-        CreateRenderer(root, bones, "Godzilla Face", faceMesh, faceMaterial);
+        rig.FaceRenderer = CreateRenderer(root, bones, "Godzilla Face", faceMesh, faceMaterial);
         rig.DorsalRenderers = new Renderer[DorsalBands];
         for (int i = 0; i < DorsalBands; i++)
             rig.DorsalRenderers[i] = CreateRenderer(root, bones, $"Godzilla Dorsal Plates {i + 1}", dorsalMeshes[i], dorsal);
@@ -276,6 +276,7 @@ internal static class RiftmawModel
             var partUv = new List<Vector2>();
             var partWeights = new List<BoneWeight>();
             var remap = new Dictionary<int, int>();
+            var closedLip = uniqueUv != null ? new Vector3[triangles.Count] : null;
             for (int i = 0; i < triangles.Count; i++)
             {
                 int original = triangles[i];
@@ -295,6 +296,8 @@ internal static class RiftmawModel
                 else
                     partUv.Add((vertexUv ?? paint)[original]);
                 partWeights.Add(weights[original]);
+                if (closedLip != null)
+                    closedLip[next] = ClosedLip(source[original], weights[original]);
             }
             var mesh = new Mesh
             {
@@ -307,7 +310,18 @@ internal static class RiftmawModel
             mesh.SetUVs(0, partUv);
             mesh.boneWeights = partWeights.ToArray();
             mesh.SetTriangles(indices, 0);
+            if (closedLip != null)
+                mesh.AddBlendShapeFrame("Closed lower lip", 100f, closedLip, null, null);
             return mesh;
+        }
+
+        static Vector3 ClosedLip(Vector3 p, BoneWeight weight)
+        {
+            // Seat the tip against the upper lip while keeping the jaw hinge and throat in place.
+            float jaw = (weight.boneIndex0 == 2 ? weight.weight0 : 0f) + (weight.boneIndex1 == 2 ? weight.weight1 : 0f)
+                + (weight.boneIndex2 == 2 ? weight.weight2 : 0f) + (weight.boneIndex3 == 2 ? weight.weight3 : 0f);
+            float front = Smooth(6.5f, 12.4f, -p.y) * Smooth(9.5f, 10.7f, p.z) * Smooth(0.47f, 0.97f, jaw);
+            return new Vector3(0f, 0.42f, 2.2f) * (Scale * front);
         }
 
         List<int> ReadIndices(int count)

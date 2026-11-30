@@ -8,13 +8,14 @@ internal enum KaijuAction { Idle, Claw, Bite, Tail, Stomp, Charge, Beam, Blast, 
 
 public sealed class RiftmawRig : MonoBehaviour
 {
-    internal const float ClosedJaw = -24.6f;
+    internal const float ClosedJaw = -21f;
     public CharacterBody Body;
     public Transform Torso, Chest, Head, Jaw, LeftArm, RightArm, LeftElbow, RightElbow, Mouth;
     public Transform[] Tail;
     public Vector3 TailTipOffset;
     public Transform LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle;
     public Renderer[] DorsalRenderers;
+    [SerializeField] internal SkinnedMeshRenderer FaceRenderer;
     public Vector3 TorsoRestPosition, JawRestPosition;
     private Vector3 headRestPosition;
     private KaijuAction action;
@@ -51,11 +52,13 @@ public sealed class RiftmawRig : MonoBehaviour
     private float lastTailDust = -1f;
     private bool tailInPosition;
     private RiftmawBreathFx breathFx;
+    private RiftmawFlameBreath flameBreath;
     private SkywardBreathEffect skywardFx;
     private Vector3 beamTarget, beamNormal;
     private float beamHeat;
     private bool beamReady;
     private bool skywardBreath;
+    private bool aimedBreath;
 
     internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
     {
@@ -70,18 +73,29 @@ public sealed class RiftmawRig : MonoBehaviour
         action = KaijuAction.Idle;
         beamReady = false;
         skywardBreath = false;
+        aimedBreath = false;
         breathFx?.Hide();
+        flameBreath?.Hide();
         skywardFx?.Hide();
     }
 
-    internal void SetSkywardBreath(bool value) => skywardBreath = value;
+    internal void SetBreathMode(bool skyward)
+    {
+        skywardBreath = skyward;
+        aimedBreath = !skyward;
+        if (skyward)
+            flameBreath?.Hide();
+        else
+            breathFx?.Hide();
+    }
 
     internal void PoseJaw(float angle, float response)
     {
         Rotate(Jaw, new Vector3(angle, 0f, 0f), response);
-        float closed = 1f - Ease(ClosedJaw, -10f, angle);
-        var seat = new Vector3(0f, 0.004f, -0.027f);
-        Jaw.localPosition = Vector3.Lerp(Jaw.localPosition, JawRestPosition + seat * closed, response);
+        float closed = 1f - Ease(ClosedJaw, -7f, Mathf.DeltaAngle(0f, Jaw.localEulerAngles.x));
+        Jaw.localPosition = JawRestPosition + Vector3.up * (0.004f * closed);
+        if (FaceRenderer)
+            FaceRenderer.SetBlendShapeWeight(0, 100f * closed);
     }
 
     internal void DrawBeam(Vector3 target, Vector3 hitNormal, float heat)
@@ -342,7 +356,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 head += new Vector3(-15f * recoil - 8f * neckDrive + 22f * snap - 9f * recoilAfterBite,
                     -torso.y * 0.85f, -torso.z * 0.65f);
                 headReach = -0.022f * recoil + 0.077f * neckDrive - 0.029f * recoilRipple;
-                jaw += 41f * mouthOpen;
+                jaw = Mathf.Lerp(ClosedJaw, 16.4f, mouthOpen);
                 travel += -0.11f * recoil + 0.31f * thrust - 0.061f * recoilRipple;
                 height -= 0.105f * recoil + 0.18f * thrust;
                 leftArm += new Vector3(3f * recoil + 16f * thrust, 3f * thrust, -8f * thrust);
@@ -518,7 +532,17 @@ public sealed class RiftmawRig : MonoBehaviour
         AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, move, grounded, teleported, position);
 
         AnimateDorsalGlow(phase, heat, dt);
-        if (action == KaijuAction.Charge)
+        if (aimedBreath && action == KaijuAction.Charge)
+        {
+            flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
+            flameBreath.Charge(phase);
+        }
+        else if (aimedBreath && action == KaijuAction.Beam && beamReady)
+        {
+            flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
+            flameBreath.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
+        }
+        else if (action == KaijuAction.Charge)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
             breathFx.Charge(phase, heat);
@@ -562,8 +586,8 @@ public sealed class RiftmawRig : MonoBehaviour
         for (int i = 0; i < DorsalRenderers.Length; i++)
         {
             float band = i / (DorsalRenderers.Length - 1f);
-            float start = 0.025f + band * 0.72f;
-            float lit = charging ? Ease(start, start + 0.21f, phase) : dorsalAfterglow;
+            float start = aimedBreath ? 0.02f + band * 0.81f : 0.025f + band * 0.72f;
+            float lit = charging ? Ease(start, start + (aimedBreath ? 0.15f : 0.21f), phase) : dorsalAfterglow;
             float wave = charging ? Mathf.Max(0f, 1f - Mathf.Abs(front - band) * 4.1f) * lit : firingPulse;
             float power = 0.018f + 0.24f * heat * heat + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
             Renderer plate = DorsalRenderers[i];

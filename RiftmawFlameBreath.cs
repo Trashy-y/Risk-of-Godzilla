@@ -1,0 +1,183 @@
+using RoR2;
+using UnityEngine;
+
+namespace Riftmaw;
+
+internal sealed class RiftmawFlameBreath
+{
+    private const int StreamCount = 48;
+    private const int ImpactCount = 9;
+    private static readonly Color FlameBlue = new(0.17f, 0.52f, 1f);
+    private static readonly Color HotFlame = new(0.72f, 0.94f, 1f);
+    private static Sprite flameSprite;
+    private readonly Transform mouth, root;
+    private readonly SpriteRenderer[] stream = new SpriteRenderer[StreamCount];
+    private readonly SpriteRenderer[] wash = new SpriteRenderer[ImpactCount];
+    private readonly Light mouthLight, impactLight;
+    private Camera camera;
+
+    internal RiftmawFlameBreath(Transform parent, Transform mouth)
+    {
+        this.mouth = mouth;
+        root = RiftmawArt.Node(parent, "2014 Atomic Breath", Vector3.zero);
+        if (!flameSprite)
+            flameSprite = MakeFlameSprite();
+        for (int i = 0; i < stream.Length; i++)
+            stream[i] = NewPuff("Flowing atomic fire");
+        for (int i = 0; i < wash.Length; i++)
+            wash[i] = NewPuff("Impact wash");
+        mouthLight = NewLight("Throat light");
+        impactLight = NewLight("Impact light");
+        Hide();
+    }
+
+    internal void Hide()
+    {
+        root.gameObject.SetActive(false);
+        foreach (SpriteRenderer puff in stream)
+            puff.enabled = false;
+        foreach (SpriteRenderer puff in wash)
+            puff.enabled = false;
+        mouthLight.enabled = impactLight.enabled = false;
+    }
+
+    internal void Charge(float phase)
+    {
+        root.gameObject.SetActive(true);
+        float glow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.64f, 0.99f, phase));
+        SetLight(mouthLight, mouth.position, 1.35f, 1.55f * glow * glow);
+    }
+
+    internal void Fire(Vector3 end, Vector3 normal, float heat, float phase, float elapsed)
+    {
+        root.gameObject.SetActive(true);
+        if (!camera)
+            camera = LocalUserManager.GetFirstLocalUser()?.cameraRigController?.sceneCam;
+        Vector3 origin = mouth.position;
+        Vector3 delta = end - origin;
+        float distance = delta.magnitude;
+        if (distance < 0.04f)
+        {
+            Hide();
+            return;
+        }
+
+        Vector3 forward = delta / distance;
+        Vector3 right = Vector3.Cross(Mathf.Abs(forward.y) > 0.96f ? Vector3.forward : Vector3.up, forward).normalized;
+        Vector3 up = Vector3.Cross(forward, right);
+        float reach = Mathf.Clamp01(elapsed * 545f / distance);
+        float release = 1f - 0.84f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, phase));
+        float power = Mathf.Lerp(0.87f, 1.12f, heat);
+
+        // Hold the first few tongues of flame in the mouth while the rest travel downrange.
+        const int muzzleCount = 5;
+        for (int i = 0; i < stream.Length; i++)
+        {
+            bool muzzle = i < muzzleCount;
+            bool outer = i >= (StreamCount + muzzleCount) / 2;
+            float t = muzzle ? Mathf.Min(0.82f, (0.13f + 0.28f * i) / distance)
+                : Mathf.Repeat((i - muzzleCount + 0.4f) / ((StreamCount - muzzleCount) / 2f) + elapsed * 0.83f, 1f);
+            float along = t * distance;
+            float plume = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 12f, along));
+            float turbulence = 0.73f + 0.27f * Mathf.Sin(i * 4.77f + elapsed * 23f - along * 0.29f);
+            float radius = (0.19f + 0.99f * plume) * power * (outer ? 1f : 0.51f);
+            float curl = i * 2.39996f + elapsed * 8.4f - along * 0.62f;
+            Vector3 eddy = right * Mathf.Cos(curl) + up * Mathf.Sin(curl);
+            Vector3 center = origin + forward * along + eddy * radius * turbulence * (outer ? 0.72f : 0.24f);
+            float embers = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 1f, t));
+            float front = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach - 0.04f, reach + 0.025f, t));
+            float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers);
+            Color tint = outer ? FlameBlue : Color.Lerp(FlameBlue, HotFlame, 0.46f + 0.36f * embers);
+            float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
+            DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
+                radius * (outer ? 2.6f : 3.25f), length,
+                opacity * (outer ? 0.43f : 0.92f));
+        }
+
+        SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
+        DrawImpact(end, normal, elapsed, reach, release);
+    }
+
+    private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float reach, float release)
+    {
+        bool hit = normal.sqrMagnitude > 0.25f && reach >= 1f;
+        SetLight(impactLight, end + normal * 0.35f, 3.65f, hit ? 2.2f * release : 0f);
+        Vector3 tangent = Vector3.Cross(Mathf.Abs(normal.y) > 0.96f ? Vector3.forward : Vector3.up, normal).normalized;
+        Vector3 bitangent = Vector3.Cross(normal, tangent);
+        for (int i = 0; i < wash.Length; i++)
+        {
+            float age = Mathf.Repeat(elapsed * (3.1f + i % 3 * 0.22f) + i * 0.618f, 1f);
+            float angle = i * 2.39996f + elapsed * 1.85f;
+            Vector3 flow = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle) + normal * 0.5f;
+            float opacity = hit ? (1f - age) * release * 0.65f : 0f;
+            DrawPuff(wash[i], end + normal * 0.21f + flow * age * 2.2f, flow,
+                Color.Lerp(HotFlame, FlameBlue, age), 0.8f + age, 1.25f + age, opacity);
+        }
+    }
+
+    private void DrawPuff(SpriteRenderer puff, Vector3 position, Vector3 flow, Color tint,
+        float width, float length, float opacity)
+    {
+        puff.enabled = opacity > 0.01f;
+        if (!puff.enabled)
+            return;
+        Vector3 cameraForward = camera ? camera.transform.forward : -mouth.right;
+        Vector3 inPlane = Vector3.ProjectOnPlane(flow.normalized, cameraForward);
+        float side = inPlane.magnitude;
+        Vector3 upright = side > 0.03f ? inPlane : camera ? camera.transform.up : Vector3.up;
+        puff.transform.SetPositionAndRotation(position, Quaternion.LookRotation(cameraForward, upright));
+        puff.transform.localScale = new Vector3(width, Mathf.Lerp(width, length, side), 1f) / root.lossyScale.x;
+        tint.a = opacity;
+        puff.color = tint;
+    }
+
+    private SpriteRenderer NewPuff(string name)
+    {
+        var renderer = RiftmawArt.Node(root, name, Vector3.zero).gameObject.AddComponent<SpriteRenderer>();
+        renderer.sprite = flameSprite;
+        renderer.enabled = false;
+        return renderer;
+    }
+
+    private Light NewLight(string name)
+    {
+        var light = RiftmawArt.Node(root, name, Vector3.zero).gameObject.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = FlameBlue;
+        light.shadows = LightShadows.None;
+        light.enabled = false;
+        return light;
+    }
+
+    private static void SetLight(Light light, Vector3 position, float range, float intensity)
+    {
+        light.enabled = intensity > 0.005f;
+        light.transform.position = position;
+        light.range = range;
+        light.intensity = intensity;
+    }
+
+    private static Sprite MakeFlameSprite()
+    {
+        const int size = 96;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            Vector2 uv = new Vector2(x, y) / (size - 1f) * 2f - Vector2.one;
+            float noise = Mathf.PerlinNoise(uv.x * 2.7f + 6.4f, uv.y * 3.9f + 19.2f);
+            float falloff = Mathf.Clamp01(1f - uv.magnitude);
+            byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Pow(falloff, 1.72f) * Mathf.Lerp(0.42f, 1f, noise));
+            pixels[y * size + x] = new Color32(235, 247, 255, alpha);
+        }
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "Soft atomic flame",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+    }
+}
