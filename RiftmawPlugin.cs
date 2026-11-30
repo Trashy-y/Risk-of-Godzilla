@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.18.0")]
+[BepInPlugin(Guid, "Godzilla", "0.19.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -73,7 +73,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
-        ["PASSIVE_DESC"] = "Hitting with claws, tail, and stomps builds Heat. Heat drains after 5 seconds without generating it. Atomic Breath consumes all Heat when it fires.",
+        ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Heat drains after 5 seconds without generating it. Atomic specials spend all Heat.",
         ["CLAW_NAME"] = "Rending Claws",
         ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat.",
         ["TAIL_NAME"] = "Tail Sweep",
@@ -81,7 +81,11 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 1.2 to 3.8 seconds. Aim freely while braced."
+        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 1.2 to 3.8 seconds. Aim freely while braced.",
+        ["BLAST_NAME"] = "Atomic Blast",
+        ["BLAST_DESC"] = "Charge a brief atomic shot that detonates at the first enemy or surface it hits. Spend all Heat to increase the blast from <style=cIsDamage>950% to 1800% damage</style> and widen the explosion.",
+        ["KICK_NAME"] = "Flying Dropkick",
+        ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Launch feet-first in your movement direction. Impact or landing deals <style=cIsDamage>640% damage</style> and builds Heat on hit."
     };
 
     public string identifier => RiftmawPlugin.Guid;
@@ -204,17 +208,20 @@ internal sealed class RiftmawContent : IContentPackProvider
         };
         Equip<RendingClaws>(skills.primary, "CLAW", 0f);
         Equip<TailSweep>(skills.secondary, "TAIL", 5f);
-        Equip<SeismicStomp>(skills.utility, "STOMP", 8f);
-        Equip<AtomicBreath>(skills.special, "BEAM", 10f);
+        var utility = Equip<SeismicStomp>(skills.utility, "STOMP", 8f);
+        Equip<FlyingDropkick>(skills.utility, "KICK", 9f, utility);
+        var special = Equip<AtomicBreath>(skills.special, "BEAM", 10f);
+        Equip<AtomicBlast>(skills.special, "BLAST", 14f, special);
 
         pack.bodyPrefabs.Add(new[] { prefab });
         pack.survivorDefs.Add(new[] { survivor });
-        pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreath) });
+        pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreath),
+            typeof(FlyingDropkick), typeof(AtomicBlast) });
         ApplyLanguage();
         args.ReportProgress(1f);
     }
 
-    private void Equip<T>(GenericSkill slot, string key, float cooldown) where T : EntityState
+    private SkillFamily Equip<T>(GenericSkill slot, string key, float cooldown, SkillFamily family = null) where T : EntityState
     {
         var definition = ScriptableObject.CreateInstance<SkillDef>();
         string assetName = $"Riftmaw{typeof(T).Name}";
@@ -237,19 +244,23 @@ internal sealed class RiftmawContent : IContentPackProvider
         definition.fullRestockOnAssign = true;
         definition.isCombatSkill = true;
 
-        var family = ScriptableObject.CreateInstance<SkillFamily>();
-        ((ScriptableObject)family).name = assetName + "Family";
-        family.variants = new[]
+        var variant = new SkillFamily.Variant
         {
-            new SkillFamily.Variant
-            {
-                skillDef = definition,
-                viewableNode = new ViewablesCatalog.Node(definition.skillNameToken, false)
-            }
+            skillDef = definition,
+            viewableNode = new ViewablesCatalog.Node(definition.skillNameToken, false)
         };
-        SkillFamilyField.SetValue(slot, family);
+        if (!family)
+        {
+            family = ScriptableObject.CreateInstance<SkillFamily>();
+            ((ScriptableObject)family).name = assetName + "Family";
+            family.variants = new[] { variant };
+            SkillFamilyField.SetValue(slot, family);
+            pack.skillFamilies.Add(new[] { family });
+        }
+        else
+            family.variants = family.variants.Append(variant).ToArray();
         pack.skillDefs.Add(new[] { definition });
-        pack.skillFamilies.Add(new[] { family });
+        return family;
     }
 
     public IEnumerator GenerateContentPackAsync(GetContentPackAsyncArgs args)

@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Riftmaw;
 
-internal enum KaijuAction { Idle, Claw, Bite, Tail, Stomp, Charge, Beam }
+internal enum KaijuAction { Idle, Claw, Bite, Tail, Stomp, Charge, Beam, Blast, Dropkick }
 
 public sealed class RiftmawRig : MonoBehaviour
 {
@@ -119,6 +119,21 @@ public sealed class RiftmawRig : MonoBehaviour
             RiftmawArt.DustAt(right ? RightAnkle.position : LeftAnkle.position, RiftmawArt.FootDust, scale, out _);
     }
 
+    internal void AtomicDetonation(Vector3 point, Vector3 normal, float radius, float heat)
+    {
+        var burst = new GameObject("Godzilla Atomic Blast");
+        burst.transform.position = point + normal * 0.22f;
+        burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat);
+        if (Physics.Raycast(point + Vector3.up, Vector3.down, out var ground, 7f,
+            LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
+            RiftmawArt.DustAt(ground.point, RiftmawArt.SlamDust, Mathf.Lerp(2.7f, 4.0f, heat), out _);
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", burst);
+        Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+        AttackImpact(0.23f);
+        ShakeEmitter.CreateSimpleShakeEmitter(point, new Wave { amplitude = 0.35f, frequency = 3.9f },
+            0.68f, radius * 2.8f, true);
+    }
+
     private void Start()
     {
         leftLeg = new RiftmawLeg(transform, LeftHip, LeftKnee, LeftAnkle);
@@ -202,7 +217,7 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             KaijuAction.Idle => 0f,
             KaijuAction.Charge => Ease(0f, 0.28f, phase),
-            KaijuAction.Beam => 1f,
+            KaijuAction.Beam or KaijuAction.Blast => 1f,
             _ => Ease(0f, 0.18f, phase) * (1f - Ease(0.80f, 1f, phase))
         };
         float gaitWeight = stride * (1f - 0.82f * attackBlend);
@@ -235,6 +250,7 @@ public sealed class RiftmawRig : MonoBehaviour
         Vector3 leftFoot = Vector3.zero, rightFoot = Vector3.zero;
         float leftToe = 0f, rightToe = 0f;
         float hipTwist = 0.22f;
+        float pelvisPitch = 0.36f;
         float planted = 1f - Ease(0.55f, 3.2f, speed);
         float tailCounter = 0f, tailLift = 0f;
         float heat = reactor ? reactor.Heat / 100f : 0f;
@@ -367,6 +383,48 @@ public sealed class RiftmawRig : MonoBehaviour
                 tailLift = 3f * approach - 7f * impact;
                 break;
             }
+            case KaijuAction.Dropkick:
+            {
+                const float launch = FlyingDropkick.LaunchPose;
+                const float hit = FlyingDropkick.ImpactPose;
+                float crouch = Pulse(phase, launch - 0.06f, launch + 0.105f);
+                float extension = Ease(launch, launch + 0.19f, phase) * (1f - Ease(hit - 0.03f, 0.85f, phase));
+                float kickTuck = Pulse(phase - launch, 0.105f, 0.25f);
+                float land = Pulse(phase - (hit - 0.07f), 0.11f, 0.35f);
+                pelvisPitch = 0.36f + 0.49f * extension;
+                height += -0.24f * crouch - 0.30f * land + 0.13f * kickTuck;
+                travel += 0.09f * crouch - 0.38f * extension + 0.15f * land;
+                torso += new Vector3(20f * crouch - 79f * extension + 29f * land, -8f * extension, 6f * extension);
+                head += new Vector3(-10f * crouch + 36f * extension - 13f * land, 7f * extension, -4f * extension);
+                leftArm += new Vector3(-27f * extension + 35f * land, -11f * extension, -49f * extension);
+                rightArm += new Vector3(-33f * extension + 29f * land, 13f * extension, 47f * extension);
+                leftElbow -= 31f * extension + 15f * crouch;
+                rightElbow -= 24f * extension + 18f * crouch;
+                leftFoot = new Vector3(-0.13f * extension, 0.88f * extension + 0.31f * kickTuck, 0.93f * extension);
+                rightFoot = new Vector3(0.15f * extension, 0.83f * extension + 0.38f * kickTuck, 0.83f * extension);
+                leftToe = -9f * extension;
+                rightToe = 12f * extension;
+                tailLift = 5f * kickTuck - 7f * extension;
+                break;
+            }
+            case KaijuAction.Blast:
+            {
+                float elapsed = phase / progressRate;
+                float brace = 1f - Ease(0.12f, 0.53f, elapsed);
+                float kick = Pulse(elapsed, 0.052f, 0.29f);
+                torso.x += -9f * brace - 26f * kick;
+                head.x += 9f * brace + 8f * kick;
+                jaw = Mathf.Lerp(ClosedJaw, 10f + 11f * kick, 1f - Ease(0.095f, 0.34f, elapsed));
+                height -= 0.15f * brace + 0.19f * kick;
+                travel -= 0.10f * brace + 0.26f * kick;
+                leftArm += new Vector3(22f * brace + 17f * kick, -8f * brace, -14f * brace);
+                rightArm += new Vector3(22f * brace + 17f * kick, 8f * brace, 14f * brace);
+                leftElbow -= 25f * brace + 14f * kick;
+                rightElbow -= 25f * brace + 14f * kick;
+                tailLift = -8f * kick;
+                ignition = brace;
+                break;
+            }
             case KaijuAction.Charge:
             case KaijuAction.Beam:
             {
@@ -401,7 +459,7 @@ public sealed class RiftmawRig : MonoBehaviour
 
         float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 45f), attackBlend);
         Torso.localPosition = Vector3.Lerp(Torso.localPosition, TorsoRestPosition + new Vector3(lateral, height, travel), bodyResponse);
-        var pelvis = new Vector3(torso.x * 0.36f, torso.y * hipTwist - step * 4f, torso.z * 0.42f);
+        var pelvis = new Vector3(torso.x * pelvisPitch, torso.y * hipTwist - step * 4f, torso.z * 0.42f);
         Rotate(Torso, pelvis, 1f - Mathf.Exp(-dt * Mathf.Lerp(24f, 39f, attackBlend)));
         Quaternion chestPose = Quaternion.Inverse(Torso.localRotation) * Quaternion.Euler(torso);
         Chest.localRotation = Quaternion.Slerp(Chest.localRotation, chestPose, bodyResponse);
@@ -435,12 +493,24 @@ public sealed class RiftmawRig : MonoBehaviour
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
             breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
         }
+        else if (action == KaijuAction.Blast && beamReady)
+        {
+            float elapsed = phase / progressRate;
+            if (elapsed < AtomicBlast.FlashDuration)
+            {
+                breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
+                breathFx.Fire(beamTarget, Vector3.zero, beamHeat,
+                    elapsed / AtomicBlast.FlashDuration, elapsed);
+            }
+            else
+                breathFx?.Hide();
+        }
     }
 
     private void AnimateDorsalGlow(float phase, float heat, float dt)
     {
         bool charging = action == KaijuAction.Charge;
-        bool firing = action == KaijuAction.Beam;
+        bool firing = action == KaijuAction.Beam || action == KaijuAction.Blast;
         float elapsed = firing && progressRate > 0f ? phase / progressRate : 0f;
         float firingPulse = firing ? Mathf.Exp(-elapsed * 12f) : 0f;
         float fuel = firing ? beamHeat : heat;
@@ -887,6 +957,10 @@ internal static class RiftmawArt
                 "TAIL" => Mathf.Abs(p.magnitude - 0.55f) < 0.11f && (p.x > -0.25f || p.y < -0.10f),
                 "STOMP" => Mathf.Abs(p.x) + Mathf.Abs(p.y * 1.5f) < 0.65f ||
                     Mathf.Abs(p.y + 0.48f) < 0.075f && Mathf.Abs(p.x) < 0.72f,
+                "KICK" => Mathf.Abs(p.y - p.x * 0.37f) < 0.16f && p.x > -0.60f && p.x < 0.58f ||
+                    p.x > 0.27f && p.x < 0.70f && Mathf.Abs(p.y - 0.25f) < 0.26f,
+                "BLAST" => p.magnitude < 0.26f || Mathf.Abs(p.magnitude - 0.57f) < 0.09f ||
+                    Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.y)) < 0.06f && p.magnitude < 0.76f,
                 "BEAM" => Mathf.Abs(p.y - p.x * 0.48f) < 0.15f && Mathf.Abs(p.x) < 0.73f ||
                     (p - new Vector2(-0.50f, -0.24f)).sqrMagnitude < 0.11f,
                 "Portrait" => Mathf.Abs(p.x) * 0.9f + Mathf.Abs(p.y + 0.07f) * 1.25f < 0.68f ||
@@ -895,7 +969,7 @@ internal static class RiftmawArt
                     Mathf.Abs(p.x) * 1.5f + Mathf.Abs(p.y) > 0.32f
             };
             if (mark)
-                color = key is "CLAW" or "STOMP" ? new Color(0.92f, 0.59f, 0.34f) : Ice;
+                color = key is "CLAW" or "STOMP" or "KICK" ? new Color(0.92f, 0.59f, 0.34f) : Ice;
             if (key == "Portrait" && Mathf.Abs(p.y - 0.04f) < 0.072f && Mathf.Abs(p.x) > 0.16f && Mathf.Abs(p.x) < 0.42f)
                 color = new Color(0.04f, 0.12f, 0.13f);
             pixels[y * size + x] = color;

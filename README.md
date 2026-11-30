@@ -8,7 +8,13 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | Primary | Rending Claws | Hold the primary button to swipe left, swipe right, then bite. The bite generates more Heat. |
 | Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
+| Utility alternate | Flying Dropkick | Launch feet-first and stun enemies on impact or landing for 640% damage. Build Heat on hit. 9-second cooldown. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 1.2 seconds at zero Heat and 3.8 seconds at full Heat. |
+| Special alternate | Atomic Blast | Fire a short shot that detonates at the first enemy or surface. Spend all Heat to scale the explosion from 950% to 1800% damage. 14-second cooldown. |
+
+## Version 0.19.0
+
+Select Flying Dropkick and Atomic Blast on the Loadout tab. The dropkick crouches, launches feet-first, and recovers after landing. Atomic Blast charges the dorsal plates before releasing a brief shot, a rising fireball, and expanding pressure rings.
 
 ## Version 0.18.0
 

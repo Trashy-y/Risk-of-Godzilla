@@ -348,3 +348,188 @@ public sealed class AtomicBreath : RiftmawSkill
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
 }
 
+public sealed class FlyingDropkick : RiftmawSkill
+{
+    internal const float LaunchPose = 0.25f;
+    internal const float ImpactPose = 0.64f;
+    private const float Windup = 0.29f;
+    private const float FlightDrive = 0.77f;
+    private const float Recovery = 0.65f;
+    private readonly Collider[] contacts = new Collider[24];
+    private float launchedAt = -1f;
+    private float landedAt = -1f;
+    private float driveSpeed;
+    private bool struck;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        if (inputBank.moveVector.sqrMagnitude > 0.05f)
+            Facing = inputBank.moveVector.normalized;
+        Reactor.Rig.Pose(KaijuAction.Dropkick, 0f);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        SetMovement(Vector3.zero, Facing);
+        if (fixedAge < Windup)
+        {
+            Reactor.Rig.Pose(KaijuAction.Dropkick, LaunchPose * fixedAge / Windup, LaunchPose / Windup);
+            return;
+        }
+        if (launchedAt < 0f)
+        {
+            launchedAt = fixedAge;
+            driveSpeed = Mathf.Clamp(moveSpeedStat * 2.95f, 13f, 24f);
+            if (isAuthority)
+            {
+                float lift = characterMotor.isGrounded ? 8.8f : 5.7f;
+                characterMotor.Motor.ForceUnground(0.13f);
+                characterMotor.velocity = Facing * driveSpeed + Vector3.up * lift;
+            }
+            Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+            Reactor.Rig.BraceDust(false, 0.88f);
+        }
+
+        if (landedAt < 0f)
+        {
+            float flight = fixedAge - launchedAt;
+            float drive = Mathf.InverseLerp(0f, FlightDrive, flight);
+            Reactor.Rig.Pose(KaijuAction.Dropkick, Mathf.Lerp(LaunchPose, ImpactPose, drive));
+
+            bool grounded = flight > 0.17f && characterMotor.isGrounded;
+            Vector3 feet = characterBody.corePosition + Facing * 2.25f - Vector3.up * 0.45f;
+            if (!struck && flight > 0.10f &&
+                (grounded || HasEnemy(feet) || Physics.SphereCast(characterBody.corePosition, 0.58f, Facing,
+                    out _, 1.9f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)))
+            {
+                struck = true;
+                Vector3 center = grounded ? characterBody.footPosition + Facing * 1.35f + Vector3.up * 0.38f : feet;
+                if (isAuthority)
+                {
+                    int targets = Blast(center, 6.8f, 6.4f, 1f, 1700f, DamageType.Stun1s);
+                    if (targets > 0)
+                        Reactor.AddHeat(20f + 4f * Mathf.Min(4, targets));
+                    characterMotor.velocity = Facing * 1.7f + Vector3.up * Mathf.Min(0f, characterMotor.velocity.y);
+                }
+                Reactor.Rig.Shockwave(center, 6.8f);
+            }
+            if (!grounded)
+            {
+                if (isAuthority && !struck && flight <= FlightDrive)
+                {
+                    float momentum = 1f - 0.24f * drive * drive;
+                    characterMotor.velocity = Facing * (driveSpeed * momentum) + Vector3.up * characterMotor.velocity.y;
+                }
+                return;
+            }
+            landedAt = fixedAge;
+        }
+
+        float settle = Mathf.Clamp01((fixedAge - landedAt) / Recovery);
+        Reactor.Rig.Pose(KaijuAction.Dropkick, Mathf.Lerp(ImpactPose, 1f, settle), (1f - ImpactPose) / Recovery);
+        if (isAuthority && settle >= 1f)
+            outer.SetNextStateToMain();
+    }
+
+    private bool HasEnemy(Vector3 position)
+    {
+        int count = Physics.OverlapSphereNonAlloc(position, 2.3f, contacts, LayerIndex.entityPrecise.mask,
+            QueryTriggerInteraction.Collide);
+        for (int i = 0; i < count; i++)
+        {
+            var hurt = contacts[i].GetComponent<HurtBox>();
+            if (hurt && hurt.healthComponent && hurt.healthComponent.alive &&
+                hurt.teamIndex != GetTeam())
+                return true;
+        }
+        return false;
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
+}
+
+public sealed class AtomicBlast : RiftmawSkill
+{
+    private const float Charge = 1.14f;
+    internal const float FlashDuration = 0.17f;
+    private const float Recovery = 0.58f;
+    private const float Range = 86f;
+    private float firedAt = -1f;
+    private Vector3 target;
+    private float heat;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
+        Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        Ray aim = GetAimRay();
+        Vector3 aimFacing = Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized;
+        SetMovement(Vector3.zero, firedAt < 0f ? aimFacing : Facing);
+        if (isAuthority)
+            characterMotor.velocity = Vector3.up * characterMotor.velocity.y;
+
+        if (fixedAge < Charge)
+        {
+            Reactor.Rig.Pose(KaijuAction.Charge, fixedAge / Charge, 1f / Charge);
+            return;
+        }
+        if (firedAt < 0f)
+        {
+            firedAt = fixedAge;
+            if (aimFacing.sqrMagnitude > 0.001f)
+                Facing = aimFacing;
+            heat = Reactor.Discharge();
+            FindImpact(aim, out Vector3 aimPoint, out _);
+            Vector3 origin = Reactor.Rig.Mouth.position;
+            Vector3 direction = (aimPoint - origin).normalized;
+            if (Vector3.Dot(direction, aim.direction) < 0.1f)
+                direction = aim.direction;
+            FindImpact(new Ray(origin, direction), out target, out Vector3 normal);
+            float radius = Mathf.Lerp(12.5f, 21f, heat);
+            if (isAuthority)
+                Blast(target + normal * 0.38f, radius, Mathf.Lerp(9.5f, 18f, heat), 1f, 2450f, DamageType.Generic);
+            Reactor.Rig.AtomicDetonation(target, normal, radius, heat);
+        }
+
+        float elapsed = fixedAge - firedAt;
+        Reactor.Rig.Pose(KaijuAction.Blast, Mathf.Clamp01(elapsed / Recovery), 1f / Recovery);
+        if (elapsed < FlashDuration)
+            Reactor.Rig.DrawBeam(target, Vector3.zero, heat);
+        if (isAuthority && elapsed >= Recovery)
+            outer.SetNextStateToMain();
+    }
+
+    private void FindImpact(Ray ray, out Vector3 point, out Vector3 normal)
+    {
+        float distance = Range;
+        point = ray.GetPoint(distance);
+        normal = Vector3.zero;
+        if (Physics.Raycast(ray, out var wall, distance, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
+        {
+            distance = wall.distance;
+            point = wall.point;
+            normal = wall.normal;
+        }
+        foreach (var hit in Physics.RaycastAll(ray, distance, LayerIndex.entityPrecise.mask, QueryTriggerInteraction.Collide))
+        {
+            var hurt = hit.collider.GetComponent<HurtBox>();
+            if (hit.distance >= distance || !hurt || !hurt.healthComponent || !hurt.healthComponent.alive ||
+                hurt.teamIndex == GetTeam())
+                continue;
+            distance = hit.distance;
+            point = hit.point;
+            normal = Vector3.zero;
+        }
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
+}
+
