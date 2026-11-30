@@ -10,6 +10,10 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
 
+## Version 0.7.0
+
+The right heel follows its ankle independently of the tail. Both legs use joint positions fitted to the sculpt's asymmetrical stance. The chest turns independently of the hips, and the walk uses lower steps, a deeper weight transfer, and a brief camera kick on heavy contact. The stomp holds its impact pose longer and adds a stronger camera kick.
+
 ## Version 0.6.0
 
 Feet hold their ground contact through the stride and can step while turning or strafing. The hips shift visibly over the planted legs, the shoulders counter-rotate, and the tail follows changes in direction. The claw, bite, and tail attacks transition from windup through contact into recovery without a neutral pose in the middle.
