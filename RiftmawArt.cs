@@ -125,19 +125,23 @@ public sealed class RiftmawRig : MonoBehaviour
             RiftmawArt.DustAt(right ? RightAnkle.position : LeftAnkle.position, RiftmawArt.FootDust, scale, out _);
     }
 
-    internal void AtomicDetonation(Vector3 point, Vector3 normal, float radius, float heat)
+    internal void AtomicDetonation(Vector3 point, Vector3 normal, float radius, float heat, bool fullHeat, TeamIndex team)
     {
         var burst = new GameObject("Godzilla Atomic Blast");
         burst.transform.position = point + normal * 0.22f;
-        burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat);
-        if (Physics.Raycast(point + Vector3.up, Vector3.down, out var ground, 7f,
+        Vector3 waveOrigin = burst.transform.position;
+        if (Physics.Raycast(point + Vector3.up * 1.1f, Vector3.down, out var ground, 7f,
             LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
-            RiftmawArt.DustAt(ground.point, RiftmawArt.SlamDust, Mathf.Lerp(2.7f, 4.0f, heat), out _);
+        {
+            waveOrigin = ground.point;
+            RiftmawArt.DustAt(ground.point, RiftmawArt.SlamDust, fullHeat ? 4.8f : Mathf.Lerp(1.6f, 2.7f, heat), out _);
+        }
+        burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat, fullHeat, waveOrigin, team);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", burst);
         Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
         AttackImpact(0.23f);
-        ShakeEmitter.CreateSimpleShakeEmitter(point, new Wave { amplitude = 0.35f, frequency = 3.9f },
-            0.68f, radius * 2.8f, true);
+        ShakeEmitter.CreateSimpleShakeEmitter(point, new Wave { amplitude = fullHeat ? 0.52f : 0.25f, frequency = 3.9f },
+            fullHeat ? 0.78f : 0.44f, radius * 2.8f, true);
     }
 
     private void Start()

@@ -497,10 +497,13 @@ public sealed class AtomicBlast : RiftmawSkill
     private float firedAt = -1f;
     private Vector3 target;
     private float heat;
+    private bool fullHeat, receivedTier;
 
     public override void OnEnter()
     {
         base.OnEnter();
+        if (!receivedTier)
+            fullHeat = Reactor.Heat >= 100f;
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }
@@ -531,10 +534,11 @@ public sealed class AtomicBlast : RiftmawSkill
             if (Vector3.Dot(direction, aim.direction) < 0.1f)
                 direction = aim.direction;
             FindImpact(new Ray(origin, direction), out target, out Vector3 normal);
-            float radius = Mathf.Lerp(12.5f, 21f, heat);
+            float radius = fullHeat ? 24f : Mathf.Lerp(12.5f, 20f, heat);
             if (isAuthority)
-                Blast(target + normal * 0.38f, radius, Mathf.Lerp(9.5f, 18f, heat), 1f, 2450f, DamageType.Generic);
-            Reactor.Rig.AtomicDetonation(target, normal, radius, heat);
+                Blast(target + normal * 0.38f, radius, fullHeat ? 24f : Mathf.Lerp(9.5f, 17.5f, heat), 1f,
+                    fullHeat ? 350f : 1050f, DamageType.Generic);
+            Reactor.Rig.AtomicDetonation(target, normal, radius, heat, fullHeat, GetTeam());
         }
 
         float elapsed = fixedAge - firedAt;
@@ -543,6 +547,19 @@ public sealed class AtomicBlast : RiftmawSkill
             Reactor.Rig.DrawBeam(target, Vector3.zero, heat);
         if (isAuthority && elapsed >= Recovery)
             outer.SetNextStateToMain();
+    }
+
+    public override void OnSerialize(NetworkWriter writer)
+    {
+        base.OnSerialize(writer);
+        writer.Write(fullHeat);
+    }
+
+    public override void OnDeserialize(NetworkReader reader)
+    {
+        base.OnDeserialize(reader);
+        fullHeat = reader.ReadBoolean();
+        receivedTier = true;
     }
 
     private void FindImpact(Ray ray, out Vector3 point, out Vector3 normal)

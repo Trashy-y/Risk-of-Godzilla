@@ -1,30 +1,56 @@
+using System.Collections.Generic;
 using RoR2;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Riftmaw;
 
 public sealed class AtomicBlastEffect : MonoBehaviour
 {
     private const int Samples = 48;
-    internal const float Lifetime = 3.45f;
+    private const float CloudLifetime = 4.65f;
+    private const float ExplosionLifetime = 0.88f;
+    private const float WaveDelay = 0.24f;
+    private const float WaveDuration = 1.18f;
+    private const float WaveRadius = 43f;
     private static readonly Color White = new(0.91f, 0.99f, 1f);
     private static readonly Color Cyan = new(0.23f, 0.77f, 1f);
     private static readonly Color Ember = new(1f, 0.53f, 0.25f);
     private static readonly Color Smoke = new(0.26f, 0.19f, 0.17f);
     private static Sprite cloudSprite;
-    private readonly LineRenderer[] pressure = new LineRenderer[3];
-    private readonly LineRenderer[] plume = new LineRenderer[9];
-    private readonly LineRenderer[] dome = new LineRenderer[5];
-    private readonly LineRenderer[] fragments = new LineRenderer[27];
-    private readonly SpriteRenderer[] cloud = new SpriteRenderer[31];
+    private LineRenderer[] pressure, plume, dome, fragments;
+    private SpriteRenderer[] cloud;
+    private LineRenderer shockwave;
+    private HashSet<HealthComponent> pushed;
+    private TeamMask enemies;
+    private Vector3 waveOrigin;
     private Camera sceneCamera;
     private Light flash;
-    private float radius, heat, age;
+    private float radius, heat, age, started, lastReach;
+    private bool fullHeat;
 
-    internal void Begin(float blastRadius, float reactorHeat)
+    internal void Begin(float blastRadius, float reactorHeat, bool full, Vector3 waveCenter, TeamIndex team)
     {
         radius = blastRadius;
         heat = reactorHeat;
+        fullHeat = full;
+        started = Time.time;
+        waveOrigin = waveCenter;
+        pressure = new LineRenderer[full ? 3 : 0];
+        plume = new LineRenderer[full ? 9 : 0];
+        dome = new LineRenderer[full ? 5 : 2];
+        fragments = new LineRenderer[full ? 33 : 12];
+        cloud = new SpriteRenderer[full ? 43 : 13];
+        if (full)
+        {
+            shockwave = Ring("Knockback shockwave");
+            shockwave.transform.position = waveOrigin;
+            if (NetworkServer.active)
+            {
+                enemies = TeamMask.GetEnemyTeams(team);
+                pushed = new HashSet<HealthComponent>();
+            }
+        }
         for (int i = 0; i < pressure.Length; i++)
             pressure[i] = Ring($"Pressure wave {i + 1}");
         for (int i = 0; i < plume.Length; i++)
@@ -62,14 +88,26 @@ public sealed class AtomicBlastEffect : MonoBehaviour
 
     private void Update()
     {
-        age += Time.deltaTime;
-        if (age > Lifetime)
+        age = Time.time - started;
+        if (age >= (fullHeat ? CloudLifetime : ExplosionLifetime))
         {
             Destroy(gameObject);
             return;
         }
         flash.color = Color.Lerp(White, Ember, Mathf.Clamp01(age * 2.4f));
-        flash.intensity = Mathf.Lerp(10.5f, 18f, heat) * Mathf.Exp(-age * 6.7f);
+        flash.intensity = (fullHeat ? 26f : Mathf.Lerp(7f, 11f, heat)) * Mathf.Exp(-age * 6.7f);
+        if (shockwave)
+        {
+            float time = Mathf.InverseLerp(WaveDelay, WaveDelay + WaveDuration, age);
+            if (time > 0f && time < 1f)
+            {
+                float fade = 1f - 0.72f * time;
+                DrawRing(shockwave, WaveReach(time), 0.45f, 0.10f, 1.75f * fade,
+                    Color.Lerp(White, Cyan, time), fade, 0f);
+            }
+            else
+                shockwave.enabled = false;
+        }
         float domeTime = Mathf.Clamp01(age / 0.38f);
         for (int i = 0; i < dome.Length; i++)
         {
@@ -77,7 +115,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             if (!dome[i].enabled)
                 continue;
             float angle = (i + 0.5f) / dome.Length * 1.45f;
-            float size = radius * Mathf.Lerp(0.10f, 0.68f, 1f - Mathf.Pow(1f - domeTime, 2.4f));
+            float size = radius * Mathf.Lerp(0.10f, fullHeat ? 0.68f : 0.40f, 1f - Mathf.Pow(1f - domeTime, 2.4f));
             float fade = (1f - domeTime) * (1f - domeTime);
             DrawRing(dome[i], size * Mathf.Cos(angle), size * Mathf.Sin(angle), 0.05f, 0.32f * fade,
                 Color.Lerp(White, Cyan, domeTime), fade * 0.84f, i);
@@ -124,6 +162,48 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         }
     }
 
+    private static float WaveReach(float progress) =>
+        WaveRadius * (1f - Mathf.Pow(1f - progress, 1.48f));
+
+    private void FixedUpdate()
+    {
+        if (pushed == null || lastReach >= WaveRadius)
+            return;
+        float time = Mathf.InverseLerp(WaveDelay, WaveDelay + WaveDuration, Time.fixedTime - started);
+        if (time <= 0f)
+            return;
+        float reach = WaveReach(time);
+        for (int i = 0; i < (int)TeamIndex.Count; i++)
+        {
+            var team = (TeamIndex)i;
+            if (!enemies.HasTeam(team))
+                continue;
+            var members = TeamComponent.GetTeamMembers(team);
+            for (int index = members.Count - 1; index >= 0; index--)
+            {
+                var member = members[index];
+                if (!member || !member.body)
+                    continue;
+                HealthComponent health = member.body.healthComponent;
+                if (!health || !health.alive || pushed.Contains(health))
+                    continue;
+                Vector3 offset = member.body.corePosition - waveOrigin;
+                if (Mathf.Abs(offset.y) > 9f)
+                    continue;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance > reach || distance < lastReach - 1.6f)
+                    continue;
+
+                pushed.Add(health);
+                float force = Mathf.Lerp(3000f, 1640f, distance / WaveRadius);
+                Vector3 outward = distance > 0.01f ? offset / distance : member.body.transform.forward;
+                health.TakeDamageForce(outward * force + Vector3.up * (force * 0.29f), true, true);
+            }
+        }
+        lastReach = reach;
+    }
+
     private void LateUpdate()
     {
         var camera = sceneCamera ? sceneCamera : Camera.main;
@@ -131,26 +211,45 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             return;
         float grow = 1f - Mathf.Exp(-age * 2.1f);
         float rise = 1f - Mathf.Exp(-age * 1.12f);
-        float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, Lifetime, age));
+        float fade = 1f - Mathf.SmoothStep(0f, 1f, fullHeat
+            ? Mathf.InverseLerp(1.85f, CloudLifetime, age)
+            : Mathf.InverseLerp(0.19f, ExplosionLifetime, age));
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
             float slice = Mathf.Repeat(i * 0.3677f, 1f);
             float angle = i * 2.39996f + age * 0.24f;
             Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            bool cap = i >= 12;
-            float capRise = Mathf.Lerp(0.17f, 0.80f, rise);
-            Vector3 position = cap
-                ? Vector3.up * (radius * (capRise + 0.16f * slice)) + outward * (radius * grow * (0.04f + 0.28f * seed))
-                : Vector3.up * (radius * capRise * (0.10f + 0.76f * slice)) + outward * (radius * grow * (0.018f + 0.075f * seed));
+            bool cap = i >= 15;
+            float capRise = Mathf.Lerp(0.20f, 1.23f, rise);
+            Vector3 position;
+            float size;
+            if (!fullHeat)
+            {
+                position = (outward * (0.10f + 0.28f * seed)
+                    + Vector3.up * (0.035f + 0.22f * slice)) * (radius * grow);
+                size = radius * (0.14f + 0.44f * grow) * (0.38f + 0.25f * seed);
+            }
+            else if (cap)
+            {
+                position = Vector3.up * (radius * (capRise + 0.24f * slice))
+                    + outward * (radius * grow * (0.05f + 0.47f * seed));
+                size = radius * grow * (0.30f + 0.23f * slice);
+            }
+            else
+            {
+                position = Vector3.up * (radius * capRise * (0.08f + 0.79f * slice))
+                    + outward * (radius * grow * (0.018f + 0.112f * seed));
+                size = radius * grow * (0.17f + 0.12f * seed);
+            }
             var sprite = cloud[i];
             sprite.transform.localPosition = position;
             sprite.transform.rotation = camera.transform.rotation * Quaternion.Euler(0f, 0f, 90f * seed + age * 8f);
-            sprite.transform.localScale = Vector3.one * (radius * grow * (cap ? 0.20f + 0.16f * slice : 0.12f + 0.08f * seed));
+            sprite.transform.localScale = Vector3.one * size;
             float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f + slice * 0.30f, 1.46f, age));
             Color tint = Color.Lerp(Color.Lerp(new Color(1f, 0.94f, 0.74f), Ember, Mathf.Clamp01(age * 1.7f)),
                 Color.Lerp(Smoke, new Color(0.47f, 0.34f, 0.28f), seed), cool);
-            tint.a = fade * grow * (cap ? 0.81f : 0.71f);
+            tint.a = fade * Mathf.Lerp(0.3f, 1f, grow) * (cap ? 0.85f : 0.78f);
             sprite.color = tint;
         }
     }
