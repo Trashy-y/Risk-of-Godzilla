@@ -247,6 +247,7 @@ public sealed class AtomicBreath : RiftmawSkill
     private float fireTime = -1f;
     private float channel;
     private float nextTick;
+    private float heat;
 
     public override void OnEnter()
     {
@@ -271,7 +272,8 @@ public sealed class AtomicBreath : RiftmawSkill
         {
             fireTime = fixedAge;
             nextTick = fireTime;
-            channel = 0.6f + 2f * Reactor.Discharge();
+            heat = Reactor.Discharge();
+            channel = 0.6f + 2f * heat;
             Reactor.Rig.AttackImpact(0.115f);
         }
 
@@ -283,12 +285,13 @@ public sealed class AtomicBreath : RiftmawSkill
         Vector3 direction = (target - origin).normalized;
         if (Vector3.Dot(direction, aim.direction) < 0.1f)
             direction = aim.direction;
-        if (Physics.Raycast(origin, direction, out var worldHit, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
+        bool hitWorld = Physics.Raycast(origin, direction, out var worldHit, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+        if (hitWorld)
             target = worldHit.point;
         else
             target = origin + direction * Range;
 
-        Reactor.Rig.DrawBeam(target);
+        Reactor.Rig.DrawBeam(target, hitWorld ? worldHit.normal : Vector3.zero, heat);
         if (isAuthority && fixedAge >= nextTick && nextTick < fireTime + channel)
         {
             nextTick += Interval;

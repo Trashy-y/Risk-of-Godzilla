@@ -49,7 +49,7 @@ function tailWeights(point, influence) {
   return [[tail[segment], influence * (1 - bend)], [next ?? 0, influence * bend]];
 }
 
-function weights(point) {
+function weights(point, arm) {
   const [x, y, z] = point;
   const ax = Math.abs(x - .3);
   const left = x < .3;
@@ -70,24 +70,99 @@ function weights(point) {
     (1 - fade(footBoundary, footBoundary + 4, y)));
   const shin = 1 - fade(-40, -30, z);
   const foot = 1 - fade(-46, -41, z);
-  const arm = fade(8.3, 13.7, ax) * fade(-23, -15.4, z) *
-    (1 - fade(1.1, 7.2, z)) * (1 - fade(7, 12.5, y));
-  const elbow = 1 - fade(-14, -6, z);
+  const elbow = 1 - fade(-12.5, -5.5, z);
+  // The connected arm surface is already isolated from the hip and flank.
+  const limb = (1 - head) * arm;
+  const legInfluence = (1 - head) * (1 - arm) * leg;
   const remaining = 1 - tailInfluence;
   const trunk = remaining * (1 - head) * (1 - leg) * (1 - arm);
   const influences = [
     [0, trunk * (1 - chest)], [18, trunk * chest * (1 - jaw)],
     [1, remaining * head * (1 - jaw)],
     [2, remaining * jaw * (head + (1 - head) * (1 - leg) * (1 - arm) * chest)],
-    [left ? 6 : 7, remaining * (1 - head) * leg * (1 - shin) * (1 - foot)],
-    [left ? 12 : 13, remaining * (1 - head) * leg * shin * (1 - foot)],
-    [left ? 14 : 15, remaining * (1 - head) * leg * foot],
-    [left ? 4 : 5, remaining * (1 - head) * (1 - leg) * arm * (1 - elbow)],
-    [left ? 16 : 17, remaining * (1 - head) * (1 - leg) * arm * elbow],
+    [left ? 6 : 7, remaining * legInfluence * (1 - shin) * (1 - foot)],
+    [left ? 12 : 13, remaining * legInfluence * shin * (1 - foot)],
+    [left ? 14 : 15, remaining * legInfluence * foot],
+    [left ? 4 : 5, remaining * limb * (1 - elbow)],
+    [left ? 16 : 17, remaining * limb * elbow],
   ];
   if (tailInfluence > 0)
     influences.push(...tailWeights(point, tailInfluence));
   return influences.filter(([, weight]) => weight > 1e-5).sort((a, b) => b[1] - a[1]).slice(0, 4);
+}
+
+function isolateArms(vertices, faces) {
+  const cut = -2;
+  const links = Int32Array.from(vertices, ({ point }, i) => point[2] < cut ? i : -1);
+  const collar = [];
+  const neighbors = new Map();
+  for (const [i, { point: [x, y, z] }] of vertices.entries()) {
+    if (z >= cut && z < 6.0 && Math.abs(x - .3) > 6.5 && y > -1.9 && y < 11.6) {
+      collar.push(i);
+      neighbors.set(i, []);
+    }
+  }
+  function root(i) {
+    while (links[i] !== i) {
+      links[i] = links[links[i]];
+      i = links[i];
+    }
+    return i;
+  }
+  function edge(a, b) {
+    if (links[a] >= 0 && links[b] >= 0)
+      links[root(a)] = root(b);
+    neighbors.get(a)?.push(b);
+    neighbors.get(b)?.push(a);
+  }
+  for (const group of faces)
+    for (let i = 0; i < group.length; i += 3) {
+      const [a, b, c] = [group[i], group[i + 1], group[i + 2]];
+      edge(a, b);
+      edge(b, c);
+      edge(c, a);
+    }
+
+  const elbowRoots = [16, 17].map(joint => {
+    const [x, y, z] = joints[joint];
+    let closest = -1, distance = Infinity;
+    for (let i = 0; i < vertices.length; i++) {
+      if (links[i] < 0) continue;
+      const [vx, vy, vz] = vertices[i].point;
+      const squared = (vx - x) ** 2 + (vy - y) ** 2 + (vz - z) ** 2;
+      if (squared < distance) {
+        closest = i;
+        distance = squared;
+      }
+    }
+    assert(closest >= 0, "Could not locate the arm surface");
+    return root(closest);
+  });
+  assert.notEqual(elbowRoots[0], elbowRoots[1], "The arm surfaces must separate below the shoulder");
+
+  // Use the two disconnected arm branches as fixed seeds. Only the shoulder collar can blend.
+  const mask = new Float64Array(vertices.length);
+  const counts = [0, 0];
+  for (let i = 0; i < vertices.length; i++) {
+    if (links[i] < 0) continue;
+    const side = elbowRoots.indexOf(root(i));
+    if (side < 0) continue;
+    const [x, , z] = vertices[i].point;
+    assert((x < .3) === (side === 0) && z > -19, "Arm component crossed into the torso or lower body");
+    mask[i] = 1;
+    counts[side]++;
+  }
+  assert(counts.every(count => count > 500), "The arm branches must contain the complete forearms");
+  for (let pass = 0; pass < 160; pass++)
+    for (const i of collar) {
+      const adjacent = neighbors.get(i);
+      if (adjacent.length)
+        mask[i] = adjacent.reduce((sum, j) => sum + mask[j], 0) / adjacent.length;
+    }
+  for (const i of collar)
+    mask[i] = fade(.02, .96, mask[i]);
+  console.log(`Isolated ${counts[0]} left-arm and ${counts[1]} right-arm vertices using mesh connectivity.`);
+  return mask;
 }
 
 function isDorsal([x, y, z]) {
@@ -125,6 +200,7 @@ for (let face = 0; face < faceCount; face++) {
   faces[group].push(...corners);
 }
 
+const armMask = isolateArms(vertices, faces);
 const data = Buffer.alloc(24 + joints.length * 16 + vertices.length * 24 + faceCount * 12);
 data.write("RFM2");
 data.writeUInt32LE(joints.length, 4);
@@ -140,8 +216,8 @@ for (const [i, joint] of joints.entries()) {
 }
 const vertexStart = offset;
 const counts = new Uint32Array(joints.length);
-for (const { point, offset: sourceOffset } of vertices) {
-  const influences = weights(point);
+for (const [i, { point, offset: sourceOffset }] of vertices.entries()) {
+  const influences = weights(point, armMask[i]);
   assert(influences.length > 0, "Vertex has no bone weights");
   const total = influences.reduce((sum, [, weight]) => sum + weight, 0);
   stl.copy(data, offset, sourceOffset, sourceOffset + 12);

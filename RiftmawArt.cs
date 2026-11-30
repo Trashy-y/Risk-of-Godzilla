@@ -14,7 +14,6 @@ public sealed class RiftmawRig : MonoBehaviour
     public Transform LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle;
     public Renderer DorsalRenderer;
     public Vector3 TorsoRestPosition;
-    public LineRenderer Beam, BeamCore;
     private KaijuAction action;
     private bool mirrored;
     private float progress;
@@ -38,6 +37,10 @@ public sealed class RiftmawRig : MonoBehaviour
     private float[] tailArc;
     private float sweepPhase = 2f;
     private float sweepRate;
+    private RiftmawBreathFx breathFx;
+    private Vector3 beamTarget, beamNormal;
+    private float beamHeat;
+    private bool beamReady;
 
     internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
     {
@@ -50,16 +53,16 @@ public sealed class RiftmawRig : MonoBehaviour
     internal void ClearAction()
     {
         action = KaijuAction.Idle;
-        Beam.enabled = BeamCore.enabled = false;
+        beamReady = false;
+        breathFx?.Hide();
     }
 
-    internal void DrawBeam(Vector3 target)
+    internal void DrawBeam(Vector3 target, Vector3 hitNormal, float heat)
     {
-        Beam.SetPosition(0, Mouth.position);
-        Beam.SetPosition(1, target);
-        BeamCore.SetPosition(0, Mouth.position);
-        BeamCore.SetPosition(1, target);
-        Beam.enabled = BeamCore.enabled = true;
+        beamTarget = target;
+        beamNormal = hitNormal;
+        beamHeat = heat;
+        beamReady = true;
     }
 
     internal void AttackImpact(float strength)
@@ -365,10 +368,15 @@ public sealed class RiftmawRig : MonoBehaviour
         DorsalRenderer.GetPropertyBlock(glow);
         glow.SetColor("_EmColor", new Color(0.12f, 0.64f, 1f) * brightness);
         DorsalRenderer.SetPropertyBlock(glow);
-        if (Beam.enabled)
+        if (action == KaijuAction.Charge)
         {
-            Beam.SetPosition(0, Mouth.position);
-            BeamCore.SetPosition(0, Mouth.position);
+            breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
+            breathFx.Charge(phase, heat);
+        }
+        else if (action == KaijuAction.Beam && beamReady)
+        {
+            breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
+            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
         }
     }
 

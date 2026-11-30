@@ -73,8 +73,6 @@ internal static class RiftmawModel
 
         CreateRenderer(root, bones, "Godzilla Hide", bodyMesh, hide);
         rig.DorsalRenderer = CreateRenderer(root, bones, "Godzilla Dorsal Plates", dorsalMesh, dorsal);
-        rig.Beam = RiftmawArt.Line(root, "Atomic Beam", new Color(0.15f, 0.65f, 1f), 0.75f);
-        rig.BeamCore = RiftmawArt.Line(root, "Atomic Beam Core", new Color(0.74f, 0.92f, 1f), 0.27f);
         return rig;
     }
 
