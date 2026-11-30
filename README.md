@@ -10,6 +10,10 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
 
+## Version 0.3.0
+
+The gameplay camera sits 9.8 units behind Riftmaw and slightly above his shoulder. The model uses higher-resolution geometry for the body, head, jaw, limbs and continuous tail, plus 512-pixel color and normal textures for the scales. The 2014 Godzilla film informed the proportions and silhouette of this fan sculpt.
+
 ## Version 0.2.0
 
 Riftmaw has a larger basalt-scaled body, a longer tail, and dorsal fins that glow blue as Heat rises. Movement is slower at 5.25 m/s before sprint or items. The attacks take longer to swing, cover more ground, and hit harder. The stomp and bite get the biggest damage increases.
@@ -26,4 +30,5 @@ This build targets the Steam 1.5.0 game assemblies. The character has a procedur
 ## Build from source
 
 Run `dotnet build Riftmaw.csproj -c Release` with a .NET SDK. The project has defaults for the original development machine. Set `GameManagedDir` to the game's `Risk of Rain 2_Data/Managed` directory, `ModProfileDir` to a working profile's `BepInEx` directory, and `PrefabApiDll` to that profile's `R2API.Prefab.dll` if its layout differs. Pass overrides as MSBuild properties, for example `-p:GameManagedDir="C:\Games\Risk of Rain 2\Risk of Rain 2_Data\Managed"`.
+
 

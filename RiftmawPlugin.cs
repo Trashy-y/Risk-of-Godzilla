@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.2.0")]
+[BepInPlugin(Guid, "Riftmaw", "0.3.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -127,8 +127,8 @@ internal sealed class RiftmawContent : IContentPackProvider
         var cameraTarget = prefab.GetComponent<CameraTargetParams>();
         cameraTarget.cameraParams = Object.Instantiate(cameraTarget.cameraParams);
         var cameraData = cameraTarget.cameraParams.data;
-        cameraData.idealLocalCameraPos = new Vector3(0.38f, 0.25f, -6.8f);
-        cameraData.pivotVerticalOffset = 1.95f;
+        cameraData.idealLocalCameraPos = new Vector3(0.95f, 0.62f, -9.8f);
+        cameraData.pivotVerticalOffset = 2.30f;
         cameraTarget.cameraParams.data = cameraData;
 
         var model = prefab.GetComponent<ModelLocator>().modelTransform;
@@ -252,6 +252,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         yield break;
     }
 }
+
 
 
 
