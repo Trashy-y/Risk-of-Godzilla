@@ -1,88 +1,114 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Riftmaw;
 
 internal static class RiftmawSculpt
 {
-    internal static (Texture2D color, Texture2D normal) Surface(string name, int tiles, float contrast, bool striped)
+    private const int PaintSize = 128;
+    private static Texture2D emission;
+
+    internal static Vector2[] PaintCoordinates(Vector3[] points, Vector3[] vertices, Vector3[] normals,
+        List<int> body, List<int> dorsal)
     {
-        const int size = 512;
-        var color = new Color32[size * size];
-        var normal = new Color32[color.Length];
-        var height = new float[color.Length];
-        var offsets = new Vector2[tiles * tiles];
-        var tints = new float[offsets.Length];
-        var random = new System.Random(striped ? 5019 : 1814);
-        for (int i = 0; i < offsets.Length; i++)
+        var curvature = new float[points.Length];
+        var counts = new int[points.Length];
+        void Measure(int a, int b)
         {
-            offsets[i] = new Vector2(0.25f + 0.5f * (float)random.NextDouble(), 0.25f + 0.5f * (float)random.NextDouble());
-            tints[i] = 0.86f + 0.14f * (float)random.NextDouble();
+            Vector3 span = vertices[b] - vertices[a];
+            float value = Vector3.Dot(normals[b] - normals[a], span.normalized);
+            curvature[a] += value;
+            curvature[b] += value;
+            counts[a]++;
+            counts[b]++;
         }
 
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            float u = x / (float)size;
-            float v = y / (float)size;
-            float sx = u * tiles;
-            float sy = v * tiles;
-            int cx = (int)sx;
-            int cy = (int)sy;
-            float closest = float.MaxValue;
-            float second = float.MaxValue;
-            float tint = 1f;
-            for (int dy = -1; dy <= 1; dy++)
-            for (int dx = -1; dx <= 1; dx++)
+        foreach (var group in new[] { body, dorsal })
+            for (int i = 0; i < group.Count; i += 3)
             {
-                int nx = cx + dx;
-                int ny = cy + dy;
-                int cell = ((ny + tiles) % tiles) * tiles + (nx + tiles) % tiles;
-                Vector2 offset = offsets[cell];
-                float px = nx + offset.x - sx;
-                float py = ny + offset.y - sy;
-                float distance = px * px + py * py;
-                if (distance < closest)
-                {
-                    second = closest;
-                    closest = distance;
-                    tint = tints[cell];
-                }
-                else if (distance < second)
-                    second = distance;
+                Measure(group[i], group[i + 1]);
+                Measure(group[i + 1], group[i + 2]);
+                Measure(group[i + 2], group[i]);
             }
 
-            float groove = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((second - closest) * 4.8f));
-            float grit = Mathf.PerlinNoise(u * 123f, v * 123f);
-            float band = striped ? Mathf.Pow(0.5f + 0.5f * Mathf.Sin(v * Mathf.PI * 28f + 0.15f * Mathf.Cos(u * Mathf.PI * 2f)), 5f) : 0f;
-            int index = y * size + x;
-            height[index] = groove * 0.75f + grit * 0.19f - band * 0.27f;
-            float albedo = Mathf.Clamp01(1f - contrast * (0.65f - groove * 0.53f + band * 0.24f + 0.29f * (1f - grit))) * tint;
-            byte shade = (byte)Mathf.RoundToInt(albedo * 255f);
-            color[index] = new Color32(shade, shade, shade, 255);
-        }
-
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
+        var paint = new Vector2[points.Length];
+        for (int i = 0; i < points.Length; i++)
         {
-            int row = y * size;
-            float dx = height[row + (x + 1) % size] - height[row + (x + size - 1) % size];
-            float dy = height[((y + 1) % size) * size + x] - height[((y + size - 1) % size) * size + x];
-            Vector3 n = new Vector3(-dx * 2.1f, -dy * 2.1f, 1f).normalized;
-            normal[row + x] = new Color(0.5f + 0.5f * n.x, 0.5f + 0.5f * n.y, 0.5f + 0.5f * n.z, 1f);
+            Vector3 p = points[i];
+            Vector3 n = normals[i];
+            float fine = Grain(p, 0.31f);
+            float broad = Grain(p, 0.077f);
+            float ridge = Mathf.Clamp(curvature[i] / Mathf.Max(1, counts[i]) * 2.2f, -0.29f, 0.32f);
+            float exposure = 0.49f + ridge + (fine - 0.5f) * 0.35f + (broad - 0.5f) * 0.50f;
+            exposure += n.y * 0.065f;
+            float belly = Fade(0.15f, 0.75f, n.z) * (1f - Fade(8f, 15f, Mathf.Abs(p.x))) *
+                (1f - Fade(9f, 22f, p.y)) * Fade(-38f, -25f, p.z) * (1f - Fade(4f, 11f, p.z));
+            float throat = Fade(1f, 8f, p.z) * (1f - Fade(11f, 16f, p.z)) *
+                Fade(0.3f, 0.95f, n.z) * (1f - Fade(2f, 6f, Mathf.Abs(p.x)));
+            float underside = Mathf.Max(belly, throat * 0.7f) * 0.55f;
+            float tone = 0.14f + underside + (broad - 0.5f) * 0.24f;
+            paint[i] = new Vector2(Mathf.Clamp01(tone), Mathf.Clamp01(exposure));
         }
+        return paint;
+    }
 
-        return (Texture(name + " albedo", color, false), Texture(name + " normal", normal, true));
+    private static float Grain(Vector3 p, float scale)
+    {
+        p *= scale;
+        return (Mathf.PerlinNoise(p.x + 13.2f, p.y + 40.5f) +
+            Mathf.PerlinNoise(p.y + 23.7f, p.z + 51.3f) +
+            Mathf.PerlinNoise(p.z + 31.1f, p.x + 62.5f)) / 3f;
+    }
 
-        Texture2D Texture(string label, Color32[] pixels, bool linear)
+    private static float Fade(float min, float max, float value) =>
+        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(min, max, value));
+
+    internal static Texture2D PaintTexture(bool dorsal)
+    {
+        Color dark = dorsal ? new Color32(41, 46, 45, 255) : new Color32(42, 47, 46, 255);
+        Color light = dorsal ? new Color32(128, 132, 121, 255) : new Color32(112, 117, 112, 255);
+        var pixels = new Color32[PaintSize * PaintSize];
+        for (int y = 0; y < PaintSize; y++)
+        for (int x = 0; x < PaintSize; x++)
         {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true, linear)
-            {
-                name = label, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4
-            };
-            texture.SetPixels32(pixels);
-            texture.Apply(true, true);
-            return texture;
+            float tone = x / (PaintSize - 1f);
+            float exposure = y / (PaintSize - 1f);
+            Color exposed = Color.Lerp(dark, light, exposure);
+            if (!dorsal)
+                exposed = Color.Lerp(exposed, Color.Lerp(new Color32(53, 48, 41, 255),
+                    new Color32(137, 121, 95, 255), exposure), tone);
+            pixels[y * PaintSize + x] = exposed;
         }
+        return Texture(dorsal ? "Weathered dorsal bone" : "Charcoal scales and ash-brown throat", pixels, false);
+    }
+
+    internal static Texture2D EmissionTexture()
+    {
+        if (emission)
+            return emission;
+
+        var pixels = new Color32[PaintSize * PaintSize];
+        for (int y = 0; y < PaintSize; y++)
+        {
+            float exposed = Fade(0.22f, 0.82f, y / (PaintSize - 1f));
+            byte intensity = (byte)Mathf.RoundToInt(Mathf.Lerp(22f, 255f, exposed));
+            for (int x = 0; x < PaintSize; x++)
+                pixels[y * PaintSize + x] = new Color32(intensity, intensity, intensity, 255);
+        }
+        emission = Texture("Dorsal plate emission mask", pixels, true);
+        return emission;
+    }
+
+    private static Texture2D Texture(string name, Color32[] pixels, bool linear)
+    {
+        var texture = new Texture2D(PaintSize, PaintSize, TextureFormat.RGBA32, false, linear)
+        {
+            name = name,
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return texture;
     }
 }
-

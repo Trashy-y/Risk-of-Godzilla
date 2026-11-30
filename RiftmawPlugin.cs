@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.4.0")]
+[BepInPlugin(Guid, "Riftmaw", "0.5.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -253,13 +253,3 @@ internal sealed class RiftmawContent : IContentPackProvider
         yield break;
     }
 }
-
-
-
-
-
-
-
-
-
-

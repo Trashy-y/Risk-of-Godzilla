@@ -12,8 +12,12 @@ internal static class RiftmawImported
     private static readonly Vector3[] JointPositions =
     {
         new(0f, 7f, -22f), new(0.3f, 0.7f, 11.7f), new(0.3f, -2.4f, 13f),
-        new(0f, 20f, -27f), new(-9.5f, 4f, 1.0f), new(9.5f, 4f, 1.0f),
-        new(-8.1f, 9.6f, -24f), new(8.1f, 9.6f, -24f)
+        new(0f, 20f, -27f), new(-9.5f, 4f, 1f), new(9.5f, 4f, 1f),
+        new(-9.5f, 10f, -24f), new(10.5f, 10f, -24f),
+        new(2f, 36f, -39f), new(11f, 56f, -43f), new(35f, 65f, -43f), new(49f, 49f, -44f),
+        new(-9.5f, 6.5f, -34f), new(10.5f, 6.5f, -34f),
+        new(-9.5f, 12f, -46f), new(10.5f, 12f, -46f),
+        new(-13f, 1f, -9f), new(14f, 1f, -9f)
     };
     private static readonly Vector3 Neck = JointPositions[1];
     private static Mesh bodyMesh;
@@ -37,14 +41,30 @@ internal static class RiftmawImported
         bones[5] = Child(bones[0], "Right Shoulder", JointPositions[5], JointPositions[0]);
         bones[6] = Child(bones[0], "Left Hip", JointPositions[6], JointPositions[0]);
         bones[7] = Child(bones[0], "Right Hip", JointPositions[7], JointPositions[0]);
+        bones[8] = Child(bones[3], "Tail Lower", JointPositions[8], JointPositions[3]);
+        bones[9] = Child(bones[8], "Tail Middle", JointPositions[9], JointPositions[8]);
+        bones[10] = Child(bones[9], "Tail Outer Curve", JointPositions[10], JointPositions[9]);
+        bones[11] = Child(bones[10], "Tail Tip", JointPositions[11], JointPositions[10]);
+        bones[12] = Child(bones[6], "Left Knee", JointPositions[12], JointPositions[6]);
+        bones[13] = Child(bones[7], "Right Knee", JointPositions[13], JointPositions[7]);
+        bones[14] = Child(bones[12], "Left Ankle", JointPositions[14], JointPositions[12]);
+        bones[15] = Child(bones[13], "Right Ankle", JointPositions[15], JointPositions[13]);
+        bones[16] = Child(bones[4], "Left Elbow", JointPositions[16], JointPositions[4]);
+        bones[17] = Child(bones[5], "Right Elbow", JointPositions[17], JointPositions[5]);
         rig.Torso = bones[0];
         rig.Head = bones[1];
         rig.Jaw = bones[2];
-        rig.Tail = bones[3];
+        rig.Tail = new[] { bones[3], bones[8], bones[9], bones[10], bones[11] };
         rig.LeftArm = bones[4];
         rig.RightArm = bones[5];
-        rig.LeftLeg = bones[6];
-        rig.RightLeg = bones[7];
+        rig.LeftElbow = bones[16];
+        rig.RightElbow = bones[17];
+        rig.LeftHip = bones[6];
+        rig.LeftKnee = bones[12];
+        rig.LeftAnkle = bones[14];
+        rig.RightHip = bones[7];
+        rig.RightKnee = bones[13];
+        rig.RightAnkle = bones[15];
         rig.TorsoRestPosition = bones[0].localPosition;
         rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0.2f, -13f, 14.4f), Neck);
 
@@ -90,15 +110,12 @@ internal static class RiftmawImported
         var source = new Vector3[vertexCount];
         var positions = new Vector3[vertexCount];
         var weights = new BoneWeight[vertexCount];
-        var uv = new Vector2[vertexCount];
         for (int i = 0; i < vertexCount; i++)
         {
             Vector3 point = new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             source[i] = point;
             positions[i] = GamePosition(point);
             weights[i] = Weight(point);
-            float sideAngle = Mathf.Atan2(point.x, 8f - point.y) / (2f * Mathf.PI) + 0.5f;
-            uv[i] = new Vector2(sideAngle * 2f, (point.z - Floor) / 65f);
         }
 
         var body = new List<int>(indexCount);
@@ -122,7 +139,6 @@ internal static class RiftmawImported
             name = "Godzilla_101 by venota, rigged for Riftmaw",
             indexFormat = IndexFormat.UInt32,
             vertices = positions,
-            uv = uv,
             bindposes = bindPoses,
             boneWeights = weights,
             subMeshCount = 2
@@ -130,7 +146,7 @@ internal static class RiftmawImported
         bodyMesh.SetTriangles(body, 0);
         bodyMesh.SetTriangles(fins, 1);
         bodyMesh.RecalculateNormals();
-        bodyMesh.RecalculateTangents();
+        bodyMesh.uv = RiftmawSculpt.PaintCoordinates(source, positions, bodyMesh.normals, body, fins);
         bodyMesh.RecalculateBounds();
 
         // The game's CharacterModel manages one material per renderer.
@@ -141,12 +157,11 @@ internal static class RiftmawImported
         dorsalMesh.SetTriangles(fins, 0);
         bodyMesh.subMeshCount = 1;
 
-        var surface = RiftmawSculpt.Surface("Imported Godzilla slate hide", 54, 0.30f, false);
-        hide = RiftmawArt.Material("Godzilla charcoal hide", new Color(0.36f, 0.38f, 0.35f));
-        dorsal = RiftmawArt.Material("Godzilla dorsal plates", new Color(0.36f, 0.38f, 0.37f),
-            new Color(0.027f, 0.12f, 0.18f));
-        RiftmawArt.ApplySurface(hide, surface, 0.37f);
-        RiftmawArt.ApplySurface(dorsal, surface, 0.33f);
+        hide = RiftmawArt.Material("Godzilla charcoal hide", Color.white);
+        hide.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(false));
+        dorsal = RiftmawArt.Material("Godzilla dorsal plates", Color.white, new Color(0.012f, 0.022f, 0.028f));
+        dorsal.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(true));
+        dorsal.SetTexture("_EmTex", RiftmawSculpt.EmissionTexture());
     }
 
     private static bool IsDorsal(Vector3 p)
@@ -162,9 +177,10 @@ internal static class RiftmawImported
     private static BoneWeight Weight(Vector3 p)
     {
         float ax = Mathf.Abs(p.x - 0.3f);
-        float tail = Fade(17f, 28f, p.y) * (1f - Fade(-15f, -3f, p.z));
+        float tail = Mathf.Max(Fade(17f, 29f, p.y), Fade(19f, 27f, p.x) * Fade(6f, 15f, p.y)) *
+            (1f - Fade(-14f, -2f, p.z));
         if (tail > 0.001f)
-            return Pair(3, tail);
+            return TailWeight(p, tail);
 
         float head = Fade(6.2f, 13.6f, p.z) * (1f - Fade(9.1f, 15f, p.y));
         if (head > 0.001f)
@@ -175,13 +191,50 @@ internal static class RiftmawImported
             return Weights((1, head * (1f - jaw)), (2, head * jaw), (0, 1f - head));
         }
 
-        float leg = (1f - Fade(-29.5f, -19.5f, p.z)) * Fade(2f, 5f, ax) * (1f - Fade(18.7f, 24f, p.y));
+        bool left = p.x < 0.3f;
+        float leg = (1f - Fade(-31f, -18f, p.z)) * Fade(1.5f, 5f, ax) * (1f - Fade(19f, 25f, p.y));
         if (leg > 0.001f)
-            return Pair(p.x < 0.3f ? 6 : 7, leg);
+        {
+            float shin = 1f - Fade(-40f, -29f, p.z);
+            float foot = 1f - Fade(-47f, -42f, p.z);
+            if (foot > 0f)
+                return Weights((left ? 12 : 13, leg * (1f - foot)), (left ? 14 : 15, leg * foot), (0, 1f - leg));
+            return Weights((left ? 6 : 7, leg * (1f - shin)), (left ? 12 : 13, leg * shin), (0, 1f - leg));
+        }
 
         float arm = Fade(8.6f, 13.7f, ax) * Fade(-23f, -15.4f, p.z) *
             (1f - Fade(1.1f, 7.2f, p.z)) * (1f - Fade(7.0f, 12.5f, p.y));
-        return Pair(p.x < 0.3f ? 4 : 5, arm);
+        float elbow = 1f - Fade(-14f, -6f, p.z);
+        return Weights((left ? 4 : 5, arm * (1f - elbow)), (left ? 16 : 17, arm * elbow), (0, 1f - arm));
+    }
+
+    private static readonly int[] TailJoints = { 3, 8, 9, 10, 11 };
+    private static readonly Vector3 TailTip = new(30f, 19f, -45f);
+
+    private static BoneWeight TailWeight(Vector3 point, float strength)
+    {
+        float best = float.PositiveInfinity;
+        int segment = 0;
+        float along = 0f;
+        for (int i = 0; i < TailJoints.Length; i++)
+        {
+            Vector3 start = JointPositions[TailJoints[i]];
+            Vector3 end = i + 1 < TailJoints.Length ? JointPositions[TailJoints[i + 1]] : TailTip;
+            Vector3 line = end - start;
+            float t = Mathf.Clamp01(Vector3.Dot(point - start, line) / line.sqrMagnitude);
+            float distance = (point - (start + t * line)).sqrMagnitude;
+            if (distance >= best)
+                continue;
+            best = distance;
+            segment = i;
+            along = t;
+        }
+
+        int next = Mathf.Min(segment + 1, TailJoints.Length - 1);
+        if (next == segment)
+            return Weights((TailJoints[segment], strength), (0, 1f - strength), (0, 0f));
+        float blend = Fade(0.18f, 0.87f, along);
+        return Weights((TailJoints[segment], strength * (1f - blend)), (TailJoints[next], strength * blend), (0, 1f - strength));
     }
 
     private static BoneWeight Weights((int joint, float weight) a, (int joint, float weight) b,
@@ -200,14 +253,6 @@ internal static class RiftmawImported
             weight2 = c.weight
         };
     }
-
-    private static BoneWeight Pair(int joint, float weight) => new()
-    {
-        boneIndex0 = weight > 0.5f ? joint : 0,
-        weight0 = Mathf.Max(weight, 1f - weight),
-        boneIndex1 = weight > 0.5f ? 0 : joint,
-        weight1 = Mathf.Min(weight, 1f - weight)
-    };
 
     private static float Fade(float start, float end, float value) =>
         Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
