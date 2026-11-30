@@ -10,6 +10,11 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
 
+## Version 0.8.0
+
+A new Riftmaw mesh is built around its skeleton. The silhouette takes its proportions from the Godzilla_101 reference sculpt. The new body has matching feet, a separate hinged jaw, and a continuous taper through five tail joints. Dorsal plates are separate geometry that still responds to Reactor Heat.
+The source ZIP contains the model generator and its output. Run `node build-riftmaw-model.cjs RiftmawModel.rfm` to rebuild the mesh.
+
 ## Version 0.7.0
 
 The right heel follows its ankle independently of the tail. Both legs use joint positions fitted to the sculpt's asymmetrical stance. The chest turns independently of the hips, and the walk uses lower steps, a deeper weight transfer, and a brief camera kick on heavy contact. The stomp holds its impact pose longer and adds a stronger camera kick.
@@ -26,7 +31,7 @@ Riftmaw has new procedural animation for walking, jumping, claw swipes, the bite
 
 Riftmaw uses the 2014-style Godzilla_101 sculpt by venota. The original STL geometry was optimized and given a custom game rig and materials for the mod. The zoomed-out camera and the slow, hard-hitting moves carry over from the previous build.
 
-Model credit: [Godzilla_101 by venota](https://www.thingiverse.com/thing:1632495), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Reference sculpt credit: [Godzilla_101 by venota](https://www.thingiverse.com/thing:1632495), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Version 0.3.0
 
@@ -48,7 +53,3 @@ This build targets the Steam 1.5.0 game assemblies. The character has custom ico
 ## Build from source
 
 Run `dotnet build Riftmaw.csproj -c Release` with a .NET SDK. The project has defaults for the original development machine. Set `GameManagedDir` to the game's `Risk of Rain 2_Data/Managed` directory, `ModProfileDir` to a working profile's `BepInEx` directory, and `PrefabApiDll` to that profile's `R2API.Prefab.dll` if its layout differs. Pass overrides as MSBuild properties, for example `-p:GameManagedDir="C:\Games\Risk of Rain 2\Risk of Rain 2_Data\Managed"`.
-
-## Mesh conversion
-
-The build embeds Godzilla101.rfm. To regenerate it from venota's STL, run `node convert-godzilla.cjs Godzilladdd.stl Godzilla101.rfm 0.33` with Node.js.

@@ -490,7 +490,7 @@ internal static class RiftmawArt
         return stage.gameObject;
     }
 
-    internal static RiftmawRig Create(Transform parent) => RiftmawImported.Create(parent);
+    internal static RiftmawRig Create(Transform parent) => RiftmawModel.Create(parent);
 
     internal static LineRenderer Line(Transform parent, string name, Color color, float width)
     {
@@ -569,3 +569,4 @@ internal static class RiftmawArt
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 }
+

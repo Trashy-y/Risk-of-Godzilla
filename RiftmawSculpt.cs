@@ -9,7 +9,7 @@ internal static class RiftmawSculpt
     private static Texture2D emission;
 
     internal static Vector2[] PaintCoordinates(Vector3[] points, Vector3[] vertices, Vector3[] normals,
-        List<int> body, List<int> dorsal)
+        List<int> body, List<int> dorsal, byte[] pigments)
     {
         var curvature = new float[points.Length];
         var counts = new int[points.Length];
@@ -46,8 +46,14 @@ internal static class RiftmawSculpt
             float throat = Fade(1f, 8f, p.z) * (1f - Fade(11f, 16f, p.z)) *
                 Fade(0.3f, 0.95f, n.z) * (1f - Fade(2f, 6f, Mathf.Abs(p.x)));
             float underside = Mathf.Max(belly, throat * 0.7f) * 0.55f;
-            float tone = 0.14f + underside + (broad - 0.5f) * 0.24f;
-            paint[i] = new Vector2(Mathf.Clamp01(tone), Mathf.Clamp01(exposure));
+            float tone = pigments[i] switch
+            {
+                1 => 0.77f,
+                2 => 0.86f,
+                3 => 0.96f,
+                _ => Mathf.Clamp(0.14f + underside + (broad - 0.5f) * 0.24f, 0f, 0.69f)
+            };
+            paint[i] = new Vector2(tone, Mathf.Clamp01(exposure));
         }
         return paint;
     }
@@ -75,8 +81,16 @@ internal static class RiftmawSculpt
             float exposure = y / (PaintSize - 1f);
             Color exposed = Color.Lerp(dark, light, exposure);
             if (!dorsal)
-                exposed = Color.Lerp(exposed, Color.Lerp(new Color32(53, 48, 41, 255),
-                    new Color32(137, 121, 95, 255), exposure), tone);
+            {
+                exposed = tone switch
+                {
+                    > 0.92f => Color.Lerp(new Color32(12, 9, 9, 255), new Color32(43, 27, 25, 255), exposure),
+                    > 0.82f => Color.Lerp(new Color32(110, 66, 25, 255), new Color32(239, 173, 65, 255), exposure),
+                    > 0.73f => Color.Lerp(new Color32(81, 72, 56, 255), new Color32(174, 162, 132, 255), exposure),
+                    _ => Color.Lerp(exposed, Color.Lerp(new Color32(53, 48, 41, 255),
+                        new Color32(137, 121, 95, 255), exposure), tone)
+                };
+            }
             pixels[y * PaintSize + x] = exposed;
         }
         return Texture(dorsal ? "Weathered dorsal bone" : "Charcoal scales and ash-brown throat", pixels, false);
