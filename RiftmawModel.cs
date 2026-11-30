@@ -18,8 +18,10 @@ internal static class RiftmawModel
     };
     private static Vector3[] jointPositions;
     private static int[] jointParents;
-    private static Mesh bodyMesh, dorsalMesh;
-    private static Material hide, dorsal;
+    private static Mesh bodyMesh, faceMesh;
+    private static Mesh[] dorsalMeshes;
+    private static Material hide, faceMaterial, dorsal;
+    private const int DorsalBands = 9;
     private static float floor;
 
     private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x - 0.3f, point.z - floor, 8.2f - point.y) * Scale;
@@ -73,7 +75,10 @@ internal static class RiftmawModel
             BuildAssets(bones, root);
 
         CreateRenderer(root, bones, "Godzilla Hide", bodyMesh, hide);
-        rig.DorsalRenderer = CreateRenderer(root, bones, "Godzilla Dorsal Plates", dorsalMesh, dorsal);
+        CreateRenderer(root, bones, "Godzilla Face", faceMesh, faceMaterial);
+        rig.DorsalRenderers = new Renderer[DorsalBands];
+        for (int i = 0; i < DorsalBands; i++)
+            rig.DorsalRenderers[i] = CreateRenderer(root, bones, $"Godzilla Dorsal Plates {i + 1}", dorsalMeshes[i], dorsal);
         return rig;
     }
 
@@ -167,35 +172,140 @@ internal static class RiftmawModel
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
 
-        bodyMesh = new Mesh
+        var connectedMesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = positions, subMeshCount = 2 };
+        connectedMesh.SetTriangles(body, 0);
+        connectedMesh.SetTriangles(fins, 1);
+        connectedMesh.RecalculateNormals();
+        Vector3[] normals = connectedMesh.normals;
+        Object.Destroy(connectedMesh);
+        Vector2[] paint = RiftmawSculpt.PaintCoordinates(source, positions, normals, body, fins, pigments);
+        var hideIndices = new List<int>(body.Count);
+        var faceIndices = new List<int>();
+        for (int i = 0; i < body.Count; i += 3)
         {
-            name = "Godzilla_101 by venota",
-            indexFormat = positions.Length > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16,
-            vertices = positions,
-            bindposes = bindPoses,
-            boneWeights = weights,
-            subMeshCount = 2
-        };
-        bodyMesh.SetTriangles(body, 0);
-        bodyMesh.SetTriangles(fins, 1);
-        bodyMesh.RecalculateNormals();
-        bodyMesh.uv = RiftmawSculpt.PaintCoordinates(source, positions, bodyMesh.normals, body, fins, pigments);
-        bodyMesh.RecalculateBounds();
+            int a = body[i], b = body[i + 1], c = body[i + 2];
+            var part = RiftmawSculpt.IsFace(source[a]) || RiftmawSculpt.IsFace(source[b]) || RiftmawSculpt.IsFace(source[c])
+                ? faceIndices : hideIndices;
+            part.Add(a);
+            part.Add(b);
+            part.Add(c);
+        }
+        bodyMesh = BuildPart("Godzilla_101 by venota", hideIndices);
+        Texture2D facialPaint = RiftmawSculpt.FaceTexture(faceIndices, source, normals, paint, out Vector2[] faceUv);
+        faceMesh = BuildPart("Godzilla 2014 facial detail", faceIndices, faceUv);
 
-        // CharacterModel manages one material per renderer.
-        dorsalMesh = Object.Instantiate(bodyMesh);
-        dorsalMesh.name = "Riftmaw dorsal plates";
-        dorsalMesh.subMeshCount = 1;
-        dorsalMesh.SetTriangles(fins, 0);
-        bodyMesh.subMeshCount = 1;
+        var bands = new List<int>[DorsalBands];
+        var crestPaint = new Vector2[positions.Length];
+        var paintedCrest = new bool[positions.Length];
+        for (int i = 0; i < bands.Length; i++)
+            bands[i] = new List<int>();
+        for (int i = 0; i < fins.Count; i += 3)
+        {
+            int a = fins[i], b = fins[i + 1], c = fins[i + 2];
+            int band = Mathf.Clamp(Mathf.RoundToInt((Band(a) + Band(b) + Band(c)) / 3f), 0, bands.Length - 1);
+            bands[band].Add(a);
+            bands[band].Add(b);
+            bands[band].Add(c);
+            PaintCrest(a);
+            PaintCrest(b);
+            PaintCrest(c);
+        }
+        dorsalMeshes = new Mesh[DorsalBands];
+        for (int i = 0; i < bands.Length; i++)
+            dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], vertexUv: crestPaint);
 
         hide = RiftmawArt.Material("Riftmaw charcoal hide", Color.white);
         hide.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(false));
         hide.SetFloat("_Smoothness", 0.08f);
+        faceMaterial = RiftmawArt.Material("Godzilla 2014 facial details", Color.white);
+        faceMaterial.SetTexture("_MainTex", facialPaint);
+        faceMaterial.SetFloat("_Smoothness", 0.08f);
         dorsal = RiftmawArt.Material("Riftmaw dorsal plates", Color.white, new Color(0.012f, 0.022f, 0.028f));
         dorsal.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(true));
         dorsal.SetTexture("_EmTex", RiftmawSculpt.EmissionTexture());
         dorsal.SetFloat("_Smoothness", 0.17f);
+
+        int Band(int vertex) => weights[vertex].boneIndex0 switch
+        {
+            11 or 22 or 23 or 24 => 0,
+            10 or 21 => 1,
+            20 => 2,
+            9 or 19 => 3,
+            8 => 4,
+            3 => 5,
+            _ => source[vertex].z < -8f ? 6 : source[vertex].z < 7f ? 7 : 8
+        };
+
+        void PaintCrest(int vertex)
+        {
+            if (paintedCrest[vertex])
+                return;
+            paintedCrest[vertex] = true;
+            Vector3 p = source[vertex];
+            int bone = weights[vertex].boneIndex0;
+            int band = Band(vertex);
+            float crest;
+            if (band >= 6 || bone == 3 && p.z > -25f)
+            {
+                float depth = p.y - (12f + 0.44f * (16f - p.z));
+                float center = Mathf.Abs(p.x - 0.3f);
+                crest = Smooth(1.6f, 6.9f, depth) * (1f - Smooth(3.8f, 7f, center));
+            }
+            else
+            {
+                BoneWeight w = weights[vertex];
+                float spine = jointPositions[w.boneIndex0].z * w.weight0 + jointPositions[w.boneIndex1].z * w.weight1
+                    + jointPositions[w.boneIndex2].z * w.weight2 + jointPositions[w.boneIndex3].z * w.weight3;
+                float height = p.z - spine;
+                crest = band >= 4 ? Smooth(4.2f, 12.5f, height) : Smooth(1.5f, 4.2f, height);
+            }
+            crestPaint[vertex] = new Vector2(crest, paint[vertex].y);
+        }
+
+        static float Smooth(float start, float end, float value) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
+
+        Mesh BuildPart(string name, List<int> triangles, Vector2[] uniqueUv = null, Vector2[] vertexUv = null)
+        {
+            var indices = new int[triangles.Count];
+            var partPositions = new List<Vector3>();
+            var partNormals = new List<Vector3>();
+            var partUv = new List<Vector2>();
+            var partWeights = new List<BoneWeight>();
+            var remap = new Dictionary<int, int>();
+            for (int i = 0; i < triangles.Count; i++)
+            {
+                int original = triangles[i];
+                if (uniqueUv == null && remap.TryGetValue(original, out int mapped))
+                {
+                    indices[i] = mapped;
+                    continue;
+                }
+                int next = partPositions.Count;
+                if (uniqueUv == null)
+                    remap[original] = next;
+                indices[i] = next;
+                partPositions.Add(positions[original]);
+                partNormals.Add(normals[original]);
+                if (uniqueUv != null)
+                    partUv.Add(uniqueUv[i]);
+                else
+                    partUv.Add((vertexUv ?? paint)[original]);
+                partWeights.Add(weights[original]);
+            }
+            var mesh = new Mesh
+            {
+                name = name,
+                indexFormat = partPositions.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                bindposes = bindPoses
+            };
+            mesh.SetVertices(partPositions);
+            mesh.SetNormals(partNormals);
+            mesh.SetUVs(0, partUv);
+            mesh.boneWeights = partWeights.ToArray();
+            mesh.SetTriangles(indices, 0);
+            return mesh;
+        }
 
         List<int> ReadIndices(int count)
         {
@@ -205,4 +315,5 @@ internal static class RiftmawModel
             return indices;
         }
     }
+
 }

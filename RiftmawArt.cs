@@ -13,7 +13,7 @@ public sealed class RiftmawRig : MonoBehaviour
     public Transform[] Tail;
     public Vector3 TailTipOffset;
     public Transform LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle;
-    public Renderer DorsalRenderer;
+    public Renderer[] DorsalRenderers;
     public Vector3 TorsoRestPosition;
     private KaijuAction action;
     private bool mirrored;
@@ -33,6 +33,11 @@ public sealed class RiftmawRig : MonoBehaviour
     private Reactor reactor;
     private RiftmawLeg leftLeg, rightLeg;
     private MaterialPropertyBlock glow;
+    private static readonly int EmissionColor = Shader.PropertyToID("_EmColor");
+    private static readonly Color ReactorBlue = new(0.045f, 0.36f, 1f);
+    private static readonly Color ChargedCyan = new(0.33f, 0.86f, 1f);
+    private Light dorsalLight;
+    private float dorsalAfterglow;
     private Vector3 previousMove, tailAcceleration;
     private Quaternion[] tailRestFrames;
     private Vector3[] tailPivots, tailDirections;
@@ -411,11 +416,7 @@ public sealed class RiftmawRig : MonoBehaviour
 
         AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, grounded, teleported, position);
 
-        glow ??= new MaterialPropertyBlock();
-        float brightness = Mathf.Lerp(0.025f, 2.9f, Mathf.Max(heat * heat, ignition));
-        DorsalRenderer.GetPropertyBlock(glow);
-        glow.SetColor("_EmColor", new Color(0.12f, 0.64f, 1f) * brightness);
-        DorsalRenderer.SetPropertyBlock(glow);
+        AnimateDorsalGlow(phase, heat, dt);
         if (action == KaijuAction.Charge)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
@@ -425,6 +426,51 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
             breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
+        }
+    }
+
+    private void AnimateDorsalGlow(float phase, float heat, float dt)
+    {
+        bool charging = action == KaijuAction.Charge;
+        bool firing = action == KaijuAction.Beam;
+        float elapsed = firing && progressRate > 0f ? phase / progressRate : 0f;
+        float firingPulse = firing ? Mathf.Exp(-elapsed * 12f) : 0f;
+        float fuel = firing ? beamHeat : heat;
+        float activeGlow = firing ? (1f - 0.68f * Ease(0.62f, 1f, phase)) : charging ? phase : 0f;
+        dorsalAfterglow = charging || firing ? activeGlow : dorsalAfterglow * Mathf.Exp(-7.5f * dt);
+        float front = charging ? Mathf.Clamp01(phase * 1.16f) : 1f;
+        glow ??= new MaterialPropertyBlock();
+        for (int i = 0; i < DorsalRenderers.Length; i++)
+        {
+            float band = i / (DorsalRenderers.Length - 1f);
+            float start = 0.025f + band * 0.72f;
+            float lit = charging ? Ease(start, start + 0.21f, phase) : dorsalAfterglow;
+            float wave = charging ? Mathf.Max(0f, 1f - Mathf.Abs(front - band) * 4.1f) * lit : firingPulse;
+            float power = 0.018f + 0.24f * heat * heat + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
+            Renderer plate = DorsalRenderers[i];
+            plate.GetPropertyBlock(glow);
+            glow.SetColor(EmissionColor, Color.Lerp(ReactorBlue, ChargedCyan, Mathf.Clamp01(wave * 0.6f + lit * 0.4f)) * power);
+            plate.SetPropertyBlock(glow);
+        }
+
+        if (!dorsalLight && (charging || firing))
+        {
+            dorsalLight = RiftmawArt.Node(transform, "Dorsal Charge Light", Vector3.zero).gameObject.AddComponent<Light>();
+            dorsalLight.type = LightType.Point;
+            dorsalLight.color = ChargedCyan;
+            dorsalLight.shadows = LightShadows.None;
+        }
+        if (dorsalLight)
+        {
+            dorsalLight.enabled = dorsalAfterglow > 0.035f;
+            Vector3 shoulder = Chest.position + Vector3.up * 0.75f - transform.forward * 0.62f;
+            float path = front * 3f;
+            Vector3 section = path < 1f ? Vector3.Lerp(Tail[8].position, Tail[4].position, path)
+                : path < 2f ? Vector3.Lerp(Tail[4].position, Tail[0].position, path - 1f)
+                : Vector3.Lerp(Tail[0].position, shoulder, path - 2f);
+            dorsalLight.transform.position = section + Vector3.up * 0.38f;
+            dorsalLight.range = 2.3f + 1.3f * dorsalAfterglow;
+            dorsalLight.intensity = 0.9f * dorsalAfterglow + 1.5f * firingPulse;
         }
     }
 
