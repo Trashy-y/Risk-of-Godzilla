@@ -64,7 +64,7 @@ internal static class RiftmawModel
         rig.RightKnee = bones[13];
         rig.RightAnkle = bones[15];
         rig.TorsoRestPosition = bones[0].localPosition;
-        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0f, -16.35f, 13.75f), jointPositions[1]);
+        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0f, -14.45f, 13.60f), jointPositions[1]);
 
         if (!bodyMesh)
             BuildAssets(bones, root);

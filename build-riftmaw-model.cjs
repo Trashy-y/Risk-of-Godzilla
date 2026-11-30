@@ -19,11 +19,11 @@ const blend = (from, to, t) => [[from, 1-t], [to, t]];
 
 // In this coordinate system Z is up and negative Y faces forward.
 const joints = [
-  [0,8,-23],[0,0,11],[0,-2.1,12.8],[0,19,-27],
-  [-10,3,1],[10,3,1],[-9.1,10.2,-24],[9.1,10.2,-24],
-  [1,33,-36],[3.2,49,-40],[8.5,68,-40.4],[16,83,-39],
-  [-10.1,6,-35],[10.1,6,-35],[-10,10,-45.2],[10,10,-45.2],
-  [-14,-.6,-7],[14,-.6,-7],[0,6,-8],
+  [0,9,-23],[0,1,11.4],[0,-1.5,13.1],[0,20,-27],
+  [-9.1,3.2,.3],[9.1,3.2,.3],[-9.2,10.2,-24],[9.2,10.2,-24],
+  [2,39,-38.4],[12,58,-43],[33,65.5,-42.8],[48.4,52,-44],
+  [-10.2,6.6,-35],[10.2,6.6,-35],[-10,10,-45.1],[10,10,-45.1],
+  [-13.6,2,-8.8],[13.6,2,-8.8],[0,7,-8],
 ];
 const parent = [-1,18,1,0,18,18,0,0,3,8,9,10,6,7,12,13,4,5,0];
 const trunkWeights = (x, y, z) => blend(pelvis, chest, smooth((z+24)/22));
@@ -53,39 +53,64 @@ function taper(start, end, a, b, weights, vertical = 1) {
 }
 
 const skin = [
-  oval([0,9,-23],[12.7,12.2,12.8],trunkWeights,.12),
-  oval([0,5,-13],[13.1,12.5,15.1],trunkWeights,.15),
-  oval([0,5,-3.5],[12.5,11.4,11.6],trunkWeights,.13),
-  oval([0,9,3],[8.5,9.4,8.3],neckWeights,.38),
-  taper([0,5,1],[0,-1,12],8,5.7,t=>blend(chest,skull,smooth(t)),1.14),
-  oval([0,-3.5,15.3],[6.5,8.4,5.4],full(skull),.12),
-  oval([0,-10.9,15.8],[4.9,6.25,2.25],full(skull),.05),
+  oval([0,10.7,-22.6],[12.3,10.9,13.7],trunkWeights,.06),
+  oval([0,8.9,-12.7],[11.6,10.35,14.7],trunkWeights,.08),
+  oval([0,6.9,-3.3],[10.5,11.35,11.9],trunkWeights,.18),
+  oval([0,9.8,3],[8.65,9.4,8.8],neckWeights,.43),
+  taper([0,4.6,2],[0,-.3,12.2],7.7,5.6,t=>blend(chest,skull,smooth(t)),1.13),
+  oval([0,-3.75,15.85],[5.45,7.65,5.35],full(skull),.14),
+  oval([0,-10.1,16.6],[3.95,5.4,2.16],full(skull),.08),
 ];
 for (const side of [-1, 1]) {
   const [shoulder, elbow, hip, knee, ankle] = side < 0 ? [4,16,6,12,14] : [5,17,7,13,15];
   skin.push(
-    oval([side*4.5,-5,17.4],[2.25,4.2,1.45],full(skull),.2),
-    taper(joints[shoulder],joints[elbow],4.05,2.65,(t)=>blend(shoulder,elbow,smooth((t-.46)/.54)),1.12),
-    taper(joints[elbow],[side*15.05,-4.75,-13.9],2.75,1.95,full(elbow),1.05),
-    oval([side*15.05,-5.6,-14.5],[2.23,2.35,2.7],full(elbow),-.2),
-    oval([side*10.35,9.3,-29.0],[6.6,7.9,10],full(hip),.3),
-    taper(joints[hip],joints[knee],6.3,4.25,t=>blend(hip,knee,smooth((t-.47)/.53)),1.04),
-    taper(joints[knee],joints[ankle],4.9,3.4,t=>blend(knee,ankle,smooth((t-.56)/.44)),1.04),
-    oval([side*10.15,6.6,-47.85],[4.35,6.05,3.65],full(ankle),.06),
+    oval([side*3.56,-6.35,17.93],[2.04,3.55,1.18],full(skull),.32),
+    taper(joints[shoulder],joints[elbow],3.65,2.52,t=>blend(shoulder,elbow,smooth((t-.42)/.58)),1.12),
+    taper(joints[elbow],[side*14.9,-.65,-14.4],2.56,1.72,full(elbow),1.05),
+    oval([side*14.9,-1.55,-15.2],[1.99,1.97,2.53],full(elbow),-.23),
+    oval([side*10.15,9.15,-28.8],[6.45,8.4,10.5],full(hip),.27),
+    taper(joints[hip],joints[knee],6.15,4.86,t=>blend(hip,knee,smooth((t-.44)/.56)),1.04),
+    taper(joints[knee],joints[ankle],5.05,3.90,t=>blend(knee,ankle,smooth((t-.53)/.47)),1.04),
+    oval([side*10.15,6.6,-47.8],[4.55,5.8,3.69],full(ankle),.06),
   );
   for (let digit=0; digit<3; digit++) {
-    const x=side*(7.8+2.02*digit), y=1.9+.67*Math.abs(digit-1);
-    skin.push(oval([x,y,-48.15],[1.3,4.2,2.05],full(ankle),.05));
+    const x=side*(7.35+2.8*digit), y=1.15+.86*Math.abs(digit-1);
+    skin.push(oval([x,y,-48.4],[1.30,3.8,2.08],full(ankle),.05));
   }
 }
 const tailNodes = [
-  {id:pelvis,p:[0,12,-23],r:9.0}, ...[3,8,9,10,11].map((id,i)=>({id,p:joints[id],r:[8.4,6.45,4.7,3.0,1.68][i]})),
-  {id:11,p:[23,98,-34.5],r:.53},
+  {p:[0,13,-23],r:9.1,w:[[pelvis,1]]},
+  {p:joints[3],r:8.5,w:[[3,1]]},
+  {p:[0.8,29,-33],r:7.4,w:blend(3,8,.42)},
+  {p:joints[8],r:6.6,w:[[8,1]]},
+  {p:[5.1,49,-42.4],r:5.65,w:blend(8,9,.47)},
+  {p:joints[9],r:4.96,w:[[9,1]]},
+  {p:[21.5,63.5,-43.1],r:4.10,w:blend(9,10,.43)},
+  {p:joints[10],r:3.25,w:[[10,1]]},
+  {p:[42.2,62.4,-42.9],r:2.78,w:blend(10,11,.44)},
+  {p:joints[11],r:2.12,w:[[11,1]]},
+  {p:[46.7,43.9,-44.9],r:1.46,w:[[11,1]]},
+  {p:[38.0,34.4,-45.05],r:.91,w:[[11,1]]},
+  {p:[28.9,29.0,-45.3],r:.49,w:[[11,1]]},
+  {p:[25.5,20.9,-45.1],r:.14,w:[[11,1]]}
 ];
+const blendWeights = (a,b,t) => [...a.map(([id,w])=>[id,w*(1-t)]),...b.map(([id,w])=>[id,w*t])];
+const tailVolume = [];
 for(let i=1;i<tailNodes.length;i++){
   const a=tailNodes[i-1],b=tailNodes[i];
-  skin.push(taper(a.p,b.p,a.r,b.r,t=>blend(a.id,b.id,smooth(t)),.84));
+  tailVolume.push(taper(a.p,b.p,a.r,b.r,t=>blendWeights(a.w,b.w,t),.87));
 }
+skin.push({
+  distance(x,y,z){let nearest=Infinity;for(const part of tailVolume)nearest=Math.min(nearest,part.distance(x,y,z));return nearest;},
+  weights(x,y,z){
+    let nearest=Infinity, segment;
+    for(const part of tailVolume){
+      const d=part.distance(x,y,z);
+      if(d<nearest){nearest=d;segment=part;}
+    }
+    return segment.weights(x,y,z);
+  }
+});
 
 const vertices=[], triangles=[[],[]], zones=[];
 function vertex(point, weights, paint=0) {
@@ -184,8 +209,14 @@ function noise(x,y,z){
 function skinRelief(x,y,z){
   const broad=noise(x*.20,y*.21,z*.17)-.5;
   const fine=noise(x*.74+10,y*.62,z*.83)-.5;
-  const folded=Math.sin(z*1.54 + x*.47 + y*.45 + broad*5.4)*(.15+.18*broad);
-  const face=z>11&&y<3?.52:1;
+  const front=smooth((6-y)/10), center=smooth((13-Math.abs(x))/6);
+  const throat=front*center*smooth((z+4)/10);
+  const belly=front*center*smooth((z+29)/7)*smooth((3-z)/7);
+  const shin=smooth((-30-z)/12)*smooth((z+48)/5)*smooth((Math.abs(x)-3)/4)*smooth((22-y)/9);
+  const foldPhase = z*(1.10+.17*shin)+Math.abs(x)*(.42+.19*throat)+broad*2.55+y*.14;
+  const ridge = Math.pow(.5+.5*Math.cos(foldPhase), 2.4)-.36;
+  const folded=ridge*(.53*throat+.77*belly+.55*shin);
+  const facial=z>11&&y<3?.39:1;
   const sx=x*.48, sy=y*.54, sz=z*.70;
   const cx=Math.floor(sx),cy=Math.floor(sy),cz=Math.floor(sz);
   let first=Infinity, next=Infinity;
@@ -198,16 +229,17 @@ function skinRelief(x,y,z){
     else if(d<next)next=d;
   }
   const grain=smooth((next-first)*3.3)-.5;
-  return (broad*.52+fine*.31+folded+grain*.59)*face;
+  const rough=(.40+.27*shin+.15*(1-belly))*(1-.27*center*front);
+  return (broad*.29+fine*.23+folded+grain*rough)*facial;
 }
 
-surface("Body",skin,0,0,[[-23,-22,-54],[30,103,25]],.59,2.3,1);
+surface("Body",skin,0,0,[[-22,-20,-54],[56,75,25]],.49,1.85,1);
 surface("Lower jaw",[
-  oval([0,-7.4,11.8],[4.45,7,1.85],full(jaw),.19),
-  oval([0,-1.1,11.7],[4.7,3.6,2.0],full(jaw),-.12)
-],0,0,[[-6,-16,8],[6,4,15]],.34,1.3,.42);
-surface("Mouth interior",[oval([0,-7.2,12.7],[3.7,5.0,1.0],full(jaw),.16)],0,3,
-  [[-5,-13,10],[5,-1,15]],.44,.5,0);
+  oval([0,-7.2,11.9],[3.73,6.45,1.51],full(jaw),.32),
+  oval([0,-1.1,12.1],[4.10,3.4,1.85],full(jaw),-.10)
+],0,0,[[-6,-15,8],[6,4,16]],.30,1.1,.43);
+surface("Mouth interior",[oval([0,-7.0,12.56],[3.22,4.7,.91],full(jaw),.32)],0,3,
+  [[-5,-13,10],[5,-1,16]],.36,.5,0);
 
 function spike(group, paint, base, tip, width, depth, weights, sides=8, jagged=false){
   const axis=unit(sub(tip,base));
@@ -242,50 +274,63 @@ function spike(group, paint, base, tip, width, depth, weights, sides=8, jagged=f
 }
 
 const back=[
-  [8,15,4.0],[10,11,4.9],[13.2,7.2,5.6],[15.2,3.2,6.7],[16.3,-1.6,8.15],[17.0,-7,8.55],[18.2,-12.3,7.6],
-  [18.9,-17.4,6.8],[20.8,-22.3,5.9],[22.8,-26.2,5.0],
+  [7.7,15.6,4.0],[9.8,13.1,5.05],[12.4,10.1,6.3],[15.8,6.3,7.8],[18.2,2.4,8.35],
+  [19.8,-2.2,10.0],[20.7,-7.5,11.1],[21.5,-12.9,10.25],[22.0,-18.5,8.8],
+  [23.3,-23.3,6.55],[25.2,-27.4,5.2],
 ];
 for(let i=0;i<back.length;i++){
   const [y,z,h]=back[i];
   const x=i%2===0?.28:-.24;
   const weight=trunkWeights(x,y,z);
-  spike(1,0,[x,y-2.5,z-.45],[x+(.4*Math.sin(i*2)),y+h*.76,z+h*.66],1.2+h*.10,3.25,weight,10,true);
+  spike(1,0,[x,y-3.0,z-.6],[x+.48*Math.sin(i*2),y+h*.76,z+h*.86],1.08+h*.105,
+    2.65+h*.12,weight,10,true);
   if(i>0) for(const side of [-1,1]){
-    const shift=4.3+(i>2?1.2:0), small=h*(.46+.07*(i%3));
-    spike(1,0,[side*shift,y-3.4,z-1.8],[side*(shift+small*.52),y+small*.59,z+small*.42],
-      1.45,1.8,weight,8,true);
+    const shift=3.4+(i>2?1.7:0), small=h*(.51+.055*(i%3));
+    spike(1,0,[side*shift,y-4.15,z-1.8],[side*(shift+small*.54),y+small*.49,z+small*.62],
+      1.24,1.82,weight,8,true);
   }
 }
-for(let i=2;i<tailNodes.length;i++){
+for(let i=4;i<tailNodes.length-1;i++){
   const a=tailNodes[i-1],b=tailNodes[i];
-  for(let j=0;j<4;j++){
-    const t=(j+.26)/4, p=a.p.map((coordinate,k)=>mix(coordinate,b.p[k],t)), r=mix(a.r,b.r,t);
-    const h=Math.max(.85,r*.69)*(1+(j%2)*.13);
-    const wt=blend(a.id,b.id,smooth(t));
-    spike(1,0,[p[0],p[1],p[2]+r*.63],[p[0]+.27,p[1]+h*.58,p[2]+r*.8+h],
-      .48+h*.28,.68+h*.23,wt,7,true);
+  const direction=unit(sub(b.p,a.p)), across=unit(cross(direction,[0,0,1]));
+  const count=Math.max(1,Math.round(Math.hypot(...sub(b.p,a.p))/Math.max(1.5,2.3+1.1*a.r/5)));
+  for(let j=0;j<count;j++){
+    const t=(j+.26)/count, p=a.p.map((coordinate,k)=>mix(coordinate,b.p[k],t)), r=mix(a.r,b.r,t);
+    const h=Math.max(.28,r*.63)*(1+(j%2)*.16), along=mul(direction,h*.63);
+    const wt=blendWeights(a.w,b.w,t);
+    spike(1,0,add(p,[0,0,r*.64]),add(add(p,along),[0,0,r*.81+h]),
+      .23+h*.27,.38+h*.35,wt,7,true);
+    if(r>2.7 && j%2===0) for(const side of [-1,1]){
+      const root=add(add(p,mul(across,side*r*.57)),[0,0,r*.44]);
+      const tip=add(add(root,mul(across,side*h*.58)),add(mul(along,.57),[0,0,h*.66]));
+      spike(1,0,root,tip,.25+h*.17,.4+h*.19,wt,7,true);
+    }
   }
 }
 for(const side of [-1,1]){
   const ankle=side<0?14:15, elbow=side<0?16:17;
   for(let digit=0;digit<3;digit++){
-    const x=side*(7.8+2.02*digit), y=1.9+.67*Math.abs(digit-1);
-    spike(0,1,[x,y-2.2,-48.9],[x+side*.16,y-4.65,-50.65],.83,.88,[[ankle,1]]);
+    const x=side*(7.35+2.8*digit), y=1.15+.86*Math.abs(digit-1);
+    spike(0,1,[x,y-2.2,-48.9],[x+side*.26,y-4.33,-50.65],.91,.95,[[ankle,1]]);
     const handX=side*(13.9+digit*.83);
-    spike(0,1,[handX,-6.42,-15.4],[handX-side*.35,-7.45,-18+.48*Math.abs(digit-1)],.49,.55,[[elbow,1]]);
+    spike(0,1,[handX,-2.45,-16.4],[handX-side*.34,-3.2,-19+.47*Math.abs(digit-1)],.48,.52,[[elbow,1]]);
   }
   for(let tooth=0;tooth<7;tooth++){
-    const y=-14.3+tooth*1.35, x=side*(3.25+tooth*.13);
-    const z=13.95+tooth*.07;
-    spike(0,1,[x,y,z],[x-side*.1,y+.15,z-(1.2-.075*tooth)],.28,.38,[[skull,1]],7);
-    spike(0,1,[x*.88,y+.3,12.85+tooth*.12],[x*.9,y+.54,13.48+tooth*.08],.23,.29,[[jaw,1]],7);
+    const y=-13.42+tooth*1.29, x=side*(2.65+tooth*.12);
+    const z=14.93+tooth*.025;
+    spike(0,1,[x,y,z],[x-side*.12,y+.24,z-(1.25-.075*tooth)],.25,.35,[[skull,1]],7);
+    const jawY=y+.49, gumZ=13.17+(jawY+7)*.28;
+    spike(0,1,[x*.85,jawY,gumZ],[x*.84,jawY+.2,gumZ+.65],.22,.29,[[jaw,1]],7);
   }
-  const eye=[side*6.02,-6.3,16.35];
-  const pupil=[side*6.31,-6.52,16.34];
+  const eye=[side*5.38,-6.67,16.64];
+  const pupil=[side*5.66,-6.88,16.63];
+  const nostril=[side*2.50,-13.85,17.40];
   surface("Eye",[oval(eye,[.42,.83,.49],full(skull))],0,2,
     [sub(eye,[.7,1.1,.8]),add(eye,[.7,1.1,.8])],.15,.25,0);
   surface("Pupil",[oval(pupil,[.19,.23,.39],full(skull))],0,3,
     [sub(pupil,[.45,.45,.65]),add(pupil,[.45,.45,.65])],.11,.2,0);
+  surface("Nostril",[oval(nostril,[.30,.53,.16],full(skull),-.28)],0,3,
+    [sub(nostril,[.5,.7,.4]),add(nostril,[.5,.7,.4])],.10,.18,0);
 }
 
 for(const side of [-1,1]){

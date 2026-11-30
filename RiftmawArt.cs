@@ -265,7 +265,10 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 float tailPhase = phase - i * 0.027f;
                 StrikePhases(tailPhase, 0.26f, 0.49f, 0.64f, out float coil, out float whip);
-                tailYaw += (i == 0 ? 18f : 10f) * coil - (i == 0 ? 26f : 15f) * whip;
+                // The rest pose curls to the right. Open the outside of the curve as the base leads the swing.
+                float windAngle = i == 0 ? 18f : i == 1 ? 9f : -4f;
+                float hitAngle = i == 0 ? -26f : i == 1 ? -14f : 13f;
+                tailYaw += windAngle * coil + hitAngle * whip;
             }
             float lift = Mathf.Sin(idle - i * 0.65f) * 0.8f + wave * stride * 1.4f - 3f * ignition;
             Rotate(Tail[i], new Vector3(lift + 2f * tailStrike + 4f * air, tailYaw, turn * 1.8f), tailResponse);
