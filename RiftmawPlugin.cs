@@ -1,0 +1,231 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using BepInEx;
+using EntityStates;
+using R2API;
+using RoR2;
+using RoR2.ContentManagement;
+using RoR2.Skills;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Riftmaw;
+
+[BepInPlugin(Guid, "Riftmaw", "0.1.0")]
+[BepInDependency(PrefabAPI.PluginGUID)]
+public sealed class RiftmawPlugin : BaseUnityPlugin
+{
+    internal const string Guid = "com.riftmaw.survivor";
+
+    private void Awake()
+    {
+        ContentManager.collectContentPackProviders += add => add(new RiftmawContent());
+        Language.onCurrentLanguageChanged += RiftmawContent.ApplyLanguage;
+    }
+
+    private GUIStyle heatLabel;
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || !Run.instance || PauseManager.isPaused)
+            return;
+
+        var user = LocalUserManager.GetFirstLocalUser();
+        var body = user?.cachedBody;
+        if (!body || !body.healthComponent.alive || user.isUIFocused ||
+            !body.TryGetComponent<Reactor>(out var reactor))
+            return;
+
+        float scale = Mathf.Clamp(Screen.height / 1080f, 0.7f, 1.6f);
+        float width = 218f * scale;
+        float x = Screen.width * 0.065f;
+        float y = Screen.height * 0.852f;
+        Color original = GUI.color;
+        GUI.color = new Color(0.025f, 0.065f, 0.08f, 0.9f);
+        GUI.DrawTexture(new Rect(x, y, width, 29f * scale), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        heatLabel ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+        heatLabel.fontSize = Mathf.RoundToInt(13f * scale);
+        GUI.Label(new Rect(x + 7f * scale, y, width, 23f * scale), $"REACTOR HEAT   {Mathf.RoundToInt(reactor.Heat)}%", heatLabel);
+        GUI.color = Color.Lerp(new Color(0.1f, 0.66f, 0.61f), new Color(0.68f, 1f, 0.91f), reactor.Heat / 100f);
+        GUI.DrawTexture(new Rect(x + 3f * scale, y + 23f * scale, (width - 6f * scale) * reactor.Heat / 100f, 3f * scale), Texture2D.whiteTexture);
+        GUI.color = original;
+    }
+}
+
+internal sealed class RiftmawContent : IContentPackProvider
+{
+    private readonly ContentPack pack = new();
+    private static readonly FieldInfo SkillFamilyField = typeof(GenericSkill).GetField("_skillFamily", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+    private const string Prefix = "RIFTMAW_";
+    private static readonly Dictionary<string, string> Text = new()
+    {
+        ["NAME"] = "Riftmaw",
+        ["SUBTITLE"] = "The Fault Below",
+        ["DESCRIPTION"] = "Riftmaw is a close-range kaiju that builds Reactor Heat in the thick of a fight and spends it on a piercing beam.",
+        ["SKIN"] = "Copperback",
+        ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
+        ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
+        ["PASSIVE_NAME"] = "Reactor Heat",
+        ["PASSIVE_DESC"] = "Hitting with claws, tail, and stomps builds Heat. Heat drains after 5 seconds without generating it. Atomic Breath consumes all Heat when it fires.",
+        ["CLAW_NAME"] = "Rending Claws",
+        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>170% damage</style> per swing, then bite for <style=cIsDamage>300% damage</style> and extra Heat.",
+        ["TAIL_NAME"] = "Tail Sweep",
+        ["TAIL_DESC"] = "Sweep a wide arc for <style=cIsDamage>330% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
+        ["STOMP_NAME"] = "Seismic Stomp",
+        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>420% damage</style>. From the air, dive down and strike on landing.",
+        ["BEAM_NAME"] = "Atomic Breath",
+        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>100% damage per tick</style>. Heat extends the channel from 0.6 to 2.6 seconds. Aim freely while braced."
+    };
+
+    public string identifier => RiftmawPlugin.Guid;
+
+    internal static void ApplyLanguage()
+    {
+        var language = Language.currentLanguage;
+        if (language == null)
+            return;
+        foreach (var entry in Text)
+            language.SetStringByToken(Prefix + entry.Key, entry.Value);
+    }
+
+    public IEnumerator LoadStaticContentAsync(LoadStaticContentAsyncArgs args)
+    {
+        var sourceRequest = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Commando/CommandoBody.prefab");
+        yield return sourceRequest;
+        GameObject source = sourceRequest.Result;
+        if (!source)
+            throw new InvalidOperationException("Riftmaw could not load its movement rig.");
+
+        var prefab = source.InstantiateClone("RiftmawBody");
+        var body = prefab.GetComponent<CharacterBody>();
+        body.baseNameToken = Prefix + "NAME";
+        body.subtitleNameToken = Prefix + "SUBTITLE";
+        body.baseMaxHealth = 160f;
+        body.levelMaxHealth = 48f;
+        body.baseArmor = 20f;
+        body.baseDamage = 12f;
+        body.levelDamage = 2.4f;
+        body.portraitIcon = RiftmawArt.Icon("Portrait").texture;
+
+        var model = prefab.GetComponent<ModelLocator>().modelTransform;
+        var oldSkin = model.GetComponent<ModelSkinController>();
+        if (oldSkin)
+            Object.DestroyImmediate(oldSkin);
+        foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+            Object.DestroyImmediate(renderer);
+
+        var reactor = prefab.AddComponent<Reactor>();
+        var rig = RiftmawArt.Create(model);
+        rig.Body = body;
+        reactor.Rig = rig;
+
+        var characterModel = model.GetComponent<CharacterModel>();
+        characterModel.baseRendererInfos = rig.GetComponentsInChildren<MeshRenderer>(true)
+            .Select(renderer => new CharacterModel.RendererInfo
+            {
+                renderer = renderer,
+                defaultMaterial = renderer.sharedMaterial,
+                defaultShadowCastingMode = renderer.shadowCastingMode
+            }).ToArray();
+
+        var display = RiftmawArt.CreateDisplay();
+        var defaultSkin = ScriptableObject.CreateInstance<SkinDef>();
+        defaultSkin.name = "RiftmawCopperback";
+        defaultSkin.nameToken = Prefix + "SKIN";
+        defaultSkin.icon = RiftmawArt.Icon("Portrait");
+        defaultSkin.rootObject = model.gameObject;
+        defaultSkin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
+        yield return defaultSkin.BakeAsync();
+        model.gameObject.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
+        display.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
+
+        var survivor = ScriptableObject.CreateInstance<SurvivorDef>();
+        ((ScriptableObject)survivor).name = "Riftmaw";
+        survivor.cachedName = "Riftmaw";
+        survivor.bodyPrefab = prefab;
+        survivor.displayPrefab = display;
+        survivor.displayNameToken = Prefix + "NAME";
+        survivor.descriptionToken = Prefix + "DESCRIPTION";
+        survivor.outroFlavorToken = Prefix + "OUTRO";
+        survivor.mainEndingEscapeFailureFlavorToken = Prefix + "FAILURE";
+        survivor.primaryColor = new Color(0.20f, 0.83f, 0.74f);
+        survivor.desiredSortPosition = 90f;
+
+        var skills = prefab.GetComponent<SkillLocator>();
+        skills.passiveSkill = new SkillLocator.PassiveSkill
+        {
+            enabled = true,
+            skillNameToken = Prefix + "PASSIVE_NAME",
+            skillDescriptionToken = Prefix + "PASSIVE_DESC",
+            icon = RiftmawArt.Icon("Passive")
+        };
+        Equip<RendingClaws>(skills.primary, "CLAW", 0f);
+        Equip<TailSweep>(skills.secondary, "TAIL", 5f);
+        Equip<SeismicStomp>(skills.utility, "STOMP", 8f);
+        Equip<AtomicBreath>(skills.special, "BEAM", 10f);
+
+        pack.bodyPrefabs.Add(new[] { prefab });
+        pack.survivorDefs.Add(new[] { survivor });
+        pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreath) });
+        ApplyLanguage();
+        args.ReportProgress(1f);
+    }
+
+    private void Equip<T>(GenericSkill slot, string key, float cooldown) where T : EntityState
+    {
+        var definition = ScriptableObject.CreateInstance<SkillDef>();
+        string assetName = $"Riftmaw{typeof(T).Name}";
+        ((ScriptableObject)definition).name = assetName;
+        definition.skillName = typeof(T).Name;
+        definition.skillNameToken = Prefix + key + "_NAME";
+        definition.skillDescriptionToken = Prefix + key + "_DESC";
+        definition.icon = RiftmawArt.Icon(key);
+        definition.activationStateMachineName = "Body";
+        definition.activationState = new SerializableEntityStateType(typeof(T));
+        definition.interruptPriority = InterruptPriority.Skill;
+        definition.baseMaxStock = 1;
+        definition.requiredStock = 1;
+        definition.rechargeStock = 1;
+        definition.stockToConsume = cooldown > 0f ? 1 : 0;
+        definition.baseRechargeInterval = cooldown;
+        definition.beginSkillCooldownOnSkillEnd = cooldown > 0f;
+        definition.mustKeyPress = cooldown > 0f;
+        definition.cancelSprintingOnActivation = true;
+        definition.fullRestockOnAssign = true;
+        definition.isCombatSkill = true;
+
+        var family = ScriptableObject.CreateInstance<SkillFamily>();
+        ((ScriptableObject)family).name = assetName + "Family";
+        family.variants = new[]
+        {
+            new SkillFamily.Variant
+            {
+                skillDef = definition,
+                viewableNode = new ViewablesCatalog.Node(definition.skillNameToken, false)
+            }
+        };
+        SkillFamilyField.SetValue(slot, family);
+        pack.skillDefs.Add(new[] { definition });
+        pack.skillFamilies.Add(new[] { family });
+    }
+
+    public IEnumerator GenerateContentPackAsync(GetContentPackAsyncArgs args)
+    {
+        ContentPack.Copy(pack, args.output);
+        args.ReportProgress(1f);
+        yield break;
+    }
+
+    public IEnumerator FinalizeAsync(FinalizeAsyncArgs args)
+    {
+        args.ReportProgress(1f);
+        yield break;
+    }
+}
+
+
+
