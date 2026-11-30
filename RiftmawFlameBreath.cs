@@ -7,8 +7,8 @@ internal sealed class RiftmawFlameBreath
 {
     private const int StreamCount = 48;
     private const int ImpactCount = 9;
-    private static readonly Color FlameBlue = new(0.17f, 0.52f, 1f);
-    private static readonly Color HotFlame = new(0.72f, 0.94f, 1f);
+    private static readonly Color FlameFringe = new(0.62f, 0.79f, 1f);
+    private static readonly Color HotFlame = new(1f, 0.99f, 0.97f);
     private static Sprite flameSprite;
     private readonly Transform mouth, root;
     private readonly SpriteRenderer[] stream = new SpriteRenderer[StreamCount];
@@ -87,11 +87,11 @@ internal sealed class RiftmawFlameBreath
             float embers = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 1f, t));
             float front = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach - 0.04f, reach + 0.025f, t));
             float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers);
-            Color tint = outer ? FlameBlue : Color.Lerp(FlameBlue, HotFlame, 0.46f + 0.36f * embers);
+            Color tint = outer ? FlameFringe : Color.Lerp(FlameFringe, HotFlame, 0.83f + 0.17f * embers);
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
             DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
                 radius * (outer ? 2.6f : 3.25f), length,
-                opacity * (outer ? 0.43f : 0.92f));
+                opacity * (outer ? 0.36f : 1f));
         }
 
         SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
@@ -111,7 +111,7 @@ internal sealed class RiftmawFlameBreath
             Vector3 flow = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle) + normal * 0.5f;
             float opacity = hit ? (1f - age) * release * 0.65f : 0f;
             DrawPuff(wash[i], end + normal * 0.21f + flow * age * 2.2f, flow,
-                Color.Lerp(HotFlame, FlameBlue, age), 0.8f + age, 1.25f + age, opacity);
+                Color.Lerp(HotFlame, FlameFringe, age * 0.62f), 0.8f + age, 1.25f + age, opacity);
         }
     }
 
@@ -143,7 +143,7 @@ internal sealed class RiftmawFlameBreath
     {
         var light = RiftmawArt.Node(root, name, Vector3.zero).gameObject.AddComponent<Light>();
         light.type = LightType.Point;
-        light.color = FlameBlue;
+        light.color = Color.Lerp(HotFlame, FlameFringe, 0.25f);
         light.shadows = LightShadows.None;
         light.enabled = false;
         return light;
@@ -168,7 +168,7 @@ internal sealed class RiftmawFlameBreath
             float noise = Mathf.PerlinNoise(uv.x * 2.7f + 6.4f, uv.y * 3.9f + 19.2f);
             float falloff = Mathf.Clamp01(1f - uv.magnitude);
             byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Pow(falloff, 1.72f) * Mathf.Lerp(0.42f, 1f, noise));
-            pixels[y * size + x] = new Color32(235, 247, 255, alpha);
+            pixels[y * size + x] = new Color32(255, 255, 255, alpha);
         }
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {

@@ -40,8 +40,10 @@ public sealed class RiftmawRig : MonoBehaviour
     private static readonly int EmissionColor = Shader.PropertyToID("_EmColor");
     private static readonly Color ReactorBlue = new(0.045f, 0.36f, 1f);
     private static readonly Color ChargedCyan = new(0.33f, 0.86f, 1f);
+    private static readonly Color BreathWhite = new(0.96f, 0.98f, 1f);
     private Light dorsalLight;
     private float dorsalAfterglow;
+    private bool whiteDorsalCharge;
     private Vector3 previousMove, tailAcceleration;
     private Quaternion[] tailRestFrames;
     private Vector3[] tailPivots, tailDirections, tailEndpoints;
@@ -576,6 +578,8 @@ public sealed class RiftmawRig : MonoBehaviour
     {
         bool charging = action == KaijuAction.Charge;
         bool firing = action == KaijuAction.Beam || action == KaijuAction.Blast;
+        if (charging || firing)
+            whiteDorsalCharge = aimedBreath;
         float elapsed = firing && progressRate > 0f ? phase / progressRate : 0f;
         float firingPulse = firing ? Mathf.Exp(-elapsed * 12f) : 0f;
         float fuel = firing ? beamHeat : heat;
@@ -592,7 +596,10 @@ public sealed class RiftmawRig : MonoBehaviour
             float power = 0.018f + 0.24f * heat * heat + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
             Renderer plate = DorsalRenderers[i];
             plate.GetPropertyBlock(glow);
-            glow.SetColor(EmissionColor, Color.Lerp(ReactorBlue, ChargedCyan, Mathf.Clamp01(wave * 0.6f + lit * 0.4f)) * power);
+            Color tint = Color.Lerp(ReactorBlue, ChargedCyan, Mathf.Clamp01(wave * 0.6f + lit * 0.4f));
+            if (whiteDorsalCharge)
+                tint = Color.Lerp(tint, BreathWhite, Mathf.Clamp01(lit * 4.6f + wave * 0.6f));
+            glow.SetColor(EmissionColor, tint * power);
             plate.SetPropertyBlock(glow);
         }
 
@@ -600,12 +607,12 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             dorsalLight = RiftmawArt.Node(transform, "Dorsal Charge Light", Vector3.zero).gameObject.AddComponent<Light>();
             dorsalLight.type = LightType.Point;
-            dorsalLight.color = ChargedCyan;
             dorsalLight.shadows = LightShadows.None;
         }
         if (dorsalLight)
         {
             dorsalLight.enabled = dorsalAfterglow > 0.035f;
+            dorsalLight.color = whiteDorsalCharge ? BreathWhite : ChargedCyan;
             Vector3 shoulder = Chest.position + Vector3.up * 0.75f - transform.forward * 0.62f;
             float path = front * 3f;
             Vector3 section = path < 1f ? Vector3.Lerp(Tail[8].position, Tail[4].position, path)
