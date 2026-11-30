@@ -33,6 +33,11 @@ public sealed class RiftmawRig : MonoBehaviour
     private Reactor reactor;
     private RiftmawLeg leftLeg, rightLeg;
     private MaterialPropertyBlock glow;
+    private Vector3 previousMove, tailAcceleration;
+    private Vector3[] tailAngles, tailMomentum;
+    private float[] tailArc;
+    private float sweepPhase = 2f;
+    private float sweepRate;
 
     internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
     {
@@ -79,6 +84,14 @@ public sealed class RiftmawRig : MonoBehaviour
         rightLeg = new RiftmawLeg(transform, RightHip, RightKnee, RightAnkle);
         previousPosition = transform.position;
         previousForward = transform.forward;
+        tailAngles = new Vector3[Tail.Length];
+        tailMomentum = new Vector3[Tail.Length];
+        tailArc = new float[Tail.Length];
+        for (int i = 1; i < Tail.Length; i++)
+            tailArc[i] = tailArc[i - 1] + Tail[i].localPosition.magnitude;
+        float tailLength = tailArc[Tail.Length - 1];
+        for (int i = 1; i < Tail.Length; i++)
+            tailArc[i] /= tailLength;
         if (Body)
             reactor = Body.GetComponent<Reactor>();
     }
@@ -102,6 +115,9 @@ public sealed class RiftmawRig : MonoBehaviour
         previousForward = transform.forward;
         turn = Mathf.Lerp(turn, Mathf.Clamp(yaw / dt / 220f, -1f, 1f), 1f - Mathf.Exp(-dt * 6.5f));
         bool teleported = delta.sqrMagnitude > 4f;
+        Vector3 acceleration = teleported ? Vector3.zero : Vector3.ClampMagnitude((move - previousMove) / dt, 22f);
+        tailAcceleration = Vector3.Lerp(tailAcceleration, acceleration, 1f - Mathf.Exp(-dt * 8f));
+        previousMove = move;
         if (grounded && !previouslyGrounded && !teleported)
         {
             landing = Mathf.InverseLerp(3f, 18f, -previousVerticalSpeed);
@@ -256,23 +272,7 @@ public sealed class RiftmawRig : MonoBehaviour
         if (Body && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
-        float tailResponse = 1f - Mathf.Exp(-dt * (action == KaijuAction.Tail ? 27f : 10f));
-        for (int i = 0; i < Tail.Length; i++)
-        {
-            float wave = Mathf.Sin(cycle - i * 0.66f);
-            float tailYaw = Mathf.Sin(idle - i * 0.65f) * 1.6f + wave * 4.1f * stride - turn * (8f - i);
-            if (action == KaijuAction.Tail)
-            {
-                float tailPhase = phase - i * 0.027f;
-                StrikePhases(tailPhase, 0.26f, 0.49f, 0.64f, out float coil, out float whip);
-                // The rest pose curls to the right. Open the outside of the curve as the base leads the swing.
-                float windAngle = i == 0 ? 18f : i == 1 ? 9f : -4f;
-                float hitAngle = i == 0 ? -26f : i == 1 ? -14f : 13f;
-                tailYaw += windAngle * coil + hitAngle * whip;
-            }
-            float lift = Mathf.Sin(idle - i * 0.65f) * 0.8f + wave * stride * 1.4f - 3f * ignition;
-            Rotate(Tail[i], new Vector3(lift + 2f * tailStrike + 4f * air, tailYaw, turn * 1.8f), tailResponse);
-        }
+        AnimateTail(dt, phase, cycle, idle, ignition);
 
         glow ??= new MaterialPropertyBlock();
         float brightness = Mathf.Lerp(0.025f, 2.9f, Mathf.Max(heat * heat, ignition));
@@ -283,6 +283,54 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             Beam.SetPosition(0, Mouth.position);
             BeamCore.SetPosition(0, Mouth.position);
+        }
+    }
+
+    private void AnimateTail(float dt, float phase, float cycle, float idle, float ignition)
+    {
+        if (action == KaijuAction.Tail)
+        {
+            sweepPhase = phase;
+            sweepRate = progressRate;
+        }
+        else
+            sweepPhase = Mathf.Min(2f, sweepPhase + dt * sweepRate);
+
+        Vector3 inertia = transform.InverseTransformDirection(tailAcceleration) / 22f;
+        float travelTime = Mathf.Min(dt, 0.06f);
+        int steps = Mathf.CeilToInt(travelTime * 120f);
+        float stepTime = travelTime / steps;
+        for (int i = 0; i < Tail.Length; i++)
+        {
+            float distance = tailArc[i];
+            float wave = Mathf.Sin(cycle - distance * 5f) * stride;
+            float breathing = Mathf.Sin(idle - distance * 3.2f);
+            float yaw = breathing * 0.75f + wave * Mathf.Lerp(1.2f, 3.6f, distance)
+                - turn * Mathf.Lerp(5.3f, 1.35f, distance) + inertia.x * Mathf.Lerp(2.8f, 0.65f, distance);
+            float pitch = breathing * 0.36f + wave * 0.8f + air * Mathf.Lerp(2.7f, 0.65f, distance)
+                + inertia.z * 1.1f - ignition * 0.8f - landing * 1.8f * Mathf.Sin(distance * 3.8f);
+            float roll = -turn * Mathf.Lerp(1.5f, 0.3f, distance);
+
+            float localPhase = sweepPhase - distance * 0.18f;
+            StrikePhases(localPhase, 0.28f, 0.46f, 0.66f, out float coil, out float whip);
+            float rebound = Pulse(localPhase - 0.66f, 0.13f, 0.37f) * distance;
+            // Lead with the hips, then open the hooked end and let it snap back during recovery.
+            float baseWeight = 1f - Ease(0f, 0.32f, distance);
+            yaw += (24f * baseWeight - 3.8f * distance) * coil
+                + (-32f * baseWeight + 11f * Ease(0.08f, 0.82f, distance)) * whip - rebound * 6.3f;
+            pitch += 2.3f * coil + (3.1f - distance * 1.65f) * whip - rebound * 1.2f;
+            roll += 2.4f * (coil - whip) * (1f - distance);
+
+            Vector3 target = new Vector3(pitch, yaw, roll);
+            float frequency = Mathf.Lerp(20f, 10f, distance) + 8f * Mathf.Max(coil, whip);
+            float stiffness = frequency * frequency;
+            float damping = 2f * frequency * Mathf.Lerp(0.83f, 0.62f, distance);
+            for (int stepIndex = 0; stepIndex < steps; stepIndex++)
+            {
+                tailMomentum[i] += ((target - tailAngles[i]) * stiffness - tailMomentum[i] * damping) * stepTime;
+                tailAngles[i] += tailMomentum[i] * stepTime;
+            }
+            Tail[i].localRotation = Quaternion.Euler(tailAngles[i]);
         }
     }
 

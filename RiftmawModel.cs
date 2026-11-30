@@ -13,7 +13,8 @@ internal static class RiftmawModel
     {
         "Torso", "Head", "Lower Jaw", "Tail", "Left Shoulder", "Right Shoulder", "Left Hip", "Right Hip",
         "Tail Lower", "Tail Middle", "Tail Outer Curve", "Tail Tip", "Left Knee", "Right Knee",
-        "Left Ankle", "Right Ankle", "Left Elbow", "Right Elbow", "Chest"
+        "Left Ankle", "Right Ankle", "Left Elbow", "Right Elbow", "Chest",
+        "Tail Lower Bend", "Tail Middle Bend", "Tail Outer Bend", "Tail Return", "Tail Return Bend", "Tail End"
     };
     private static Vector3[] jointPositions;
     private static int[] jointParents;
@@ -52,7 +53,8 @@ internal static class RiftmawModel
         rig.Chest = bones[18];
         rig.Head = bones[1];
         rig.Jaw = bones[2];
-        rig.Tail = new[] { bones[3], bones[8], bones[9], bones[10], bones[11] };
+        rig.Tail = new[] { bones[3], bones[8], bones[19], bones[9], bones[20], bones[10], bones[21],
+            bones[11], bones[22], bones[23], bones[24] };
         rig.LeftArm = bones[4];
         rig.RightArm = bones[5];
         rig.LeftElbow = bones[16];
@@ -64,7 +66,7 @@ internal static class RiftmawModel
         rig.RightKnee = bones[13];
         rig.RightAnkle = bones[15];
         rig.TorsoRestPosition = bones[0].localPosition;
-        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0f, -14.45f, 13.60f), jointPositions[1]);
+        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0f, -14.7f, 13.2f), jointPositions[1]);
 
         if (!bodyMesh)
             BuildAssets(bones, root);

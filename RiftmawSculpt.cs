@@ -50,7 +50,8 @@ internal static class RiftmawSculpt
             {
                 1 => 0.77f,
                 2 => 0.86f,
-                3 => 0.96f,
+                3 => 0.98f,
+                4 => 0.932f,
                 _ => Mathf.Clamp(0.14f + underside + (broad - 0.5f) * 0.24f, 0f, 0.69f)
             };
             paint[i] = new Vector2(tone, Mathf.Clamp01(exposure));
@@ -84,9 +85,10 @@ internal static class RiftmawSculpt
             {
                 exposed = tone switch
                 {
-                    > 0.92f => Color.Lerp(new Color32(12, 9, 9, 255), new Color32(43, 27, 25, 255), exposure),
-                    > 0.82f => Color.Lerp(new Color32(110, 66, 25, 255), new Color32(239, 173, 65, 255), exposure),
-                    > 0.73f => Color.Lerp(new Color32(81, 72, 56, 255), new Color32(174, 162, 132, 255), exposure),
+                    > 0.957f => Color.Lerp(new Color32(12, 9, 9, 255), new Color32(43, 27, 25, 255), exposure),
+                    > 0.902f => Color.Lerp(new Color32(39, 22, 24, 255), new Color32(102, 64, 63, 255), exposure),
+                    > 0.82f => Color.Lerp(new Color32(102, 71, 27, 255), new Color32(190, 137, 48, 255), exposure),
+                    > 0.73f => Color.Lerp(new Color32(82, 73, 57, 255), new Color32(150, 140, 114, 255), exposure),
                     _ => Color.Lerp(exposed, Color.Lerp(new Color32(53, 48, 41, 255),
                         new Color32(137, 121, 95, 255), exposure), tone)
                 };

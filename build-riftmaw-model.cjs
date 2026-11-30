@@ -19,22 +19,26 @@ const blend = (from, to, t) => [[from, 1-t], [to, t]];
 
 // In this coordinate system Z is up and negative Y faces forward.
 const joints = [
-  [0,9,-23],[0,1,11.4],[0,-1.5,13.1],[0,20,-27],
+  [0,9,-23],[0,1,11.4],[0,-1.05,13.05],[0,20,-27],
   [-9.1,3.2,.3],[9.1,3.2,.3],[-9.2,10.2,-24],[9.2,10.2,-24],
   [2,39,-38.4],[12,58,-43],[33,65.5,-42.8],[48.4,52,-44],
   [-10.2,6.6,-35],[10.2,6.6,-35],[-10,10,-45.1],[10,10,-45.1],
   [-13.6,2,-8.8],[13.6,2,-8.8],[0,7,-8],
+  [5.1,49,-42.4],[21.5,63.5,-43.1],[42.2,62.4,-42.9],
+  [46.7,43.9,-44.9],[38.0,34.4,-45.05],[28.9,29.0,-45.3],
 ];
-const parent = [-1,18,1,0,18,18,0,0,3,8,9,10,6,7,12,13,4,5,0];
+const parent = [-1,18,1,0,18,18,0,0,3,19,20,21,6,7,12,13,4,5,0,8,9,10,11,22,23];
 const trunkWeights = (x, y, z) => blend(pelvis, chest, smooth((z+24)/22));
 const neckWeights = (x, y, z) => blend(chest, skull, smooth((z-4)/11));
 
-function oval(center, radius, weights, tilt = 0) {
+function oval(center, radius, weights, tilt = 0, squaredProfile = false) {
   const [cx,cy,cz] = center, [rx,ry,rz] = radius;
   const c = Math.cos(tilt), s = Math.sin(tilt), scale = Math.min(rx,ry,rz);
   return { weights, distance(x,y,z) {
     const dy = y-cy, dz = z-cz, qx = (x-cx)/rx, qy = (dy*c+dz*s)/ry, qz = (-dy*s+dz*c)/rz;
-    return (Math.sqrt(qx*qx+qy*qy+qz*qz)-1)*scale;
+    const x2=qx*qx,y2=qy*qy,z2=qz*qz;
+    const extent=squaredProfile ? Math.sqrt(Math.sqrt(x2*x2+y2*y2+z2*z2)) : Math.sqrt(x2+y2+z2);
+    return (extent-1)*scale;
   }};
 }
 
@@ -52,14 +56,40 @@ function taper(start, end, a, b, weights, vertical = 1) {
   }};
 }
 
+const upperHead = [
+  oval([0,-2.05,16.70],[4.48,5.95,4.15],full(skull),.07,true),
+  oval([0,-7.15,16.75],[4.25,5.04,3.02],full(skull),.20),
+  oval([0,-12.4,15.73],[3.10,3.11,1.83],full(skull),.10,true),
+  oval([0,-9.65,17.18],[2.77,3.95,1.52],full(skull),.21),
+  oval([0,-6.22,14.66],[3.89,5.61,1.33],full(skull),.20),
+];
+const lowerHead = [
+  oval([0,-2.15,12.53],[4.16,3.85,2.42],full(jaw),.28),
+  oval([0,-6.87,11.76],[3.45,5.76,1.63],full(jaw),.43),
+  oval([0,-10.84,10.06],[2.48,2.30,1.44],full(jaw),.20,true),
+];
+const eyeSockets=[];
+for(const side of [-1,1]){
+  const x=n=>side*n;
+  upperHead.push(
+    taper([x(3.95),-3.9,18.16],[x(2.73),-10.55,16.97],1.38,.72,full(skull),.74),
+    oval([x(4.15),-3.65,14.94],[1.31,4.16,1.64],full(skull),-.29),
+    oval([x(3.11),-9.72,14.91],[.88,3.25,1.22],full(skull),.14),
+    oval([x(3.86),1.22,15.72],[1.20,2.94,2.28],full(skull),-.41),
+  );
+  lowerHead.push(oval([x(2.04),-7.4,11.87],[.94,4.65,.97],full(jaw),.40));
+  eyeSockets.push(
+    oval([x(4.78),-6.99,16.61],[.81,2.06,1.06],full(skull),.11),
+    oval([x(2.47),-14.54,16.89],[.58,.74,.37],full(skull),.31)
+  );
+}
 const skin = [
   oval([0,10.7,-22.6],[12.3,10.9,13.7],trunkWeights,.06),
   oval([0,8.9,-12.7],[11.6,10.35,14.7],trunkWeights,.08),
   oval([0,6.9,-3.3],[10.5,11.35,11.9],trunkWeights,.18),
   oval([0,9.8,3],[8.65,9.4,8.8],neckWeights,.43),
   taper([0,4.6,2],[0,-.3,12.2],7.7,5.6,t=>blend(chest,skull,smooth(t)),1.13),
-  oval([0,-3.75,15.85],[5.45,7.65,5.35],full(skull),.14),
-  oval([0,-10.1,16.6],[3.95,5.4,2.16],full(skull),.08),
+  {distance:(x,y,z)=>shapeField(upperHead,x,y,z,.77),weights:full(skull)},
 ];
 for (const side of [-1, 1]) {
   const [shoulder, elbow, hip, knee, ankle] = side < 0 ? [4,16,6,12,14] : [5,17,7,13,15];
@@ -83,16 +113,16 @@ const tailNodes = [
   {p:joints[3],r:8.5,w:[[3,1]]},
   {p:[0.8,29,-33],r:7.4,w:blend(3,8,.42)},
   {p:joints[8],r:6.6,w:[[8,1]]},
-  {p:[5.1,49,-42.4],r:5.65,w:blend(8,9,.47)},
+  {p:joints[19],r:5.65,w:[[19,1]]},
   {p:joints[9],r:4.96,w:[[9,1]]},
-  {p:[21.5,63.5,-43.1],r:4.10,w:blend(9,10,.43)},
+  {p:joints[20],r:4.10,w:[[20,1]]},
   {p:joints[10],r:3.25,w:[[10,1]]},
-  {p:[42.2,62.4,-42.9],r:2.78,w:blend(10,11,.44)},
+  {p:joints[21],r:2.78,w:[[21,1]]},
   {p:joints[11],r:2.12,w:[[11,1]]},
-  {p:[46.7,43.9,-44.9],r:1.46,w:[[11,1]]},
-  {p:[38.0,34.4,-45.05],r:.91,w:[[11,1]]},
-  {p:[28.9,29.0,-45.3],r:.49,w:[[11,1]]},
-  {p:[25.5,20.9,-45.1],r:.14,w:[[11,1]]}
+  {p:joints[22],r:1.46,w:[[22,1]]},
+  {p:joints[23],r:.91,w:[[23,1]]},
+  {p:joints[24],r:.49,w:[[24,1]]},
+  {p:[25.5,20.9,-45.1],r:.14,w:[[24,1]]}
 ];
 const blendWeights = (a,b,t) => [...a.map(([id,w])=>[id,w*(1-t)]),...b.map(([id,w])=>[id,w*t])];
 const tailVolume = [];
@@ -131,7 +161,12 @@ const smin=(a,b,k)=>{
   const h=Math.max(0,k-Math.abs(a-b))/k;
   return Math.min(a,b)-h*h*k*.25;
 };
-function surface(name, shapes, group, paint, bounds, step, blendWidth, relief) {
+function shapeField(shapes, x, y, z, blendWidth) {
+  let result=1000;
+  for(const shape of shapes) result=smin(result,shape.distance(x,y,z),blendWidth);
+  return result;
+}
+function surface(name, shapes, group, paint, bounds, step, blendWidth, relief, cuts=[]) {
   const [lo,hi] = bounds, sizes=lo.map((v,i)=>Math.ceil((hi[i]-v)/step)+1);
   const [nx,ny,nz]=sizes, row=nx*ny;
   const field = new Float32Array(row*nz), cells=new Int32Array(row*nz).fill(-1);
@@ -139,8 +174,9 @@ function surface(name, shapes, group, paint, bounds, step, blendWidth, relief) {
   const offsets=[0,1,nx,nx+1,row,row+1,row+nx,row+nx+1];
   const edges=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
   function density(x,y,z){
-    let result=1000;
-    for(const shape of shapes) result=smin(result,shape.distance(x,y,z),blendWidth);
+    let result=shapeField(shapes,x,y,z,blendWidth);
+    if(z>14 && y< -3)
+      for(const cut of cuts) result=-smin(-result,cut.distance(x,y,z),.21);
     return result;
   }
   for(let z=0;z<nz;z++) for(let y=0;y<ny;y++) for(let x=0;x<nx;x++){
@@ -233,13 +269,12 @@ function skinRelief(x,y,z){
   return (broad*.29+fine*.23+folded+grain*rough)*facial;
 }
 
-surface("Body",skin,0,0,[[-22,-20,-54],[56,75,25]],.49,1.85,1);
-surface("Lower jaw",[
-  oval([0,-7.2,11.9],[3.73,6.45,1.51],full(jaw),.32),
-  oval([0,-1.1,12.1],[4.10,3.4,1.85],full(jaw),-.10)
-],0,0,[[-6,-15,8],[6,4,16]],.30,1.1,.43);
-surface("Mouth interior",[oval([0,-7.0,12.56],[3.22,4.7,.91],full(jaw),.32)],0,3,
-  [[-5,-13,10],[5,-1,16]],.36,.5,0);
+surface("Body",skin,0,0,[[-22,-20,-54],[56,75,25]],.47,1.85,1,eyeSockets);
+surface("Lower jaw",lowerHead,0,0,[[-6,-15,7],[6,5,17]],.28,.92,.30);
+surface("Mouth interior",[oval([0,-6.77,12.77],[2.30,4.69,.56],full(jaw),.43)],0,3,
+  [[-5,-13,8],[5,0,16]],.31,.5,0);
+surface("Tongue",[oval([0,-8.52,12.94],[1.21,3.47,.68],full(jaw),.52)],0,4,
+  [[-3,-13,8],[3,-3,16]],.22,.5,0);
 
 function spike(group, paint, base, tip, width, depth, weights, sides=8, jagged=false){
   const axis=unit(sub(tip,base));
@@ -307,6 +342,19 @@ for(let i=4;i<tailNodes.length-1;i++){
     }
   }
 }
+function toothAt(x,y,upper,length){
+  const direction=upper?1:-1;
+  const shapes=upper?upperHead:lowerHead;
+  const start=upper?12.25:15.1;
+  const smoothing=upper?.77:.92;
+  for(let step=0;step<34;step++){
+    const z=start+step*.11*direction;
+    if(shapeField(shapes,x,y,z,smoothing)>-.085)continue;
+    spike(0,1,[x,y,z+.13*direction],[x*.97,y+.19,z-length*direction],
+      .18,.24,[[upper?skull:jaw,1]],7);
+    return;
+  }
+}
 for(const side of [-1,1]){
   const ankle=side<0?14:15, elbow=side<0?16:17;
   for(let digit=0;digit<3;digit++){
@@ -315,21 +363,22 @@ for(const side of [-1,1]){
     const handX=side*(13.9+digit*.83);
     spike(0,1,[handX,-2.45,-16.4],[handX-side*.34,-3.2,-19+.47*Math.abs(digit-1)],.48,.52,[[elbow,1]]);
   }
-  for(let tooth=0;tooth<7;tooth++){
-    const y=-13.42+tooth*1.29, x=side*(2.65+tooth*.12);
-    const z=14.93+tooth*.025;
-    spike(0,1,[x,y,z],[x-side*.12,y+.24,z-(1.25-.075*tooth)],.25,.35,[[skull,1]],7);
-    const jawY=y+.49, gumZ=13.17+(jawY+7)*.28;
-    spike(0,1,[x*.85,jawY,gumZ],[x*.84,jawY+.2,gumZ+.65],.22,.29,[[jaw,1]],7);
+  for(let tooth=0;tooth<8;tooth++){
+    const y=-13.55+tooth*1.13, x=side*(2.52+tooth*.135);
+    toothAt(x,y,true,.55+.34*Math.sin(tooth*.61+.45));
+    if(tooth>0)toothAt(x*.84,y+.20,false,.49+.18*Math.sin(tooth*.74));
   }
-  const eye=[side*5.38,-6.67,16.64];
-  const pupil=[side*5.66,-6.88,16.63];
-  const nostril=[side*2.50,-13.85,17.40];
-  surface("Eye",[oval(eye,[.42,.83,.49],full(skull))],0,2,
+  toothAt(side*.85,-14.83,true,.49);
+  toothAt(side*1.75,-14.49,true,.52);
+  toothAt(side*.84,-12.49,false,.44);
+  const eye=[side*4.75,-7.05,16.62];
+  const pupil=[side*5.005,-7.26,16.60];
+  const nostril=[side*2.45,-14.42,16.68];
+  surface("Eye",[oval(eye,[.32,.67,.38],full(skull))],0,2,
     [sub(eye,[.7,1.1,.8]),add(eye,[.7,1.1,.8])],.15,.25,0);
-  surface("Pupil",[oval(pupil,[.19,.23,.39],full(skull))],0,3,
+  surface("Pupil",[oval(pupil,[.11,.15,.28],full(skull))],0,3,
     [sub(pupil,[.45,.45,.65]),add(pupil,[.45,.45,.65])],.11,.2,0);
-  surface("Nostril",[oval(nostril,[.30,.53,.16],full(skull),-.28)],0,3,
+  surface("Nostril",[oval(nostril,[.27,.39,.13],full(skull),.24)],0,3,
     [sub(nostril,[.5,.7,.4]),add(nostril,[.5,.7,.4])],.10,.18,0);
 }
 

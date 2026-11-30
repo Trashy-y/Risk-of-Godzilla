@@ -10,6 +10,10 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
 
+## Version 0.10.0
+
+The face follows the reference sculpt more closely, with a squared nose, recessed eyes, stronger cheekbones, smaller teeth, and a tapered jaw with a visible tongue. The eleven-joint tail reacts to turning, acceleration, and landing. During Tail Sweep the base leads, the hooked tip opens a beat later, and the tail settles through recovery.
+
 ## Version 0.9.0
 
 The rebuilt mesh follows the STL reference more closely. It has a shorter muzzle, a sloped neck, fuller lower legs, a hooked tail, and taller dorsal plates. The teeth, eyes, jaw hinge, and mouth origin fit the revised head. The outside of the tail curve opens during Tail Sweep.
