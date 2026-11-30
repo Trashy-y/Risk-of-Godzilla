@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.14.0")]
+[BepInPlugin(Guid, "Godzilla", "0.15.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -66,10 +66,10 @@ internal sealed class RiftmawContent : IContentPackProvider
     private const string Prefix = "RIFTMAW_";
     private static readonly Dictionary<string, string> Text = new()
     {
-        ["NAME"] = "Riftmaw",
+        ["NAME"] = "Godzilla",
         ["SUBTITLE"] = "The Fault Below",
-        ["DESCRIPTION"] = "Riftmaw is a close-range kaiju that builds Reactor Heat in the thick of a fight and spends it on a piercing beam.",
-        ["SKIN"] = "Basaltback",
+        ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.",
+        ["SKIN"] = "Godzilla 2014",
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
@@ -184,7 +184,7 @@ internal sealed class RiftmawContent : IContentPackProvider
 
         var survivor = ScriptableObject.CreateInstance<SurvivorDef>();
         ((ScriptableObject)survivor).name = "Riftmaw";
-        survivor.cachedName = "Riftmaw";
+        survivor.cachedName = "Godzilla";
         survivor.bodyPrefab = prefab;
         survivor.displayPrefab = display;
         survivor.displayNameToken = Prefix + "NAME";

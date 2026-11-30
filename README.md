@@ -1,6 +1,6 @@
-# Riftmaw
+# Godzilla
 
-Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2. Build Reactor Heat in melee, then spend it on a longer Atomic Breath.
+Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2. Build Reactor Heat in melee, then spend it on a longer Atomic Breath.
 
 | Slot | Move | How it plays |
 | --- | --- | --- |
@@ -9,6 +9,10 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Secondary | Tail Sweep | Hit a broad arc and knock back enemies. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
+
+## Version 0.15.0
+
+The survivor appears as Godzilla and the default skin as Godzilla 2014. Claws, bites, Tail Sweep, Seismic Stomp, and the Atomic Breath charge take longer. Godzilla sets his feet before a strike and shifts his weight back during recovery. Tail Sweep starts at the hips and carries through the length of the tail.
 
 ## Version 0.14.0
 
@@ -70,8 +74,8 @@ Riftmaw has a larger basalt-scaled body, a longer tail, and dorsal fins that glo
 
 1. In Thunderstore Mod Manager, select Risk of Rain 2 and create a playtest profile.
 2. Install BepInExPack, RoR2BepInExPack, and R2API_Prefab in that profile. Let the manager install their dependencies.
-3. Use **Settings → Import local mod** and select the Riftmaw mod ZIP. If your manager lacks that option, open the profile folder and extract the DLL to `BepInEx/plugins/Riftmaw/Riftmaw.dll`.
-4. Start modded, select **Singleplayer**, and choose **Riftmaw**.
+3. Use **Settings → Import local mod** and select the Godzilla mod ZIP. Disable the older Riftmaw package when updating through the manager. For a manual install, put the DLL in `BepInEx/plugins/Riftmaw/Riftmaw.dll`, replacing the previous version.
+4. Start modded, select **Singleplayer**, and choose **Godzilla**. The default skin is **Godzilla 2014**.
 
 This build targets the Steam 1.5.0 game assemblies. The character has custom icons, a Heat HUD, and the base moves. Alternate moves are reserved for later. Use this build in solo play.
 

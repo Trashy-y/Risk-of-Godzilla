@@ -105,7 +105,8 @@ public abstract class RiftmawSkill : BaseSkillState
 
 public sealed class RendingClaws : RiftmawSkill
 {
-    internal const float Contact = 0.42f;
+    internal const float Contact = 0.47f;
+    internal const float BiteContact = 0.49f;
     private int strike;
     private float duration;
     private bool hit;
@@ -114,7 +115,7 @@ public sealed class RendingClaws : RiftmawSkill
     {
         base.OnEnter();
         strike = Reactor.NextClaw();
-        duration = (strike == 2 ? 0.78f : 0.56f) / Mathf.Max(0.2f, attackSpeedStat);
+        duration = (strike == 2 ? 1.02f : 0.75f) / Mathf.Max(0.2f, attackSpeedStat);
         PoseStrike(0f);
     }
 
@@ -122,13 +123,15 @@ public sealed class RendingClaws : RiftmawSkill
     {
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
+        bool bite = strike == 2;
+        float contact = bite ? BiteContact : Contact;
         PoseStrike(progress);
-        float commitment = 1f - Mathf.Clamp01(Mathf.Abs(progress - Contact) / 0.25f);
-        SetMovement(inputBank.moveVector * Mathf.Lerp(0.76f, 0.51f, commitment), Facing);
-        if (!hit && progress >= Contact)
+        float commitment = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, contact, progress))
+            * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(contact + 0.10f, 1f, progress)));
+        SetMovement(inputBank.moveVector * Mathf.Lerp(0.76f, 0.39f, commitment), Facing);
+        if (!hit && progress >= contact)
         {
             hit = true;
-            bool bite = strike == 2;
             int targets = 0;
             if (isAuthority)
             {
@@ -155,14 +158,14 @@ public sealed class RendingClaws : RiftmawSkill
 
 public sealed class TailSweep : RiftmawSkill
 {
-    internal const float Contact = 0.47f;
+    internal const float Contact = 0.56f;
     private float duration;
     private bool hit;
 
     public override void OnEnter()
     {
         base.OnEnter();
-        duration = 0.97f / Mathf.Max(0.2f, attackSpeedStat);
+        duration = 1.30f / Mathf.Max(0.2f, attackSpeedStat);
         Reactor.Rig.Pose(KaijuAction.Tail, 0f, 1f / duration);
     }
 
@@ -171,7 +174,8 @@ public sealed class TailSweep : RiftmawSkill
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
         Reactor.Rig.Pose(KaijuAction.Tail, progress, 1f / duration);
-        SetMovement(inputBank.moveVector * 0.5f, Facing);
+        float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1f, progress));
+        SetMovement(inputBank.moveVector * Mathf.Lerp(0.34f, 0.66f, release), Facing);
         if (!hit && progress >= Contact)
         {
             hit = true;
@@ -198,8 +202,8 @@ public sealed class TailSweep : RiftmawSkill
 public sealed class SeismicStomp : RiftmawSkill
 {
     internal const float Contact = 0.5f;
-    private const float LungeDuration = 0.34f;
-    private const float RecoveryDuration = 0.49f;
+    private const float LungeDuration = 0.46f;
+    private const float RecoveryDuration = 0.66f;
     private Vector3 travel;
     private bool landed;
     private float landedAt;
@@ -217,10 +221,11 @@ public sealed class SeismicStomp : RiftmawSkill
         if (!landed)
         {
             SetMovement(travel, travel);
-            Reactor.Rig.Pose(KaijuAction.Stomp, Mathf.Min(Contact - 0.02f, fixedAge * 1.55f));
+            float approach = Mathf.Clamp01(fixedAge / LungeDuration);
+            Reactor.Rig.Pose(KaijuAction.Stomp, (Contact - 0.02f) * approach);
             if (isAuthority && fixedAge <= LungeDuration)
             {
-                float drive = Mathf.SmoothStep(1.05f, 2.16f, Mathf.InverseLerp(0.02f, 0.20f, fixedAge));
+                float drive = Mathf.SmoothStep(0.48f, 1.97f, Mathf.InverseLerp(0.04f, 0.32f, fixedAge));
                 Vector3 velocity = travel * (moveSpeedStat * drive);
                 velocity.y = characterMotor.isGrounded ? characterMotor.velocity.y :
                     Mathf.Min(characterMotor.velocity.y, -Mathf.Lerp(12f, 32f, fixedAge / 0.13f));
@@ -257,7 +262,7 @@ public sealed class SeismicStomp : RiftmawSkill
 
 public sealed class AtomicBreath : RiftmawSkill
 {
-    private const float Charge = 0.49f;
+    private const float Charge = 0.68f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
     private float fireTime = -1f;
