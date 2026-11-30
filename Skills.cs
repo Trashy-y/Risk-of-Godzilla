@@ -41,7 +41,7 @@ public sealed class Reactor : MonoBehaviour
             combo = 0;
         int strike = combo;
         combo = (combo + 1) % 3;
-        comboExpires = Time.fixedTime + 1.55f;
+        comboExpires = Time.fixedTime + 1.85f;
         return strike;
     }
 }
@@ -113,7 +113,7 @@ public sealed class RendingClaws : RiftmawSkill
     {
         base.OnEnter();
         strike = Reactor.NextClaw();
-        duration = (strike == 2 ? 0.58f : 0.42f) / Mathf.Max(0.2f, attackSpeedStat);
+        duration = (strike == 2 ? 0.69f : 0.49f) / Mathf.Max(0.2f, attackSpeedStat);
     }
 
     public override void FixedUpdate()
@@ -128,8 +128,8 @@ public sealed class RendingClaws : RiftmawSkill
             if (isAuthority)
             {
                 bool bite = strike == 2;
-                Vector3 center = characterBody.corePosition + Facing * (bite ? 2.6f : 2.1f);
-                int targets = Blast(center, bite ? 3.1f : 3.7f, bite ? 3f : 1.7f, 1f, 170f, DamageType.Generic,
+                Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
+                int targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -0.65f);
                 if (targets > 0)
                     Reactor.AddHeat(bite ? 19f : 10f);
@@ -148,7 +148,7 @@ public sealed class TailSweep : RiftmawSkill
     public override void OnEnter()
     {
         base.OnEnter();
-        duration = 0.68f / Mathf.Max(0.2f, attackSpeedStat);
+        duration = 0.84f / Mathf.Max(0.2f, attackSpeedStat);
     }
 
     public override void FixedUpdate()
@@ -163,7 +163,7 @@ public sealed class TailSweep : RiftmawSkill
             if (isAuthority)
             {
                 Vector3 center = characterBody.corePosition + Facing * 0.8f;
-                int targets = Blast(center, 7.2f, 3.3f, 1f, 1350f, DamageType.Generic,
+                int targets = Blast(center, 8.15f, 4.25f, 1f, 1700f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -3.5f);
                 if (targets > 0)
                     Reactor.AddHeat(10f + 5f * Mathf.Min(5, targets));
@@ -194,9 +194,9 @@ public sealed class SeismicStomp : RiftmawSkill
         {
             SetMovement(travel, travel);
             Reactor.Rig.Pose(KaijuAction.Stomp, Mathf.Min(0.48f, fixedAge * 1.75f));
-            if (isAuthority && fixedAge <= 0.24f)
+            if (isAuthority && fixedAge <= 0.30f)
             {
-                Vector3 velocity = travel * (moveSpeedStat * 2.1f);
+                Vector3 velocity = travel * (moveSpeedStat * 1.95f);
                 velocity.y = characterMotor.isGrounded ? characterMotor.velocity.y : -32f;
                 characterMotor.velocity = velocity;
             }
@@ -206,21 +206,21 @@ public sealed class SeismicStomp : RiftmawSkill
                 velocity.y = Mathf.Min(-32f, velocity.y);
                 characterMotor.velocity = velocity;
             }
-            if (fixedAge < 0.24f || !characterMotor.isGrounded)
+            if (fixedAge < 0.30f || !characterMotor.isGrounded)
                 return;
             landed = true;
             landedAt = fixedAge;
             if (isAuthority)
             {
-                int targets = Blast(characterBody.footPosition + Vector3.up * 0.4f, 8.5f, 4.2f, 1f, 1050f, DamageType.Stun1s);
+                int targets = Blast(characterBody.footPosition + Vector3.up * 0.4f, 9.5f, 5.6f, 1f, 1475f, DamageType.Stun1s);
                 if (targets > 0)
                     Reactor.AddHeat(18f + 4f * Mathf.Min(4, targets));
             }
-            Reactor.Rig.Shockwave(characterBody.footPosition + Vector3.up * 0.15f, 8.5f);
+            Reactor.Rig.Shockwave(characterBody.footPosition + Vector3.up * 0.15f, 9.5f);
         }
 
         SetMovement(Vector3.zero, travel);
-        float recovery = Mathf.Clamp01((fixedAge - landedAt) / 0.34f);
+        float recovery = Mathf.Clamp01((fixedAge - landedAt) / 0.41f);
         Reactor.Rig.Pose(KaijuAction.Stomp, 0.5f + recovery * 0.5f);
         if (isAuthority && recovery >= 1f)
             outer.SetNextStateToMain();
@@ -231,7 +231,7 @@ public sealed class SeismicStomp : RiftmawSkill
 
 public sealed class AtomicBreath : RiftmawSkill
 {
-    private const float Charge = 0.36f;
+    private const float Charge = 0.49f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
     private float fireTime = -1f;
@@ -282,7 +282,7 @@ public sealed class AtomicBreath : RiftmawSkill
                 origin = origin,
                 aimVector = direction,
                 bulletCount = 1,
-                damage = damageStat,
+                damage = damageStat * 1.2f,
                 damageType = new DamageTypeCombo(DamageType.Generic, DamageTypeExtended.Generic, DamageSource.Special),
                 procCoefficient = 0.35f,
                 isCrit = RollCrit(),
@@ -300,3 +300,4 @@ public sealed class AtomicBreath : RiftmawSkill
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
 }
+

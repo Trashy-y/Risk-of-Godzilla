@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using BepInEx;
 using EntityStates;
+using KinematicCharacterController;
 using R2API;
 using RoR2;
 using RoR2.ContentManagement;
@@ -14,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Riftmaw", "0.1.0")]
+[BepInPlugin(Guid, "Riftmaw", "0.2.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -50,7 +51,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
         heatLabel ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
         heatLabel.fontSize = Mathf.RoundToInt(13f * scale);
         GUI.Label(new Rect(x + 7f * scale, y, width, 23f * scale), $"REACTOR HEAT   {Mathf.RoundToInt(reactor.Heat)}%", heatLabel);
-        GUI.color = Color.Lerp(new Color(0.1f, 0.66f, 0.61f), new Color(0.68f, 1f, 0.91f), reactor.Heat / 100f);
+        GUI.color = Color.Lerp(new Color(0.15f, 0.56f, 0.79f), new Color(0.67f, 0.91f, 1f), reactor.Heat / 100f);
         GUI.DrawTexture(new Rect(x + 3f * scale, y + 23f * scale, (width - 6f * scale) * reactor.Heat / 100f, 3f * scale), Texture2D.whiteTexture);
         GUI.color = original;
     }
@@ -66,19 +67,19 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["NAME"] = "Riftmaw",
         ["SUBTITLE"] = "The Fault Below",
         ["DESCRIPTION"] = "Riftmaw is a close-range kaiju that builds Reactor Heat in the thick of a fight and spends it on a piercing beam.",
-        ["SKIN"] = "Copperback",
+        ["SKIN"] = "Basaltback",
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
         ["PASSIVE_DESC"] = "Hitting with claws, tail, and stomps builds Heat. Heat drains after 5 seconds without generating it. Atomic Breath consumes all Heat when it fires.",
         ["CLAW_NAME"] = "Rending Claws",
-        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>170% damage</style> per swing, then bite for <style=cIsDamage>300% damage</style> and extra Heat.",
+        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat.",
         ["TAIL_NAME"] = "Tail Sweep",
-        ["TAIL_DESC"] = "Sweep a wide arc for <style=cIsDamage>330% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
+        ["TAIL_DESC"] = "Sweep a wide arc for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
         ["STOMP_NAME"] = "Seismic Stomp",
-        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>420% damage</style>. From the air, dive down and strike on landing.",
+        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>100% damage per tick</style>. Heat extends the channel from 0.6 to 2.6 seconds. Aim freely while braced."
+        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 0.6 to 2.6 seconds. Aim freely while braced."
     };
 
     public string identifier => RiftmawPlugin.Guid;
@@ -107,11 +108,31 @@ internal sealed class RiftmawContent : IContentPackProvider
         body.baseMaxHealth = 160f;
         body.levelMaxHealth = 48f;
         body.baseArmor = 20f;
-        body.baseDamage = 12f;
-        body.levelDamage = 2.4f;
+        body.baseMoveSpeed = 5.25f;
+        body.baseAcceleration = 52f;
+        body.sprintingSpeedMultiplier = 1.38f;
+        body.baseDamage = 14f;
+        body.levelDamage = 2.8f;
         body.portraitIcon = RiftmawArt.Icon("Portrait").texture;
 
+        var motor = prefab.GetComponent<CharacterMotor>();
+        motor.mass *= 1.55f;
+        var groundMotor = prefab.GetComponent<KinematicCharacterMotor>();
+        var capsule = prefab.GetComponent<CapsuleCollider>();
+        float expandedHeight = capsule.height * 1.18f;
+        float expandedCenter = capsule.center.y + (expandedHeight - capsule.height) * 0.5f;
+        groundMotor.SetCapsuleDimensions(capsule.radius * 1.15f, expandedHeight, expandedCenter);
+        body.aimOriginTransform.localPosition += Vector3.up * 0.22f;
+
+        var cameraTarget = prefab.GetComponent<CameraTargetParams>();
+        cameraTarget.cameraParams = Object.Instantiate(cameraTarget.cameraParams);
+        var cameraData = cameraTarget.cameraParams.data;
+        cameraData.idealLocalCameraPos = new Vector3(0.38f, 0.25f, -6.8f);
+        cameraData.pivotVerticalOffset = 1.95f;
+        cameraTarget.cameraParams.data = cameraData;
+
         var model = prefab.GetComponent<ModelLocator>().modelTransform;
+        model.localScale *= 1.18f;
         var oldSkin = model.GetComponent<ModelSkinController>();
         if (oldSkin)
             Object.DestroyImmediate(oldSkin);
@@ -134,11 +155,16 @@ internal sealed class RiftmawContent : IContentPackProvider
 
         var display = RiftmawArt.CreateDisplay();
         var defaultSkin = ScriptableObject.CreateInstance<SkinDef>();
-        defaultSkin.name = "RiftmawCopperback";
+        defaultSkin.name = "RiftmawBasaltback";
         defaultSkin.nameToken = Prefix + "SKIN";
         defaultSkin.icon = RiftmawArt.Icon("Portrait");
         defaultSkin.rootObject = model.gameObject;
         defaultSkin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
+        defaultSkin.skinDefParams.rendererInfos = characterModel.baseRendererInfos;
+        defaultSkin.skinDefParams.gameObjectActivations = new[]
+        {
+            new SkinDefParams.GameObjectActivation { gameObject = rig.gameObject, shouldActivate = true }
+        };
         yield return defaultSkin.BakeAsync();
         model.gameObject.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
         display.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
@@ -152,7 +178,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         survivor.descriptionToken = Prefix + "DESCRIPTION";
         survivor.outroFlavorToken = Prefix + "OUTRO";
         survivor.mainEndingEscapeFailureFlavorToken = Prefix + "FAILURE";
-        survivor.primaryColor = new Color(0.20f, 0.83f, 0.74f);
+        survivor.primaryColor = new Color(0.36f, 0.78f, 0.96f);
         survivor.desiredSortPosition = 90f;
 
         var skills = prefab.GetComponent<SkillLocator>();
@@ -226,6 +252,11 @@ internal sealed class RiftmawContent : IContentPackProvider
         yield break;
     }
 }
+
+
+
+
+
 
 
 

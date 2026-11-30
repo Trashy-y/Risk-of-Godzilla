@@ -58,15 +58,15 @@ public sealed class RiftmawRig : MonoBehaviour
     private void LateUpdate()
     {
         float speed = Body ? Vector3.ProjectOnPlane(Body.characterMotor.velocity, Vector3.up).magnitude : 0f;
-        float stride = Mathf.Clamp01(speed / 6f);
-        gait += Time.deltaTime * (2f + 8f * stride);
+        float stride = Mathf.Clamp01(speed / 5.25f);
+        gait += Time.deltaTime * (1.35f + 5.6f * stride);
         float step = Mathf.Sin(gait) * stride;
-        float sway = Mathf.Sin(Time.time * 2.2f);
+        float sway = Mathf.Sin(Time.time * 1.55f);
         float swing = Mathf.Sin(progress * Mathf.PI);
         float sweep = Mathf.Sin((progress - 0.45f) * Mathf.PI);
-        float torsoYaw = 0f, torsoPitch = 0f, headPitch = 0f, jaw = 3f, tailYaw = 11f * sway;
+        float torsoYaw = 0f, torsoPitch = 0f, headPitch = 0f, jaw = 3f, tailYaw = 6f * sway;
         float leftArm = step * -21f, rightArm = step * 21f;
-        float height = Mathf.Abs(step) * 0.10f;
+        float height = Mathf.Abs(step) * 0.07f;
         float heat = Body && Body.TryGetComponent<Reactor>(out var reactor) ? reactor.Heat / 100f : 0.24f;
         switch (action)
         {
@@ -112,7 +112,7 @@ public sealed class RiftmawRig : MonoBehaviour
         RightLeg.localRotation = Quaternion.Euler(-24f * step, 0f, 0f);
 
         glow ??= new MaterialPropertyBlock();
-        var emission = new Color(0.04f, 0.95f, 0.69f) * Mathf.Lerp(0.32f, 3.1f, heat);
+        var emission = new Color(0.17f, 0.78f, 1f) * Mathf.Lerp(0.10f, 3.3f, heat * heat);
         foreach (var vent in Vents)
         {
             vent.GetPropertyBlock(glow);
@@ -154,10 +154,10 @@ public sealed class StompRing : MonoBehaviour
 internal static class RiftmawArt
 {
     private static Mesh facets;
-    private static Mesh crystal;
-    private static Material skin, dark, shell, belly, vent, teeth;
+    private static Mesh crystal, spine;
+    private static Material skin, dark, shell, belly, vent, teeth, eye;
     private static Material energy;
-    private static readonly Color Mint = new(0.23f, 0.96f, 0.75f);
+    private static readonly Color Ice = new(0.38f, 0.87f, 1f);
 
     internal static GameObject CreateDisplay()
     {
@@ -166,99 +166,117 @@ internal static class RiftmawArt
         Object.DontDestroyOnLoad(source);
         var stage = Node(source.transform, "Riftmaw Display", Vector3.zero);
         var rig = Create(stage);
-        rig.transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+        rig.transform.localScale = Vector3.one * 0.76f;
+        rig.transform.localRotation = Quaternion.Euler(0f, 26f, 0f);
+        var fill = Node(stage, "Preview Fill", new(0.45f, 2.1f, 1.5f)).gameObject.AddComponent<Light>();
+        fill.color = new Color(0.68f, 0.82f, 1f);
+        fill.range = 3.2f;
+        fill.intensity = 1.5f;
         var framing = stage.gameObject.AddComponent<ModelPanelParameters>();
-        framing.focusPointTransform = Node(stage, "Focus", new(0f, 1.16f, 0f));
-        framing.cameraPositionTransform = Node(stage, "Camera", new(3.4f, 2.2f, 5.2f));
-        framing.minDistance = 3.3f;
+        framing.focusPointTransform = Node(stage, "Focus", new(0f, 1.01f, -0.04f));
+        framing.cameraPositionTransform = Node(stage, "Camera", new(3.1f, 2.1f, 4.8f));
+        framing.minDistance = 3.2f;
         framing.maxDistance = 9f;
         return stage.gameObject;
     }
 
     internal static RiftmawRig Create(Transform parent)
     {
-        skin ??= Material("Slate teal", new Color(0.12f, 0.27f, 0.28f));
-        dark ??= Material("Obsidian", new Color(0.066f, 0.10f, 0.14f));
-        shell ??= Material("Burnt copper", new Color(0.53f, 0.25f, 0.16f));
-        belly ??= Material("Sandstone", new Color(0.60f, 0.52f, 0.38f));
-        vent ??= Material("Reactor crystal", new Color(0.18f, 0.64f, 0.52f), Mint * 0.4f);
+        skin ??= Material("Basalt hide", new Color(0.25f, 0.28f, 0.29f));
+        dark ??= Material("Obsidian", new Color(0.12f, 0.15f, 0.17f));
+        shell ??= Material("Weathered fins", new Color(0.36f, 0.43f, 0.45f));
+        belly ??= Material("Ash gray scales", new Color(0.42f, 0.43f, 0.39f));
+        vent ??= Material("Reactor fractures", new Color(0.26f, 0.45f, 0.54f), Ice * 0.11f);
         teeth ??= Material("Ivory", new Color(0.87f, 0.82f, 0.61f));
+        eye ??= Material("Amber eyes", new Color(0.83f, 0.47f, 0.12f), new Color(0.65f, 0.29f, 0.07f));
         facets ??= BuildMesh(false);
+        spine ??= BuildSpine();
         crystal ??= BuildMesh(true);
         Transform root = Node(parent, "Riftmaw Visual", Vector3.zero);
+        root.localScale = Vector3.one * 1.22f;
         var rig = root.gameObject.AddComponent<RiftmawRig>();
         var vents = new List<Renderer>();
         rig.Torso = Node(root, "Torso Jig", Vector3.zero);
 
-        Part(rig.Torso, "Chest", skin, new(0f, 1.24f, 0.12f), new(0.79f, 0.85f, 0.58f), new(10f, 0f, 0f));
-        Part(rig.Torso, "Belly", belly, new(0f, 1.16f, 0.52f), new(0.48f, 0.66f, 0.28f));
-        Part(rig.Torso, "Carapace", dark, new(0f, 1.36f, -0.40f), new(0.93f, 0.79f, 0.64f));
-        for (int side = -1; side <= 1; side += 2)
+        Part(rig.Torso, "Chest", skin, new(0f, 1.36f, 0.13f), new(0.79f, 0.96f, 0.61f), new(7f, 0f, 0f));
+        Part(rig.Torso, "Abdomen", skin, new(0f, 0.95f, -0.18f), new(0.79f, 0.66f, 0.62f));
+        Part(rig.Torso, "Belly", belly, new(0f, 1.18f, 0.51f), new(0.52f, 0.68f, 0.31f));
+        for (int i = 0; i < 5; i++)
         {
-            for (int i = 0; i < 3; i++)
+            float spread = 0.44f + 0.035f * Mathf.Sin(i * 0.85f);
+            Part(rig.Torso, "Ventral Scute", i % 2 == 0 ? dark : skin,
+                new(0f, 0.80f + 0.17f * i, 0.74f + 0.08f * Mathf.Sin(i * 0.7f)), new(spread, 0.078f, 0.10f));
+            float prominence = Mathf.Sin((i + 1) * Mathf.PI / 6f);
+            Vector3 position = new(0f, 1.91f - 0.245f * i, -0.38f - 0.105f * i);
+            Vector3 rotation = new(-25f - i * 6f, i % 2 == 0 ? -8f : 8f, 0f);
+            Part(rig.Torso, "Ridge Fin", shell, position, new(0.21f, 0.32f + 0.30f * prominence, 0.27f), rotation, shape: spine);
+            vents.Add(Part(rig.Torso, "Ridge Fracture", vent, position + new Vector3(0.035f, 0.035f, -0.19f),
+                new(0.076f, 0.22f + 0.18f * prominence, 0.10f), rotation, shape: spine));
+            for (int side = -1; side <= 1; side += 2)
             {
-                Part(rig.Torso, "Shell Scale", shell,
-                    new(side * (0.38f + 0.16f * i), 1.68f - 0.32f * i, -0.66f),
-                    new(0.37f, 0.30f, 0.27f), new(10f, side * 24f, side * 20f), true);
-                vents.Add(Part(rig.Torso, "Shell Vent", vent,
-                    new(side * (0.28f + 0.15f * i), 1.92f - 0.29f * i, -0.81f),
-                    new(0.12f, 0.19f, 0.10f), new(14f, 0f, side * 35f), true));
+                Part(rig.Torso, "Ridge Flank", dark, position + new Vector3(side * 0.34f, -0.11f, 0.04f),
+                    new(0.14f, 0.20f + 0.16f * prominence, 0.21f), new(-34f, side * 14f, -side * 31f), shape: spine);
+                Part(rig.Torso, "Flank Scute", shell, new(side * (0.69f - i * 0.025f), 1.64f - i * 0.14f, -0.18f),
+                    new(0.16f, 0.12f, 0.23f), new(9f, side * -12f, side * 23f), true);
             }
         }
 
-        rig.Head = Node(rig.Torso, "Head Pivot", new(0f, 1.88f, 0.34f));
-        Part(rig.Head, "Skull", skin, new(0f, 0.18f, 0.26f), new(0.48f, 0.42f, 0.51f));
-        Part(rig.Head, "Snout", dark, new(0f, 0.10f, 0.65f), new(0.39f, 0.22f, 0.42f));
-        Part(rig.Head, "Brow Plate", shell, new(0f, 0.43f, 0.21f), new(0.42f, 0.13f, 0.46f), default, true);
-        rig.Jaw = Node(rig.Head, "Jaw Pivot", new(0f, 0.03f, 0.28f));
-        Part(rig.Jaw, "Lower Jaw", skin, new(0f, -0.21f, 0.35f), new(0.38f, 0.14f, 0.40f));
-        Part(rig.Jaw, "Jaw Underside", belly, new(0f, -0.26f, 0.37f), new(0.29f, 0.10f, 0.35f));
-        rig.Mouth = Node(rig.Head, "Mouth", new(0f, -0.17f, 0.98f));
+        Part(rig.Torso, "Neck", skin, new(0f, 1.99f, 0.29f), new(0.46f, 0.58f, 0.46f), new(19f, 0f, 0f));
+        rig.Head = Node(rig.Torso, "Head Pivot", new(0f, 2.07f, 0.39f));
+        Part(rig.Head, "Skull", skin, new(0f, 0.20f, 0.23f), new(0.41f, 0.33f, 0.49f));
+        Part(rig.Head, "Squared Muzzle", dark, new(0f, 0.085f, 0.59f), new(0.33f, 0.21f, 0.41f));
+        Part(rig.Head, "Nose Ridge", skin, new(0f, 0.19f, 0.65f), new(0.25f, 0.115f, 0.27f), new(5f, 0f, 0f));
+        rig.Jaw = Node(rig.Head, "Jaw Pivot", new(0f, 0.01f, 0.25f));
+        Part(rig.Jaw, "Lower Jaw", skin, new(0f, -0.16f, 0.34f), new(0.34f, 0.16f, 0.41f));
+        Part(rig.Jaw, "Throat", belly, new(0f, -0.23f, 0.25f), new(0.26f, 0.08f, 0.30f));
+        rig.Mouth = Node(rig.Head, "Mouth", new(0f, -0.10f, 0.94f));
 
         for (int side = -1; side <= 1; side += 2)
         {
-            vents.Add(Part(rig.Head, "Eye", vent, new(side * 0.38f, 0.23f, 0.49f),
-                new(0.092f, 0.068f, 0.11f), new(0f, 0f, side * 28f), true));
-            Part(rig.Head, "Cheek Horn", shell, new(side * 0.40f, 0.35f, 0.02f),
-                new(0.17f, 0.39f, 0.18f), new(-35f, 0f, -side * 29f), true);
+            Part(rig.Head, "Eye Socket", dark, new(side * 0.34f, 0.18f, 0.43f), new(0.115f, 0.09f, 0.18f));
+            Part(rig.Head, "Eye", eye, new(side * 0.405f, 0.188f, 0.47f),
+                new(0.033f, 0.044f, 0.061f), new(5f, 0f, side * 20f), true);
+            Part(rig.Head, "Brow", shell, new(side * 0.29f, 0.28f, 0.46f),
+                new(0.145f, 0.09f, 0.25f), new(11f, 0f, side * 13f), true);
             for (int i = 0; i < 3; i++)
                 Part(rig.Head, "Fang", teeth, new(side * (0.31f - 0.045f * i), -0.088f, 0.45f + i * 0.19f),
                     new(0.058f, 0.113f, 0.061f), default, true);
 
             Transform arm = Node(rig.Torso, "Shoulder", new(side * 0.64f, 1.36f, 0.23f));
-            Transform leg = Node(root, "Hip", new(side * 0.47f, 0.93f, -0.10f));
+            Transform leg = Node(root, "Hip", new(side * 0.53f, 1.02f, -0.10f));
             Part(arm, "Arm", skin, new(side * 0.12f, -0.31f, 0.09f), new(0.28f, 0.55f, 0.27f), new(-17f, 0f, side * 12f));
             Part(arm, "Shoulder Armor", shell, new(side * 0.14f, 0.03f, -0.02f), new(0.31f, 0.26f, 0.32f), default, true);
             Part(arm, "Hand", dark, new(side * 0.23f, -0.67f, 0.27f), new(0.24f, 0.20f, 0.22f));
-            Part(leg, "Leg", skin, new(side * 0.07f, -0.26f, 0f), new(0.38f, 0.54f, 0.40f), new(12f, 0f, side * 13f));
-            Part(leg, "Foot", dark, new(side * 0.16f, -0.78f, 0.22f), new(0.39f, 0.17f, 0.45f));
+            Part(leg, "Leg", skin, new(side * 0.07f, -0.26f, 0f), new(0.44f, 0.64f, 0.46f), new(12f, 0f, side * 13f));
+            Part(leg, "Foot", dark, new(side * 0.13f, -0.85f, 0.23f), new(0.43f, 0.17f, 0.48f));
             for (int digit = -1; digit <= 1; digit++)
             {
                 Part(arm, "Hand Claw", teeth, new(side * 0.23f + digit * 0.12f, -0.79f, 0.42f),
                     new(0.053f, 0.083f, 0.16f), new(-20f, digit * 14f, 0f), true);
-                Part(leg, "Toe Claw", teeth, new(side * 0.16f + digit * 0.15f, -0.81f, 0.59f),
+                Part(leg, "Toe Claw", teeth, new(side * 0.16f + digit * 0.15f, -0.89f, 0.64f),
                     new(0.067f, 0.07f, 0.15f), new(0f, digit * 16f, 0f), true);
             }
             if (side < 0) { rig.LeftArm = arm; rig.LeftLeg = leg; }
             else { rig.RightArm = arm; rig.RightLeg = leg; }
         }
 
-        rig.Tail = Node(rig.Torso, "Tail Pivot", new(0f, 0.96f, -0.61f));
-        for (int i = 0; i < 6; i++)
+        rig.Tail = Node(rig.Torso, "Tail Pivot", new(0f, 0.98f, -0.50f));
+        for (int i = 0; i < 13; i++)
         {
-            float width = 0.40f - 0.047f * i;
-            Part(rig.Tail, "Tail Segment", i % 2 == 0 ? skin : dark,
-                new(i * 0.087f, -0.23f * Mathf.Sin(i * 0.7f), -0.39f * i), new(width, width * 0.8f, 0.33f));
-            if (i < 4)
-                Part(rig.Tail, "Tail Armor", shell, new(i * 0.087f, 0.18f - 0.23f * Mathf.Sin(i * 0.7f), -0.39f * i),
-                    new(width * 0.8f, 0.23f - i * 0.03f, 0.25f), default, true);
+            float fraction = i / 12f;
+            float width = Mathf.Lerp(0.54f, 0.065f, fraction);
+            float x = 0.68f * fraction * fraction;
+            float y = -0.32f * Mathf.Sin(fraction * 2.7f) + fraction * fraction * 0.19f;
+            float z = -3.42f * fraction;
+            Part(rig.Tail, "Tail Vertebra", skin, new(x, y, z), new(width, width * 0.81f, 0.35f - fraction * 0.15f));
+            if (i < 9)
+                Part(rig.Tail, "Tail Ridge", shell, new(x, y + width * 0.65f, z),
+                    new(width * 0.34f, 0.22f - i * 0.014f, 0.16f), new(-44f, 0f, 0f), shape: spine);
         }
-        Part(rig.Tail, "Tail Club", shell, new(0.49f, 0.17f, -2.13f), new(0.26f, 0.27f, 0.42f), default, true);
-        vents.Add(Part(rig.Tail, "Tail Crystal", vent, new(0.49f, 0.36f, -2.19f), new(0.10f, 0.21f, 0.22f), default, true));
 
         rig.Vents = vents.ToArray();
-        rig.Beam = Line(root, "Atomic Beam", new Color(0.05f, 0.80f, 0.72f), 0.55f);
-        rig.BeamCore = Line(root, "Atomic Beam Core", new Color(0.71f, 1f, 0.86f), 0.22f);
+        rig.Beam = Line(root, "Atomic Beam", new Color(0.15f, 0.65f, 1f), 0.75f);
+        rig.BeamCore = Line(root, "Atomic Beam Core", new Color(0.74f, 0.92f, 1f), 0.27f);
         return rig;
     }
 
@@ -291,7 +309,10 @@ internal static class RiftmawArt
 
     private static Transform Node(Transform parent, string name, Vector3 position)
     {
-        var node = new GameObject(name);
+        string uniqueName = name;
+        for (int index = 2; parent.Find(uniqueName) != null; index++)
+            uniqueName = $"{name} {index}";
+        var node = new GameObject(uniqueName);
         node.layer = parent.gameObject.layer;
         node.transform.SetParent(parent, false);
         node.transform.localPosition = position;
@@ -299,15 +320,55 @@ internal static class RiftmawArt
     }
 
     private static Renderer Part(Transform parent, string name, Material material, Vector3 position, Vector3 scale,
-        Vector3 angles = default, bool gem = false)
+        Vector3 angles = default, bool gem = false, Mesh shape = null)
     {
         Transform node = Node(parent, name, position);
         node.localScale = scale;
         node.localRotation = Quaternion.Euler(angles);
-        node.gameObject.AddComponent<MeshFilter>().sharedMesh = gem ? crystal : facets;
+        node.gameObject.AddComponent<MeshFilter>().sharedMesh = shape ?? (gem ? crystal : facets);
         var renderer = node.gameObject.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = material;
         return renderer;
+    }
+
+    private static Mesh BuildSpine()
+    {
+        Vector2[] outline =
+        {
+            new(-0.76f, -0.78f), new(0.93f, -0.78f), new(0.65f, -0.28f),
+            new(0.91f, 0.14f), new(0.44f, 0.21f), new(0.51f, 0.66f),
+            new(0.18f, 0.55f), new(-0.13f, 1f), new(-0.43f, 0.65f),
+            new(-0.56f, 0.24f), new(-0.84f, 0.03f)
+        };
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
+        var leftRidge = new Vector3(-0.64f, -0.03f, 0f);
+        var rightRidge = new Vector3(0.64f, -0.03f, 0f);
+        for (int i = 0; i < outline.Length; i++)
+        {
+            Vector2 current = outline[i];
+            Vector2 next = outline[(i + 1) % outline.Length];
+            Vector3 a = new(0f, current.y, current.x);
+            Vector3 b = new(0f, next.y, next.x);
+            Face(rightRidge, b, a);
+            Face(leftRidge, a, b);
+        }
+
+        var mesh = new Mesh { name = "Riftmaw split dorsal fin" };
+        mesh.SetVertices(vertices);
+        mesh.SetTriangles(indices, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+
+        void Face(Vector3 a, Vector3 b, Vector3 c)
+        {
+            for (int i = 0; i < 3; i++)
+                indices.Add(vertices.Count + i);
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+        }
     }
 
     private static Mesh BuildMesh(bool gem)
@@ -383,7 +444,7 @@ internal static class RiftmawArt
                     Mathf.Abs(p.x) * 1.5f + Mathf.Abs(p.y) > 0.32f
             };
             if (mark)
-                color = key is "CLAW" or "STOMP" ? new Color(0.92f, 0.59f, 0.34f) : Mint;
+                color = key is "CLAW" or "STOMP" ? new Color(0.92f, 0.59f, 0.34f) : Ice;
             if (key == "Portrait" && Mathf.Abs(p.y - 0.04f) < 0.072f && Mathf.Abs(p.x) > 0.16f && Mathf.Abs(p.x) < 0.42f)
                 color = new Color(0.04f, 0.12f, 0.13f);
             pixels[y * size + x] = color;
@@ -393,5 +454,8 @@ internal static class RiftmawArt
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 }
+
+
+
 
 
