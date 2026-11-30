@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using RoR2;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,12 +20,33 @@ internal static class RiftmawModel
     private static Vector3[] jointPositions;
     private static int[] jointParents;
     private static Mesh bodyMesh, faceMesh;
-    private static Mesh[] dorsalMeshes;
+    private static Mesh[] dorsalMeshes, dorsalMeshes2019;
     private static Material hide, faceMaterial, dorsal;
+    private static Material hide2019, face2019, dorsal2019;
+    internal const int KingOfTheMonstersSkin = 1;
     private const int DorsalBands = 9;
     private static float floor;
 
     private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x - 0.3f, point.z - floor, 8.2f - point.y) * Scale;
+
+    internal static bool Uses2019Plates(Renderer plate) =>
+        plate is SkinnedMeshRenderer skinned && skinned.sharedMesh == dorsalMeshes2019[0];
+
+    internal static Material SkinMaterial(Material material)
+    {
+        if (material == dorsal)
+            return dorsal2019;
+        return material == faceMaterial ? face2019 : hide2019;
+    }
+
+    internal static SkinDefParams.MeshReplacement[] SkinPlates(RiftmawRig rig, bool king)
+    {
+        Mesh[] meshes = king ? dorsalMeshes2019 : dorsalMeshes;
+        var replacements = new SkinDefParams.MeshReplacement[DorsalBands];
+        for (int i = 0; i < replacements.Length; i++)
+            replacements[i] = new SkinDefParams.MeshReplacement { renderer = rig.DorsalRenderers[i], mesh = meshes[i] };
+        return replacements;
+    }
 
     internal static RiftmawRig Create(Transform parent)
     {
@@ -214,8 +236,36 @@ internal static class RiftmawModel
             PaintCrest(c);
         }
         dorsalMeshes = new Mesh[DorsalBands];
+        dorsalMeshes2019 = new Mesh[DorsalBands];
+        var largePlates = (Vector3[])positions.Clone();
+        var weldedToHide = new bool[positions.Length];
+        foreach (int vertex in body)
+            weldedToHide[vertex] = true;
+        for (int i = 0; i < largePlates.Length; i++)
+        {
+            if (!paintedCrest[i] || weldedToHide[i])
+                continue;
+
+            Vector3 point = source[i];
+            float crest = Smooth(0.11f, 0.92f, crestPaint[i].x);
+            float shoulder = Smooth(-30f, -15f, point.z) * Smooth(10f, 19f, point.y) * (1f - Smooth(17f, 25f, point.z));
+            // Larger rear-facing lobes interrupt the major plates' outline between shoulder and tail.
+            float lobe = Smooth(-0.52f, 0.92f, Mathf.Cos((point.z + 0.48f * point.y) * 1.02f));
+            largePlates[i] += new Vector3((point.x - 0.30f) * 0.13f * shoulder,
+                1.05f + shoulder * (1.7f + 2.0f * lobe), -0.45f - shoulder * (2.0f + 2.65f * lobe)) * (crest * Scale);
+        }
+        var plateMesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = largePlates, subMeshCount = 2 };
+        plateMesh.SetTriangles(body, 0);
+        plateMesh.SetTriangles(fins, 1);
+        plateMesh.RecalculateNormals();
+        Vector3[] largePlateNormals = plateMesh.normals;
+        Object.Destroy(plateMesh);
         for (int i = 0; i < bands.Length; i++)
+        {
             dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], vertexUv: crestPaint);
+            dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], vertexUv: crestPaint,
+                partGeometry: largePlates, partLighting: largePlateNormals);
+        }
 
         hide = RiftmawArt.Material("Riftmaw charcoal hide", Color.white);
         hide.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(false));
@@ -227,6 +277,11 @@ internal static class RiftmawModel
         dorsal.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(true));
         dorsal.SetTexture("_EmTex", RiftmawSculpt.EmissionTexture());
         dorsal.SetFloat("_Smoothness", 0.12f);
+        hide2019 = new Material(hide) { name = "Godzilla 2019 slate hide", color = new Color(0.76f, 0.84f, 0.89f) };
+        hide2019.SetFloat("_Smoothness", 0.12f);
+        face2019 = new Material(faceMaterial) { name = "Godzilla 2019 face", color = hide2019.color };
+        dorsal2019 = new Material(dorsal) { name = "Godzilla 2019 dorsal fins", color = new Color(0.69f, 0.81f, 0.94f) };
+        dorsal2019.SetFloat("_Smoothness", 0.19f);
 
         int Band(int vertex) => weights[vertex].boneIndex0 switch
         {
@@ -268,7 +323,8 @@ internal static class RiftmawModel
         static float Smooth(float start, float end, float value) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
 
-        Mesh BuildPart(string name, List<int> triangles, Vector2[] uniqueUv = null, Vector2[] vertexUv = null)
+        Mesh BuildPart(string name, List<int> triangles, Vector2[] uniqueUv = null, Vector2[] vertexUv = null,
+            Vector3[] partGeometry = null, Vector3[] partLighting = null)
         {
             var indices = new int[triangles.Count];
             var partPositions = new List<Vector3>();
@@ -289,8 +345,8 @@ internal static class RiftmawModel
                 if (uniqueUv == null)
                     remap[original] = next;
                 indices[i] = next;
-                partPositions.Add(positions[original]);
-                partNormals.Add(normals[original]);
+                partPositions.Add((partGeometry ?? positions)[original]);
+                partNormals.Add((partLighting ?? normals)[original]);
                 if (uniqueUv != null)
                     partUv.Add(uniqueUv[i]);
                 else

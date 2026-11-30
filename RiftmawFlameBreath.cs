@@ -7,8 +7,10 @@ internal sealed class RiftmawFlameBreath
 {
     private const int StreamCount = 48;
     private const int ImpactCount = 9;
-    private static readonly Color FlameFringe = new(0.62f, 0.79f, 1f);
+    private static readonly Color FlameFringe = new(0.45f, 0.70f, 1f);
     private static readonly Color HotFlame = new(1f, 0.99f, 0.97f);
+    private static readonly Color KingFringe = new(0.07f, 0.34f, 1f);
+    private static readonly Color KingFlame = new(0.25f, 0.71f, 1f);
     private static Sprite flameSprite;
     private readonly Transform mouth, root;
     private readonly SpriteRenderer[] stream = new SpriteRenderer[StreamCount];
@@ -19,7 +21,7 @@ internal sealed class RiftmawFlameBreath
     internal RiftmawFlameBreath(Transform parent, Transform mouth)
     {
         this.mouth = mouth;
-        root = RiftmawArt.Node(parent, "2014 Atomic Breath", Vector3.zero);
+        root = RiftmawArt.Node(parent, "Atomic Flame Stream", Vector3.zero);
         if (!flameSprite)
             flameSprite = MakeFlameSprite();
         for (int i = 0; i < stream.Length; i++)
@@ -48,7 +50,7 @@ internal sealed class RiftmawFlameBreath
         SetLight(mouthLight, mouth.position, 1.35f, 1.55f * glow * glow);
     }
 
-    internal void Fire(Vector3 end, Vector3 normal, float heat, float phase, float elapsed)
+    internal void Fire(Vector3 end, Vector3 normal, float heat, float phase, float elapsed, bool king = false)
     {
         root.gameObject.SetActive(true);
         if (!camera)
@@ -68,6 +70,8 @@ internal sealed class RiftmawFlameBreath
         float reach = Mathf.Clamp01(elapsed * 545f / distance);
         float release = 1f - 0.84f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, phase));
         float power = Mathf.Lerp(0.87f, 1.12f, heat);
+        Color fringe = king ? KingFringe : FlameFringe;
+        Color hot = king ? KingFlame : HotFlame;
 
         // Hold the first few tongues of flame in the mouth while the rest travel downrange.
         const int muzzleCount = 5;
@@ -87,15 +91,18 @@ internal sealed class RiftmawFlameBreath
             float embers = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 1f, t));
             float front = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach - 0.04f, reach + 0.025f, t));
             float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers);
-            Color tint = outer ? FlameFringe : Color.Lerp(FlameFringe, HotFlame, 0.83f + 0.17f * embers);
+            Color tint = outer ? fringe : Color.Lerp(fringe, hot, 0.83f + 0.17f * embers);
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
             DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
                 radius * (outer ? 2.6f : 3.25f), length,
-                opacity * (outer ? 0.36f : 1f));
+                opacity * (outer ? 0.40f : 1f) * (king ? 0.84f : 1f));
         }
 
-        SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
-        DrawImpact(end, normal, elapsed, reach, release);
+        if (!king)
+        {
+            SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
+            DrawImpact(end, normal, elapsed, reach, release);
+        }
     }
 
     private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float reach, float release)

@@ -28,12 +28,18 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private Light flash;
     private float radius, heat, age, started, lastReach;
     private bool fullHeat;
+    private bool kingSkin;
+    private Color energy, ember, flashColor;
 
-    internal void Begin(float blastRadius, float reactorHeat, bool full, Vector3 waveCenter, TeamIndex team)
+    internal void Begin(float blastRadius, float reactorHeat, bool full, Vector3 waveCenter, TeamIndex team, bool king)
     {
         radius = blastRadius;
         heat = reactorHeat;
         fullHeat = full;
+        kingSkin = king;
+        energy = king ? new Color(0.17f, 0.63f, 1f) : Cyan;
+        ember = king ? new Color(0.10f, 0.32f, 1f) : Ember;
+        flashColor = king ? new Color(0.59f, 0.86f, 1f) : White;
         started = Time.time;
         waveOrigin = waveCenter;
         pressure = new LineRenderer[full ? 3 : 0];
@@ -67,7 +73,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         }
         for (int i = 0; i < fragments.Length; i++)
         {
-            fragments[i] = RiftmawArt.Line(transform, "Hot debris", Ember, 0.16f);
+            fragments[i] = RiftmawArt.Line(transform, "Hot debris", ember, 0.16f);
             fragments[i].useWorldSpace = false;
         }
         flash = RiftmawArt.Node(transform, "Detonation flash", Vector3.up * 1.8f).gameObject.AddComponent<Light>();
@@ -94,7 +100,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-        flash.color = Color.Lerp(White, Ember, Mathf.Clamp01(age * 2.4f));
+        flash.color = Color.Lerp(flashColor, ember, Mathf.Clamp01(age * 2.4f));
         flash.intensity = (fullHeat ? 26f : Mathf.Lerp(7f, 11f, heat)) * Mathf.Exp(-age * 6.7f);
         if (shockwave)
         {
@@ -103,7 +109,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             {
                 float fade = 1f - 0.72f * time;
                 DrawRing(shockwave, WaveReach(time), 0.45f, 0.10f, 1.75f * fade,
-                    Color.Lerp(White, Cyan, time), fade, 0f);
+                    Color.Lerp(flashColor, energy, time), fade, 0f);
             }
             else
                 shockwave.enabled = false;
@@ -118,7 +124,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float size = radius * Mathf.Lerp(0.10f, fullHeat ? 0.68f : 0.40f, 1f - Mathf.Pow(1f - domeTime, 2.4f));
             float fade = (1f - domeTime) * (1f - domeTime);
             DrawRing(dome[i], size * Mathf.Cos(angle), size * Mathf.Sin(angle), 0.05f, 0.32f * fade,
-                Color.Lerp(White, Cyan, domeTime), fade * 0.84f, i);
+                Color.Lerp(flashColor, energy, domeTime), fade * 0.84f, i);
         }
         for (int i = 0; i < pressure.Length; i++)
         {
@@ -128,11 +134,11 @@ public sealed class AtomicBlastEffect : MonoBehaviour
                 continue;
             float reach = radius * (1f - Mathf.Pow(1f - travel, 2.6f)) * (1.13f - i * 0.10f);
             DrawRing(pressure[i], reach, 0.28f + 0.46f * i, 0.065f,
-                (1f - travel) * (0.95f - i * 0.15f), i == 0 ? White : Cyan, 1f - travel, i);
+                (1f - travel) * (0.95f - i * 0.15f), i == 0 ? flashColor : energy, 1f - travel, i);
         }
         float rise = 1f - Mathf.Exp(-age * 1.7f);
         float visible = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.20f, 0.95f, age));
-        Color hot = Color.Lerp(Cyan, Ember, Mathf.SmoothStep(0f, 1f, age * 1.45f));
+        Color hot = Color.Lerp(energy, ember, Mathf.SmoothStep(0f, 1f, age * 1.45f));
         for (int i = 0; i < plume.Length; i++)
         {
             float slice = i / (plume.Length - 1f);
@@ -140,7 +146,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float spread = radius * (0.055f + 0.20f * cap) * (0.32f + 0.68f * rise);
             float height = radius * (0.03f + slice * (0.09f + rise * 0.57f));
             DrawRing(plume[i], spread, height, spread * 0.19f,
-                radius * (0.025f + 0.027f * cap) * visible, Color.Lerp(hot, White, Mathf.Exp(-age * 6f)),
+                radius * (0.025f + 0.027f * cap) * visible, Color.Lerp(hot, flashColor, Mathf.Exp(-age * 6f)),
                 visible * 0.82f, i * 0.9f);
             plume[i].enabled = visible > 0f;
         }
@@ -158,7 +164,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             fragment.SetPosition(0, point);
             fragment.SetPosition(1, point - outward * (1.1f - 0.65f * time) - Vector3.up * 0.31f);
             fragment.widthMultiplier = 0.24f * (1f - time);
-            SetColor(fragment, i % 3 == 0 ? Cyan : Ember, 1f - time);
+            SetColor(fragment, i % 3 == 0 ? energy : ember, 1f - time);
         }
     }
 
@@ -214,6 +220,9 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         float fade = 1f - Mathf.SmoothStep(0f, 1f, fullHeat
             ? Mathf.InverseLerp(1.85f, CloudLifetime, age)
             : Mathf.InverseLerp(0.19f, ExplosionLifetime, age));
+        Color ignition = kingSkin ? energy : new Color(1f, 0.94f, 0.74f);
+        Color darkSmoke = kingSkin ? new Color(0.16f, 0.20f, 0.26f) : Smoke;
+        Color lightSmoke = kingSkin ? new Color(0.37f, 0.45f, 0.54f) : new Color(0.47f, 0.34f, 0.28f);
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
@@ -247,8 +256,8 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             sprite.transform.rotation = camera.transform.rotation * Quaternion.Euler(0f, 0f, 90f * seed + age * 8f);
             sprite.transform.localScale = Vector3.one * size;
             float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f + slice * 0.30f, 1.46f, age));
-            Color tint = Color.Lerp(Color.Lerp(new Color(1f, 0.94f, 0.74f), Ember, Mathf.Clamp01(age * 1.7f)),
-                Color.Lerp(Smoke, new Color(0.47f, 0.34f, 0.28f), seed), cool);
+            Color tint = Color.Lerp(Color.Lerp(ignition, ember, Mathf.Clamp01(age * 1.7f)),
+                Color.Lerp(darkSmoke, lightSmoke, seed), cool);
             tint.a = fade * Mathf.Lerp(0.3f, 1f, grow) * (cap ? 0.85f : 0.78f);
             sprite.color = tint;
         }

@@ -40,7 +40,9 @@ public sealed class RiftmawRig : MonoBehaviour
     private static readonly int EmissionColor = Shader.PropertyToID("_EmColor");
     private static readonly Color ReactorBlue = new(0.045f, 0.36f, 1f);
     private static readonly Color ChargedCyan = new(0.33f, 0.86f, 1f);
-    private static readonly Color BreathWhite = new(0.96f, 0.98f, 1f);
+    private static readonly Color BreathWhite = new(0.90f, 0.95f, 1f);
+    private static readonly Color KingBlue = new(0.08f, 0.34f, 1f);
+    private static readonly Color KingCyan = new(0.23f, 0.71f, 1f);
     private Light dorsalLight;
     private float dorsalAfterglow;
     private bool whiteDorsalCharge;
@@ -61,6 +63,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private bool beamReady;
     private bool skywardBreath;
     private bool aimedBreath;
+    private bool KingSkin => RiftmawModel.Uses2019Plates(DorsalRenderers[0]);
 
     internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
     {
@@ -155,7 +158,7 @@ public sealed class RiftmawRig : MonoBehaviour
             waveOrigin = ground.point;
             RiftmawArt.DustAt(ground.point, RiftmawArt.SlamDust, fullHeat ? 4.8f : Mathf.Lerp(1.6f, 2.7f, heat), out _);
         }
-        burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat, fullHeat, waveOrigin, team);
+        burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat, fullHeat, waveOrigin, team, KingSkin);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", burst);
         Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
         AttackImpact(0.23f);
@@ -533,13 +536,15 @@ public sealed class RiftmawRig : MonoBehaviour
 
         AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, move, grounded, teleported, position);
 
-        AnimateDorsalGlow(phase, heat, dt);
-        if (aimedBreath && action == KaijuAction.Charge)
+        bool king = KingSkin;
+        bool paleBreath = aimedBreath && !king;
+        AnimateDorsalGlow(phase, heat, dt, king, paleBreath);
+        if (paleBreath && action == KaijuAction.Charge)
         {
             flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
             flameBreath.Charge(phase);
         }
-        else if (aimedBreath && action == KaijuAction.Beam && beamReady)
+        else if (paleBreath && action == KaijuAction.Beam && beamReady)
         {
             flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
             flameBreath.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
@@ -547,13 +552,18 @@ public sealed class RiftmawRig : MonoBehaviour
         else if (action == KaijuAction.Charge)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
-            breathFx.Charge(phase, heat);
+            breathFx.Charge(phase, heat, king);
         }
         else if (action == KaijuAction.Beam && beamReady)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
             float elapsed = phase / progressRate;
-            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed);
+            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed, king);
+            if (king)
+            {
+                flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
+                flameBreath.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed, true);
+            }
             if (skywardBreath)
             {
                 skywardFx ??= new SkywardBreathEffect(transform);
@@ -567,19 +577,19 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
                 breathFx.Fire(beamTarget, Vector3.zero, beamHeat,
-                    elapsed / AtomicBlast.FlashDuration, elapsed);
+                    elapsed / AtomicBlast.FlashDuration, elapsed, king);
             }
             else
                 breathFx?.Hide();
         }
     }
 
-    private void AnimateDorsalGlow(float phase, float heat, float dt)
+    private void AnimateDorsalGlow(float phase, float heat, float dt, bool king, bool paleBreath)
     {
         bool charging = action == KaijuAction.Charge;
         bool firing = action == KaijuAction.Beam || action == KaijuAction.Blast;
         if (charging || firing)
-            whiteDorsalCharge = aimedBreath;
+            whiteDorsalCharge = paleBreath;
         float elapsed = firing && progressRate > 0f ? phase / progressRate : 0f;
         float firingPulse = firing ? Mathf.Exp(-elapsed * 12f) : 0f;
         float fuel = firing ? beamHeat : heat;
@@ -596,10 +606,11 @@ public sealed class RiftmawRig : MonoBehaviour
             float power = 0.018f + 0.24f * heat * heat + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
             Renderer plate = DorsalRenderers[i];
             plate.GetPropertyBlock(glow);
-            Color tint = Color.Lerp(ReactorBlue, ChargedCyan, Mathf.Clamp01(wave * 0.6f + lit * 0.4f));
+            float flare = Mathf.Clamp01(wave * 0.6f + lit * 0.4f);
+            Color tint = king ? Color.Lerp(KingBlue, KingCyan, flare) : Color.Lerp(ReactorBlue, ChargedCyan, flare);
             if (whiteDorsalCharge)
                 tint = Color.Lerp(tint, BreathWhite, Mathf.Clamp01(lit * 4.6f + wave * 0.6f));
-            glow.SetColor(EmissionColor, tint * power);
+            glow.SetColor(EmissionColor, tint * (king ? power * 1.22f : power));
             plate.SetPropertyBlock(glow);
         }
 
@@ -612,7 +623,7 @@ public sealed class RiftmawRig : MonoBehaviour
         if (dorsalLight)
         {
             dorsalLight.enabled = dorsalAfterglow > 0.035f;
-            dorsalLight.color = whiteDorsalCharge ? BreathWhite : ChargedCyan;
+            dorsalLight.color = king ? KingCyan : whiteDorsalCharge ? BreathWhite : ChargedCyan;
             Vector3 shoulder = Chest.position + Vector3.up * 0.75f - transform.forward * 0.62f;
             float path = front * 3f;
             Vector3 section = path < 1f ? Vector3.Lerp(Tail[8].position, Tail[4].position, path)
@@ -1042,14 +1053,16 @@ internal static class RiftmawArt
                     Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.y)) < 0.06f && p.magnitude < 0.76f,
                 "BEAM" => Mathf.Abs(p.y - p.x * 0.48f) < 0.15f && Mathf.Abs(p.x) < 0.73f ||
                     (p - new Vector2(-0.50f, -0.24f)).sqrMagnitude < 0.11f,
-                "Portrait" => Mathf.Abs(p.x) * 0.9f + Mathf.Abs(p.y + 0.07f) * 1.25f < 0.68f ||
+                "Portrait" or "Portrait 2019" => Mathf.Abs(p.x) * 0.9f + Mathf.Abs(p.y + 0.07f) * 1.25f < 0.68f ||
                     Mathf.Abs(p.x) > 0.31f && Mathf.Abs(p.x) < 0.58f && p.y > 0.17f && p.y < 0.57f,
                 _ => Mathf.Abs(p.x) * 1.5f + Mathf.Abs(p.y) < 0.70f &&
                     Mathf.Abs(p.x) * 1.5f + Mathf.Abs(p.y) > 0.32f
             };
             if (mark)
                 color = key is "CLAW" or "STOMP" or "KICK" ? new Color(0.92f, 0.59f, 0.34f) : Ice;
-            if (key == "Portrait" && Mathf.Abs(p.y - 0.04f) < 0.072f && Mathf.Abs(p.x) > 0.16f && Mathf.Abs(p.x) < 0.42f)
+            if (mark && key == "Portrait 2019")
+                color = new Color(0.21f, 0.51f, 1f);
+            if (key is "Portrait" or "Portrait 2019" && Mathf.Abs(p.y - 0.04f) < 0.072f && Mathf.Abs(p.x) > 0.16f && Mathf.Abs(p.x) < 0.42f)
                 color = new Color(0.04f, 0.12f, 0.13f);
             pixels[y * size + x] = color;
         }

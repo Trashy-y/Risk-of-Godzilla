@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.25.0")]
+[BepInPlugin(Guid, "Godzilla", "0.26.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -70,6 +70,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["SUBTITLE"] = "The Fault Below",
         ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.",
         ["SKIN"] = "Godzilla 2014",
+        ["SKIN_2019"] = "Godzilla 2019",
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
@@ -160,31 +161,11 @@ internal sealed class RiftmawContent : IContentPackProvider
         rig.Body = body;
         reactor.Rig = rig;
 
-        var characterModel = model.GetComponent<CharacterModel>();
-        characterModel.baseRendererInfos = rig.GetComponentsInChildren<Renderer>(true)
-            .Where(renderer => renderer is MeshRenderer || renderer is SkinnedMeshRenderer)
-            .Select(renderer => new CharacterModel.RendererInfo
-            {
-                renderer = renderer,
-                defaultMaterial = renderer.sharedMaterial,
-                defaultShadowCastingMode = renderer.shadowCastingMode
-            }).ToArray();
-
         var display = RiftmawArt.CreateDisplay();
-        var defaultSkin = ScriptableObject.CreateInstance<SkinDef>();
-        defaultSkin.name = "RiftmawBasaltback";
-        defaultSkin.nameToken = Prefix + "SKIN";
-        defaultSkin.icon = RiftmawArt.Icon("Portrait");
-        defaultSkin.rootObject = model.gameObject;
-        defaultSkin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
-        defaultSkin.skinDefParams.rendererInfos = characterModel.baseRendererInfos;
-        defaultSkin.skinDefParams.gameObjectActivations = new[]
-        {
-            new SkinDefParams.GameObjectActivation { gameObject = rig.gameObject, shouldActivate = true }
-        };
-        yield return defaultSkin.BakeAsync();
-        model.gameObject.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
-        display.AddComponent<ModelSkinController>().skins = new[] { defaultSkin };
+        var defaultIcon = RiftmawArt.Icon("Portrait");
+        var kingIcon = RiftmawArt.Icon("Portrait 2019");
+        yield return RegisterSkins(model.gameObject, rig, defaultIcon, kingIcon);
+        yield return RegisterSkins(display, display.GetComponentInChildren<RiftmawRig>(true), defaultIcon, kingIcon);
 
         var survivor = ScriptableObject.CreateInstance<SurvivorDef>();
         ((ScriptableObject)survivor).name = "Riftmaw";
@@ -219,6 +200,39 @@ internal sealed class RiftmawContent : IContentPackProvider
             typeof(FlyingDropkick), typeof(AtomicBlast) });
         ApplyLanguage();
         args.ReportProgress(1f);
+    }
+
+    private static IEnumerator RegisterSkins(GameObject model, RiftmawRig rig, Sprite defaultIcon, Sprite kingIcon)
+    {
+        var controller = model.AddComponent<ModelSkinController>();
+        var characterModel = model.GetComponent<CharacterModel>();
+        var renderers = rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        controller.skins = new SkinDef[2];
+        for (int i = 0; i < controller.skins.Length; i++)
+        {
+            bool king = i == RiftmawModel.KingOfTheMonstersSkin;
+            var skin = ScriptableObject.CreateInstance<SkinDef>();
+            skin.name = king ? "Godzilla2019" : "RiftmawBasaltback";
+            skin.nameToken = Prefix + (king ? "SKIN_2019" : "SKIN");
+            skin.icon = king ? kingIcon : defaultIcon;
+            skin.rootObject = model;
+            skin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
+            skin.skinDefParams.rendererInfos = renderers.Select(renderer => new CharacterModel.RendererInfo
+            {
+                renderer = renderer,
+                defaultMaterial = king ? RiftmawModel.SkinMaterial(renderer.sharedMaterial) : renderer.sharedMaterial,
+                defaultShadowCastingMode = renderer.shadowCastingMode
+            }).ToArray();
+            skin.skinDefParams.meshReplacements = RiftmawModel.SkinPlates(rig, king);
+            skin.skinDefParams.gameObjectActivations = new[]
+            {
+                new SkinDefParams.GameObjectActivation { gameObject = rig.gameObject, shouldActivate = true }
+            };
+            if (!king)
+                characterModel.baseRendererInfos = skin.skinDefParams.rendererInfos;
+            yield return skin.BakeAsync();
+            controller.skins[i] = skin;
+        }
     }
 
     private SkillFamily Equip<T>(GenericSkill slot, string key, float cooldown, SkillFamily family = null) where T : EntityState
