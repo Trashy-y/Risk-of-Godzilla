@@ -135,8 +135,9 @@ Riftmaw has a larger basalt-scaled body, a longer tail, and dorsal fins that glo
 3. Use **Settings → Import local mod** and select the Godzilla mod ZIP. Disable the older Riftmaw package when updating through the manager. For a manual install, put the DLL in `BepInEx/plugins/Riftmaw/Riftmaw.dll`, replacing the previous version.
 4. Start modded, select **Singleplayer**, and choose **Godzilla**. The default skin is **Godzilla 2014**.
 
-This build targets the Steam 1.5.0 game assemblies. The character has custom icons, a Heat HUD, and the base moves. Alternate moves are reserved for later. Use this build in solo play.
+Version 0.28.0 was tested in solo play on Steam game build 1.5.1. Select one of three skins and equip the alternate utility and special in the Loadout tab. The [survivor balance comparison](docs/Godzilla-survivor-stat-comparison-v028.csv) covers all 21 vanilla survivors and both Godzilla balance snapshots.
 
 ## Build from source
 
 Run `dotnet build Riftmaw.csproj -c Release` with a .NET SDK. The project has defaults for the original development machine. Set `GameManagedDir` to the game's `Risk of Rain 2_Data/Managed` directory, `ModProfileDir` to a working profile's `BepInEx` directory, and `PrefabApiDll` to that profile's `R2API.Prefab.dll` if its layout differs. Pass overrides as MSBuild properties, for example `-p:GameManagedDir="C:\Games\Risk of Rain 2\Risk of Rain 2_Data\Managed"`.
+
