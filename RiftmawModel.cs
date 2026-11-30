@@ -192,8 +192,9 @@ internal static class RiftmawModel
             part.Add(b);
             part.Add(c);
         }
-        bodyMesh = BuildPart("Godzilla_101 by venota", hideIndices);
         Texture2D facialPaint = RiftmawSculpt.FaceTexture(faceIndices, source, normals, paint, out Vector2[] faceUv);
+        RiftmawSculpt.AddScaleRelief(source, normals);
+        bodyMesh = BuildPart("Godzilla_101 by venota", hideIndices);
         faceMesh = BuildPart("Godzilla 2014 facial detail", faceIndices, faceUv);
 
         var bands = new List<int>[DorsalBands];
@@ -221,11 +222,11 @@ internal static class RiftmawModel
         hide.SetFloat("_Smoothness", 0.08f);
         faceMaterial = RiftmawArt.Material("Godzilla 2014 facial details", Color.white);
         faceMaterial.SetTexture("_MainTex", facialPaint);
-        faceMaterial.SetFloat("_Smoothness", 0.08f);
+        faceMaterial.SetFloat("_Smoothness", 0.13f);
         dorsal = RiftmawArt.Material("Riftmaw dorsal plates", Color.white, new Color(0.012f, 0.022f, 0.028f));
         dorsal.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(true));
         dorsal.SetTexture("_EmTex", RiftmawSculpt.EmissionTexture());
-        dorsal.SetFloat("_Smoothness", 0.17f);
+        dorsal.SetFloat("_Smoothness", 0.12f);
 
         int Band(int vertex) => weights[vertex].boneIndex0 switch
         {
