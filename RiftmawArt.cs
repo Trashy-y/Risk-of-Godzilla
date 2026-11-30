@@ -161,7 +161,7 @@ public sealed class RiftmawRig : MonoBehaviour
         height += 0.08f * air - 0.22f * landing;
         leftArm.x -= 11f * air;
         rightArm.x -= 11f * air;
-        float jaw = -8f + breath * 1.3f;
+        float jaw = Body ? -18f + breath * 1.3f : 0f;
         float tailStrike = 0f;
         float footTravel = 0f;
         float heat = reactor ? reactor.Heat / 100f : 0f;
@@ -200,7 +200,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 StrikePhases(phase, 0.30f, 0.42f, 0.52f, out float open, out float snap);
                 torso.x += -11f * open + 17f * snap;
                 head.x += -16f * open + 13f * snap;
-                jaw += 37f * open - 4f * snap;
+                jaw += 28f * open - 3f * snap;
                 travel += -0.09f * open + 0.19f * snap;
                 leftArm.x += 18f * snap;
                 rightArm.x += 18f * snap;
@@ -238,7 +238,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 float aimUp = Body ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.8f)) * Mathf.Rad2Deg : 0f;
                 torso.x += -7f * brace - 12f * kick;
                 head.x += (-aimUp - torso.x) * brace - (charging ? 11f * Pulse(phase, 0.57f, 1f) : 0f);
-                jaw = Mathf.Lerp(jaw, 31f, charging ? Ease(0.35f, 1f, phase) : brace);
+                jaw = Mathf.Lerp(jaw, 9f, charging ? Ease(0.35f, 1f, phase) : brace);
                 height -= 0.105f * brace + 0.065f * kick;
                 travel -= 0.10f * brace + 0.10f * kick;
                 leftArm.x += 15f * brace;

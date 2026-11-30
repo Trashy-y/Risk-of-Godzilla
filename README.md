@@ -10,6 +10,12 @@ Riftmaw is a close-range kaiju survivor for the Steam version of Risk of Rain 2.
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
 
+## Version 0.11.0
+
+Riftmaw uses the original Godzilla_101 STL geometry by venota. All 250,000 triangles retain their original vertex coordinates and winding in the bind pose. The rig is fitted to the sculpt's jaw, asymmetrical feet, and eleven-joint tail. The STL supplies the shape and the mod adds skin and dorsal materials.
+
+The source ZIP includes the credited STL and the importer. Run `node rig-reference-stl.cjs Godzilladdd.stl RiftmawModel.rfm` to regenerate and verify the mesh.
+
 ## Version 0.10.0
 
 The face follows the reference sculpt more closely, with a squared nose, recessed eyes, stronger cheekbones, smaller teeth, and a tapered jaw with a visible tongue. The eleven-joint tail reacts to turning, acceleration, and landing. During Tail Sweep the base leads, the hooked tip opens a beat later, and the tail settles through recovery.
@@ -21,7 +27,6 @@ The rebuilt mesh follows the STL reference more closely. It has a shorter muzzle
 ## Version 0.8.0
 
 A new Riftmaw mesh is built around its skeleton. The silhouette takes its proportions from the Godzilla_101 reference sculpt. The new body has matching feet, a separate hinged jaw, and a continuous taper through five tail joints. Dorsal plates are separate geometry that still responds to Reactor Heat.
-The source ZIP contains the model generator and its output. Run `node build-riftmaw-model.cjs RiftmawModel.rfm` to rebuild the mesh.
 
 ## Version 0.7.0
 

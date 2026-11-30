@@ -22,7 +22,7 @@ internal static class RiftmawModel
     private static Material hide, dorsal;
     private static float floor;
 
-    private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x, point.z - floor, 8.2f - point.y) * Scale;
+    private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x - 0.3f, point.z - floor, 8.2f - point.y) * Scale;
 
     internal static RiftmawRig Create(Transform parent)
     {
@@ -66,7 +66,7 @@ internal static class RiftmawModel
         rig.RightKnee = bones[13];
         rig.RightAnkle = bones[15];
         rig.TorsoRestPosition = bones[0].localPosition;
-        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0f, -14.7f, 13.2f), jointPositions[1]);
+        rig.Mouth = Child(rig.Head, "Mouth", new Vector3(0.3f, -13.6f, 14.35f), jointPositions[1]);
 
         if (!bodyMesh)
             BuildAssets(bones, root);
@@ -170,7 +170,7 @@ internal static class RiftmawModel
 
         bodyMesh = new Mesh
         {
-            name = "Riftmaw skin and facial detail",
+            name = "Godzilla_101 by venota",
             indexFormat = positions.Length > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16,
             vertices = positions,
             bindposes = bindPoses,
