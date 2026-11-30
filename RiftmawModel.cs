@@ -55,6 +55,7 @@ internal static class RiftmawModel
         rig.Jaw = bones[2];
         rig.Tail = new[] { bones[3], bones[8], bones[19], bones[9], bones[20], bones[10], bones[21],
             bones[11], bones[22], bones[23], bones[24] };
+        rig.TailTipOffset = GamePosition(new Vector3(29.8f, 28.8f, -45.3f)) - GamePosition(jointPositions[24]);
         rig.LeftArm = bones[4];
         rig.RightArm = bones[5];
         rig.LeftElbow = bones[16];
@@ -85,7 +86,7 @@ internal static class RiftmawModel
         renderer.bones = bones;
         renderer.quality = SkinQuality.Bone4;
         Bounds extent = mesh.bounds;
-        extent.Encapsulate(new Bounds(new Vector3(0f, 1.35f, -0.6f), new Vector3(7.7f, 4.4f, 8.2f)));
+        extent.Encapsulate(new Bounds(new Vector3(0f, 1.35f, -1.25f), new Vector3(10.8f, 4.4f, 10.8f)));
         renderer.localBounds = extent;
         return renderer;
     }
@@ -190,9 +191,11 @@ internal static class RiftmawModel
 
         hide = RiftmawArt.Material("Riftmaw charcoal hide", Color.white);
         hide.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(false));
+        hide.SetFloat("_Smoothness", 0.08f);
         dorsal = RiftmawArt.Material("Riftmaw dorsal plates", Color.white, new Color(0.012f, 0.022f, 0.028f));
         dorsal.SetTexture("_MainTex", RiftmawSculpt.PaintTexture(true));
         dorsal.SetTexture("_EmTex", RiftmawSculpt.EmissionTexture());
+        dorsal.SetFloat("_Smoothness", 0.17f);
 
         List<int> ReadIndices(int count)
         {

@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.15.0")]
+[BepInPlugin(Guid, "Godzilla", "0.16.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -77,11 +77,11 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["CLAW_NAME"] = "Rending Claws",
         ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat.",
         ["TAIL_NAME"] = "Tail Sweep",
-        ["TAIL_DESC"] = "Sweep a wide arc for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
+        ["TAIL_DESC"] = "Sweep the flanks and rear for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 0.6 to 2.6 seconds. Aim freely while braced."
+        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 1.2 to 3.8 seconds. Aim freely while braced."
     };
 
     public string identifier => RiftmawPlugin.Guid;
@@ -116,7 +116,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         var body = prefab.GetComponent<CharacterBody>();
         body.baseNameToken = Prefix + "NAME";
         body.subtitleNameToken = Prefix + "SUBTITLE";
-        body.baseMaxHealth = 160f;
+        body.baseMaxHealth = 220f;
         body.levelMaxHealth = 48f;
         body.baseArmor = 20f;
         body.baseMoveSpeed = BaseMoveSpeed;

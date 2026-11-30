@@ -5,7 +5,7 @@ namespace Riftmaw;
 
 internal static class RiftmawSculpt
 {
-    private const int PaintSize = 128;
+    private const int PaintSize = 256;
     private static Texture2D emission;
 
     internal static Vector2[] PaintCoordinates(Vector3[] points, Vector3[] vertices, Vector3[] normals,
@@ -36,23 +36,31 @@ internal static class RiftmawSculpt
         {
             Vector3 p = points[i];
             Vector3 n = normals[i];
-            float fine = Grain(p, 0.31f);
-            float broad = Grain(p, 0.077f);
-            float ridge = Mathf.Clamp(curvature[i] / Mathf.Max(1, counts[i]) * 2.2f, -0.25f, 0.32f);
-            float exposure = 0.49f + ridge + (fine - 0.5f) * 0.35f + (broad - 0.5f) * 0.50f;
-            exposure += n.y * 0.065f;
+            float fine = Grain(p, 0.66f);
+            float mottling = Grain(p, 0.23f);
+            float broad = Grain(p, 0.067f);
+            float ridge = curvature[i] / Mathf.Max(1, counts[i]);
+            float recess = Fade(0.025f, 0.24f, -ridge);
+            float highEdge = Fade(0.026f, 0.29f, ridge);
+            float exposure = 0.44f + 0.27f * highEdge - 0.27f * recess
+                + (fine - 0.5f) * 0.18f + (mottling - 0.5f) * 0.31f + (broad - 0.5f) * 0.31f;
+            exposure += n.y * 0.045f;
             float belly = Fade(0.15f, 0.75f, n.z) * (1f - Fade(8f, 15f, Mathf.Abs(p.x))) *
                 (1f - Fade(9f, 22f, p.y)) * Fade(-38f, -25f, p.z) * (1f - Fade(4f, 11f, p.z));
             float throat = Fade(1f, 8f, p.z) * (1f - Fade(11f, 16f, p.z)) *
                 Fade(0.3f, 0.95f, n.z) * (1f - Fade(2f, 6f, Mathf.Abs(p.x)));
-            float underside = Mathf.Max(belly, throat * 0.7f) * 0.55f;
+            float flank = Fade(5f, 10f, Mathf.Abs(p.x)) * Fade(0.24f, 0.81f, Mathf.Abs(n.x))
+                * Fade(-25f, -7f, p.z) * (1f - Fade(1f, 11f, p.z)) * (1f - Fade(10f, 18f, p.y));
+            float underside = Mathf.Max(belly, throat * 0.85f) * 0.52f;
+            exposure -= flank * recess * 0.12f;
             float tone = pigments[i] switch
             {
                 1 => 0.77f,
                 2 => 0.86f,
                 3 => 0.98f,
                 4 => 0.932f,
-                _ => Mathf.Clamp(0.14f + underside + (broad - 0.5f) * 0.24f, 0f, 0.69f)
+                _ => Mathf.Clamp(0.13f + underside + flank * 0.10f + (broad - 0.5f) * 0.30f
+                    + (mottling - 0.5f) * 0.18f, 0f, 0.69f)
             };
             paint[i] = new Vector2(tone, Mathf.Clamp01(exposure));
         }
@@ -72,8 +80,8 @@ internal static class RiftmawSculpt
 
     internal static Texture2D PaintTexture(bool dorsal)
     {
-        Color dark = dorsal ? new Color32(44, 49, 47, 255) : new Color32(44, 48, 47, 255);
-        Color light = dorsal ? new Color32(146, 145, 129, 255) : new Color32(122, 129, 125, 255);
+        Color dark = dorsal ? new Color32(30, 32, 30, 255) : new Color32(31, 33, 31, 255);
+        Color light = dorsal ? new Color32(139, 133, 116, 255) : new Color32(118, 122, 113, 255);
         var pixels = new Color32[PaintSize * PaintSize];
         for (int y = 0; y < PaintSize; y++)
         for (int x = 0; x < PaintSize; x++)
@@ -87,10 +95,10 @@ internal static class RiftmawSculpt
                 {
                     > 0.957f => Color.Lerp(new Color32(12, 9, 9, 255), new Color32(43, 27, 25, 255), exposure),
                     > 0.902f => Color.Lerp(new Color32(39, 22, 24, 255), new Color32(102, 64, 63, 255), exposure),
-                    > 0.82f => Color.Lerp(new Color32(102, 71, 27, 255), new Color32(190, 137, 48, 255), exposure),
-                    > 0.73f => Color.Lerp(new Color32(82, 73, 57, 255), new Color32(150, 140, 114, 255), exposure),
-                    _ => Color.Lerp(exposed, Color.Lerp(new Color32(53, 48, 41, 255),
-                        new Color32(137, 121, 95, 255), exposure), tone)
+                    > 0.82f => Color.Lerp(new Color32(113, 68, 23, 255), new Color32(197, 138, 49, 255), exposure),
+                    > 0.73f => Color.Lerp(new Color32(77, 68, 55, 255), new Color32(165, 149, 120, 255), exposure),
+                    _ => Color.Lerp(exposed, Color.Lerp(new Color32(47, 41, 34, 255),
+                        new Color32(143, 122, 95, 255), exposure), tone)
                 };
             }
             pixels[y * PaintSize + x] = exposed;

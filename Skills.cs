@@ -182,9 +182,13 @@ public sealed class TailSweep : RiftmawSkill
             int targets = 0;
             if (isAuthority)
             {
-                Vector3 center = characterBody.corePosition + Facing * 0.8f;
+                Vector3 center = characterBody.corePosition;
                 targets = Blast(center, 8.15f, 4.25f, 1f, 1700f, DamageType.Generic,
-                    target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -3.5f);
+                    target =>
+                    {
+                        Vector3 offset = Vector3.ProjectOnPlane(target.healthComponent.body.corePosition - center, Vector3.up);
+                        return offset.sqrMagnitude < 3.24f || Vector3.Dot(offset.normalized, Facing) < 0.44f;
+                    });
                 if (targets > 0)
                     Reactor.AddHeat(10f + 5f * Mathf.Min(5, targets));
             }
@@ -295,7 +299,7 @@ public sealed class AtomicBreath : RiftmawSkill
             fireTime = fixedAge;
             nextTick = fireTime;
             heat = Reactor.Discharge();
-            channel = 0.6f + 2f * heat;
+            channel = 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
             Reactor.Rig.AttackImpact(Mathf.Lerp(0.135f, 0.18f, heat));
         }

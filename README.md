@@ -6,9 +6,17 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | --- | --- | --- |
 | Passive | Reactor Heat | Claw, tail, and stomp hits fill the meter. Heat starts draining after five seconds without a hit that generates it. |
 | Primary | Rending Claws | Hold the primary button to swipe left, swipe right, then bite. The bite generates more Heat. |
-| Secondary | Tail Sweep | Hit a broad arc and knock back enemies. The more enemies caught, the more Heat you gain, up to five targets. |
+| Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
-| Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 0.6 seconds at zero Heat and 2.6 seconds at full Heat. |
+| Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 1.2 seconds at zero Heat and 3.8 seconds at full Heat. |
+
+## Version 0.16.0
+
+Godzilla carries his tail low and extended while walking. The tail follows the terrain and lags behind turns. Tail Sweep draws back on one side, travels through the rear, and follows through on the other side, with the tip moving last. Claw swipes lead from the hips, the bite reaches from the neck, and Seismic Stomp settles deeper into its landing. The 2014 skin has charcoal hide, shaded creases, warmer throat and belly tones, and weathered dorsal plates.
+
+## Version 0.15.1
+
+Godzilla starts with 220 health. Atomic Breath fires for 1.2 to 3.8 seconds depending on Heat.
 
 ## Version 0.15.0
 
