@@ -49,9 +49,11 @@ public sealed class RiftmawRig : MonoBehaviour
     private float lastTailDust = -1f;
     private bool tailInPosition;
     private RiftmawBreathFx breathFx;
+    private SkywardBreathEffect skywardFx;
     private Vector3 beamTarget, beamNormal;
     private float beamHeat;
     private bool beamReady;
+    private bool skywardBreath;
 
     internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
     {
@@ -65,8 +67,12 @@ public sealed class RiftmawRig : MonoBehaviour
     {
         action = KaijuAction.Idle;
         beamReady = false;
+        skywardBreath = false;
         breathFx?.Hide();
+        skywardFx?.Hide();
     }
+
+    internal void SetSkywardBreath(bool value) => skywardBreath = value;
 
     internal void PoseJaw(float angle, float response)
     {
@@ -249,6 +255,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float jaw = ClosedJaw;
         Vector3 leftFoot = Vector3.zero, rightFoot = Vector3.zero;
         float leftToe = 0f, rightToe = 0f;
+        float kickSoles = 0f;
         float hipTwist = 0.22f;
         float pelvisPitch = 0.36f;
         float planted = 1f - Ease(0.55f, 3.2f, speed);
@@ -389,6 +396,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float hit = FlyingDropkick.ImpactPose;
                 float crouch = Pulse(phase, launch - 0.06f, launch + 0.105f);
                 float extension = Ease(launch, launch + 0.19f, phase) * (1f - Ease(hit - 0.03f, 0.85f, phase));
+                kickSoles = Ease(launch + 0.02f, launch + 0.16f, phase) * (1f - Ease(hit, 0.79f, phase));
                 float kickTuck = Pulse(phase - launch, 0.105f, 0.25f);
                 float land = Pulse(phase - (hit - 0.07f), 0.11f, 0.35f);
                 pelvisPitch = 0.36f + 0.49f * extension;
@@ -436,8 +444,10 @@ public sealed class RiftmawRig : MonoBehaviour
                 float kick = charging ? 0f : Pulse(elapsed, 0.047f, 0.26f);
                 float aimUp = Body && Body.inputBank
                     ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.8f)) * Mathf.Rad2Deg : 0f;
-                torso.x += -9f * brace + 11f * gather - 16f * kick;
-                head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + 19f * gather - 7f * kick;
+                if (skywardBreath)
+                    aimUp = Mathf.Lerp(aimUp, 88f, charging ? Ease(0.17f, 0.92f, phase) : 1f - unload);
+                torso.x += (skywardBreath ? -25f : -9f) * brace + 11f * gather - 16f * kick;
+                head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + (skywardBreath ? 7f : 19f) * gather - 7f * kick;
                 head.y -= torso.y * 0.62f * brace;
                 head.z -= torso.z * 0.72f * brace;
                 jaw = Mathf.Lerp(ClosedJaw, 10f + 3f * kick, charging ? Ease(0.34f, 0.95f, phase) : 1f - unload);
@@ -474,9 +484,9 @@ public sealed class RiftmawRig : MonoBehaviour
         float tuck = Mathf.Lerp(0.13f, 0.28f, Mathf.InverseLerp(-12f, 9f, velocity.y));
         Vector3 lead = Vector3.ClampMagnitude(move * 0.19f, 0.96f);
         bool leftContact = leftLeg.Plant(gait, stepping, teleported, grounded, lead, yaw, stride, air,
-            tuck, leftFoot, leftToe, motion, Body);
+            tuck, leftFoot, leftToe, motion, Body, kickSoles);
         bool rightContact = rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), stepping, teleported, grounded, lead, yaw,
-            stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body);
+            stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body, kickSoles);
         if (Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
@@ -491,7 +501,13 @@ public sealed class RiftmawRig : MonoBehaviour
         else if (action == KaijuAction.Beam && beamReady)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
-            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
+            float elapsed = phase / progressRate;
+            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed);
+            if (skywardBreath)
+            {
+                skywardFx ??= new SkywardBreathEffect(transform);
+                skywardFx.Draw(Body.footPosition, elapsed, phase);
+            }
         }
         else if (action == KaijuAction.Blast && beamReady)
         {
@@ -714,7 +730,7 @@ internal sealed class RiftmawLeg
     }
 
     internal bool Plant(float phase, bool stepping, bool reset, bool grounded, Vector3 lead, float yaw, float stride,
-        float air, float tuck, Vector3 strikeOffset, float toe, float settle, CharacterBody body)
+        float air, float tuck, Vector3 strikeOffset, float toe, float settle, CharacterBody body, float kickSoles)
     {
         Vector3 neutral = root.TransformPoint(restFoot);
         bool swing = grounded && stepping && phase >= Contact;
@@ -782,7 +798,10 @@ internal sealed class RiftmawLeg
         Vector3 horizontal = root.TransformVector(new Vector3(attackOffset.x, 0f, attackOffset.z));
         Vector3 up = grounded ? footRotation * Vector3.up : Vector3.up;
         Vector3 offset = Vector3.ProjectOnPlane(horizontal, up) + Vector3.up * (attackOffset.y * root.lossyScale.y);
-        Solve(target + offset, Quaternion.AngleAxis(attackToe, up) * footRotation);
+        Quaternion anklePose = Quaternion.AngleAxis(attackToe, up) * footRotation;
+        if (!grounded && kickSoles > 0f)
+            anklePose = Quaternion.Slerp(anklePose, root.rotation * Quaternion.Euler(-90f, 0f, 0f), kickSoles);
+        Solve(target + offset, anklePose);
         return planted;
     }
 

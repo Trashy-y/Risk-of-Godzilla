@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.19.0")]
+[BepInPlugin(Guid, "Godzilla", "0.20.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -81,7 +81,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = "Brace and fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. Heat extends the channel from 1.2 to 3.8 seconds. Aim freely while braced.",
+        ["BEAM_DESC"] = "Fire a piercing beam for <style=cIsDamage>120% damage per tick</style>. At 100% Heat, fire straight up and pulse around Godzilla for <style=cIsDamage>180% damage per pulse</style> within 16 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = "Charge a brief atomic shot that detonates at the first enemy or surface it hits. Spend all Heat to increase the blast from <style=cIsDamage>950% to 1800% damage</style> and widen the explosion.",
         ["KICK_NAME"] = "Flying Dropkick",

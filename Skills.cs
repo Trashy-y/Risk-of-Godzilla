@@ -269,14 +269,20 @@ public sealed class AtomicBreath : RiftmawSkill
     private const float Charge = 0.68f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
+    internal const float SkywardRadius = 16f;
+    internal const float SkywardPulseInterval = 0.48f;
     private float fireTime = -1f;
     private float channel;
     private float nextTick;
     private float heat;
+    private bool skyward, receivedMode;
 
     public override void OnEnter()
     {
         base.OnEnter();
+        if (!receivedMode)
+            skyward = Reactor.Heat >= 100f;
+        Reactor.Rig.SetSkywardBreath(skyward);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }
@@ -285,7 +291,7 @@ public sealed class AtomicBreath : RiftmawSkill
     {
         base.FixedUpdate();
         Ray aim = GetAimRay();
-        SetMovement(Vector3.zero, Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized);
+        SetMovement(Vector3.zero, skyward ? Facing : Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized);
         if (isAuthority)
             characterMotor.velocity = new Vector3(0f, characterMotor.velocity.y, 0f);
 
@@ -299,12 +305,29 @@ public sealed class AtomicBreath : RiftmawSkill
             fireTime = fixedAge;
             nextTick = fireTime;
             heat = Reactor.Discharge();
-            channel = 1.2f + 2.6f * heat;
+            channel = skyward ? 3.8f : 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
             Reactor.Rig.AttackImpact(Mathf.Lerp(0.135f, 0.18f, heat));
         }
 
         Reactor.Rig.Pose(KaijuAction.Beam, Mathf.Clamp01((fixedAge - fireTime) / channel), 1f / channel);
+        if (skyward)
+        {
+            Vector3 originUp = Reactor.Rig.Mouth.position;
+            bool indoors = Physics.Raycast(originUp, Vector3.up, out var ceiling, Range,
+                LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+            Reactor.Rig.DrawBeam(indoors ? ceiling.point : originUp + Vector3.up * Range,
+                indoors ? ceiling.normal : Vector3.zero, 1f);
+            if (fixedAge >= nextTick && nextTick < fireTime + channel)
+            {
+                nextTick += SkywardPulseInterval;
+                if (isAuthority)
+                    Blast(characterBody.corePosition, SkywardRadius, 1.8f, 0.35f, 75f, DamageType.Generic);
+            }
+            if (isAuthority && fixedAge >= fireTime + channel)
+                outer.SetNextStateToMain();
+            return;
+        }
         Vector3 target = aim.GetPoint(Range);
         if (Physics.Raycast(aim, out var sightHit, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
             target = sightHit.point;
@@ -343,6 +366,21 @@ public sealed class AtomicBreath : RiftmawSkill
         }
         if (isAuthority && fixedAge >= fireTime + channel)
             outer.SetNextStateToMain();
+    }
+
+    public override void OnSerialize(NetworkWriter writer)
+    {
+        base.OnSerialize(writer);
+        writer.Write(skyward);
+    }
+
+    public override void OnDeserialize(NetworkReader reader)
+    {
+        base.OnDeserialize(reader);
+        skyward = reader.ReadBoolean();
+        receivedMode = true;
+        if (Reactor)
+            Reactor.Rig.SetSkywardBreath(skyward);
     }
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
