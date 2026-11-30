@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.17.0")]
+[BepInPlugin(Guid, "Godzilla", "0.18.0")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {

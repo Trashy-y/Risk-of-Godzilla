@@ -55,6 +55,7 @@ internal static class RiftmawModel
         rig.Chest = bones[18];
         rig.Head = bones[1];
         rig.Jaw = bones[2];
+        rig.JawRestPosition = bones[2].localPosition;
         rig.Tail = new[] { bones[3], bones[8], bones[19], bones[9], bones[20], bones[10], bones[21],
             bones[11], bones[22], bones[23], bones[24] };
         rig.TailTipOffset = GamePosition(new Vector3(29.8f, 28.8f, -45.3f)) - GamePosition(jointPositions[24]);
@@ -79,6 +80,7 @@ internal static class RiftmawModel
         rig.DorsalRenderers = new Renderer[DorsalBands];
         for (int i = 0; i < DorsalBands; i++)
             rig.DorsalRenderers[i] = CreateRenderer(root, bones, $"Godzilla Dorsal Plates {i + 1}", dorsalMeshes[i], dorsal);
+        rig.PoseJaw(RiftmawRig.ClosedJaw, 1f);
         return rig;
     }
 

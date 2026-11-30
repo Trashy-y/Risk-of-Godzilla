@@ -10,6 +10,10 @@ Godzilla is a close-range kaiju survivor for the Steam version of Risk of Rain 2
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Special | Atomic Breath | Brace and aim a piercing beam. Firing empties the meter. The beam lasts about 1.2 seconds at zero Heat and 3.8 seconds at full Heat. |
 
+## Version 0.18.0
+
+Godzilla holds his jaw shut when idle, walking, and using his claws, tail, or stomp. He opens up for the bite and Atomic Breath, then returns to the closed pose. The tail retains its position in world space as the body moves and turns, with a slower response at the tip and small dust puffs when it slides along the ground.
+
 ## Version 0.17.0
 
 The Godzilla 2014 face has a dedicated texture for the amber eyes, shaded sockets, nostrils, gums, tongue, and weathered teeth. Atomic Breath sends a blue glow from the tail toward the neck, brightens the dorsal ridges when the beam fires, and leaves a brief afterglow.
