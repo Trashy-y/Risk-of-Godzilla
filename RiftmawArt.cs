@@ -875,7 +875,11 @@ internal sealed class RiftmawLeg
     {
         Vector3 neutral = root.TransformPoint(restFoot);
         float scale = root.lossyScale.y;
-        bool swing = grounded && stepping && (wasSwinging ? phase >= swingFrom : phase >= duty);
+        // A trailing foot the hip can no longer reach, as on a slope, peels off early instead of being dragged.
+        Vector3 fromHip = goal - hip.position;
+        bool outOfReach = wasGrounded && !wasSwinging && !reset && phase > 0.5f * duty
+            && fromHip.magnitude > 0.995f * Length * scale && Vector3.Dot(fromHip, strideVector) < 0f;
+        bool swing = grounded && stepping && (wasSwinging ? phase >= swingFrom : phase >= duty || outOfReach);
         bool planted = grounded && wasGrounded && wasSwinging && !swing && stepping && !reset;
         float swingTime = 0f;
         if (!grounded)
@@ -905,8 +909,9 @@ internal sealed class RiftmawLeg
                     float anticipatedTurn = Mathf.Clamp(yaw * 6f, -24f, 24f);
                     Quaternion rotation = Quaternion.AngleAxis(anticipatedTurn, Vector3.up) * root.rotation;
                     Vector3 turnLead = Vector3.ProjectOnPlane(rotation * restFoot - root.rotation * restFoot, Vector3.up);
-                    // Land where the hip will be at touchdown, half a planted sweep ahead of it.
-                    Vector3 lead = strideVector * ((1f - phase) + 0.5f * duty);
+                    // Land well ahead of where the hip will be at touchdown, so most of the stance is spent
+                    // reaching forward under the body instead of trailing a straight leg behind it.
+                    Vector3 lead = strideVector * ((1f - phase) + 0.56f * duty);
                     touchdown = FindGround(neutral + turnLead * root.lossyScale.x + lead, rotation, body, out touchdownRotation);
                 }
 
@@ -942,7 +947,7 @@ internal sealed class RiftmawLeg
 
                 // Late in the stance the heel peels up and the foot rolls over the ball before it lifts.
                 float stanceTime = phase < duty ? phase / duty : 1f;
-                float roll = stepping ? 24f * stride * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.66f, 1f, stanceTime)) : 0f;
+                float roll = stepping ? 15f * stride * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.66f, 1f, stanceTime)) : 0f;
                 heelRoll = Mathf.Lerp(heelRoll, roll, stepping ? 1f : settle);
                 Vector3 ball = anchor + anchorRotation * new Vector3(0f, -restFoot.y, BallOfFoot) * scale;
                 Quaternion peel = Quaternion.AngleAxis(heelRoll, anchorRotation * Vector3.right);
@@ -953,7 +958,8 @@ internal sealed class RiftmawLeg
 
         wasSwinging = swing;
         wasGrounded = grounded;
-        bearing = grounded && (!swing || swingTime > 0.8f);
+        // The hips start settling toward a far landing before the foot arrives, so the leg never kicks out straight.
+        bearing = grounded && (!swing || swingTime > 0.55f);
         // Keep the normal gait anchor intact underneath the attack pose.
         float strikeResponse = 1f - Mathf.Exp(-Time.deltaTime * 65f);
         attackOffset = Vector3.Lerp(attackOffset, strikeOffset, strikeResponse);
@@ -978,7 +984,8 @@ internal sealed class RiftmawLeg
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         float clearance = horizontal < limit ? Mathf.Sqrt(limit * limit - horizontal * horizontal) : 0f;
-        return Mathf.Clamp(-reach.y - clearance, 0f, 0.3f * Length * scale);
+        // Slopes need more room: a foot planted downhill would otherwise hang out of reach and drag.
+        return Mathf.Clamp(-reach.y - clearance, 0f, 0.45f * Length * scale);
     }
 
     internal void Solve() => Solve(goal, goalRotation);

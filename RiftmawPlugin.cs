@@ -59,7 +59,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
 
 internal sealed class RiftmawContent : IContentPackProvider
 {
-    internal const float BaseMoveSpeed = 4.9f;
+    internal const float BaseMoveSpeed = 4.4f;
     internal const float SizeIncrease = 1.10f;
     private readonly ContentPack pack = new();
     private static readonly FieldInfo SkillFamilyField = typeof(GenericSkill).GetField("_skillFamily", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
