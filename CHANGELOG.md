@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Tap Atomic Breath for a short aimed beam that preserves Heat. Hold to fire the regular Heat-powered beam. Both modes use the same Special stock.
+
 Reactor Heat no longer drains over time. Heat-generating hits award 48% less Heat.
 
 Godzilla's walk is rebuilt around his real leg length. Each foot now lands where the hips will pass over it, so feet stay planted without sliding and legs no longer lock straight reaching for steps they can't make. The heel peels up and the foot rolls over its ball before each step. The hips sway over the supporting foot, twist with the stepping leg, and dip gently as weight lands; the chest counter-rotates and the head stays steady. The arms swing against the legs with trailing elbows, and the tail sways with the hips in a wave that reaches the tip a beat later. Sprinting lengthens the stride and crouches lower.

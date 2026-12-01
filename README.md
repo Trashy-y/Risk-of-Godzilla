@@ -20,7 +20,7 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 | Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
 | Utility alternate | Flying Dropkick | Launch feet-first and stun enemies on impact or landing for 640% damage. Build Heat on hit. 9-second cooldown. |
-| Special | Atomic Breath | Aim a piercing beam for 112% damage per tick. At 100% Heat, aim at least 20° upward when casting to keep the aimed beam, or aim lower to fire skyward and pulse for 170% damage within 16 meters. Both full-Heat modes last 3.8 seconds. Firing empties the meter. |
+| Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam (10-second cooldown). At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward blast that pulses within 18 meters. |
 | Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 900% to 1600% damage. At 100% Heat, the impact deals 2050% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
 ## Build from source

@@ -273,6 +273,27 @@ public sealed class SeismicStomp : RiftmawSkill
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
 }
 
+public sealed class AtomicBreathInput : RiftmawSkill
+{
+    internal const float HoldThreshold = 0.30f;
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (!isAuthority)
+            return;
+
+        SetMovement(inputBank.moveVector, Facing);
+        bool held = inputBank.skill4.down;
+        if (held && fixedAge < HoldThreshold)
+            return;
+
+        outer.SetNextState(new AtomicBreath { QuickShot = !held, activatorSkillSlot = activatorSkillSlot });
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
+}
+
 public sealed class AtomicBreath : RiftmawSkill
 {
     // Damage per tick climbs with the Heat spent, on top of the longer channel.
@@ -282,7 +303,11 @@ public sealed class AtomicBreath : RiftmawSkill
     // The skyward beam is drawn far up into the sky; damage still lands in the area around Godzilla.
     private const float SkywardReach = 260f;
     internal const float AirAimThreshold = 0.34202f;
-    private const float Charge = 0.68f;
+    internal const float RegularCooldown = 10f;
+    internal const float QuickCooldown = 5.5f;
+    private const float RegularCharge = 0.45f;
+    private const float QuickCharge = 0.12f;
+    private const float QuickChannel = 0.42f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
     internal const float SkywardRadius = 18f;
@@ -292,13 +317,15 @@ public sealed class AtomicBreath : RiftmawSkill
     private float nextTick;
     private float heat;
     private bool fullHeat, skyward, receivedMode;
+    internal bool QuickShot { get; set; }
+    private float Charge => QuickShot ? QuickCharge : RegularCharge;
 
     public override void OnEnter()
     {
         base.OnEnter();
         if (!receivedMode)
         {
-            fullHeat = Reactor.Heat >= 100f;
+            fullHeat = !QuickShot && Reactor.Heat >= 100f;
             skyward = fullHeat && GetAimRay().direction.y < AirAimThreshold;
         }
         Reactor.Rig.SetBreathMode(skyward);
@@ -323,10 +350,10 @@ public sealed class AtomicBreath : RiftmawSkill
         {
             fireTime = fixedAge;
             nextTick = fireTime;
-            heat = Reactor.Discharge();
+            heat = QuickShot ? 0f : Reactor.Discharge();
             if (fullHeat)
                 heat = 1f;
-            channel = 1.2f + 2.6f * heat;
+            channel = QuickShot ? QuickChannel : 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
             Reactor.Rig.AttackImpact(skyward ? 0.27f : Mathf.Lerp(0.10f, 0.21f, heat));
         }
@@ -350,7 +377,10 @@ public sealed class AtomicBreath : RiftmawSkill
             return;
         }
         Vector3 target = aim.GetPoint(Range);
-        if (Physics.Raycast(aim, out var sightHit, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
+        int aimMask = LayerIndex.world.mask;
+        if (QuickShot)
+            aimMask |= LayerIndex.entityPrecise.mask;
+        if (Physics.Raycast(aim, out var sightHit, Range, aimMask, QueryTriggerInteraction.Ignore))
             target = sightHit.point;
         Vector3 origin = Reactor.Rig.Mouth.position;
         Vector3 direction = (target - origin).normalized;
@@ -392,6 +422,7 @@ public sealed class AtomicBreath : RiftmawSkill
     public override void OnSerialize(NetworkWriter writer)
     {
         base.OnSerialize(writer);
+        writer.Write(QuickShot);
         writer.Write(fullHeat);
         writer.Write(skyward);
     }
@@ -399,11 +430,24 @@ public sealed class AtomicBreath : RiftmawSkill
     public override void OnDeserialize(NetworkReader reader)
     {
         base.OnDeserialize(reader);
+        QuickShot = reader.ReadBoolean();
         fullHeat = reader.ReadBoolean();
         skyward = reader.ReadBoolean();
         receivedMode = true;
         if (Reactor)
             Reactor.Rig.SetBreathMode(skyward);
+    }
+
+    public override void OnExit()
+    {
+        // Accelerate the shared stock after a quick shot without modifying the equipped skill.
+        if (isAuthority && QuickShot && fireTime >= 0f && activatorSkillSlot &&
+            activatorSkillSlot.stock < activatorSkillSlot.maxStock)
+        {
+            float interval = activatorSkillSlot.cooldownRemaining + activatorSkillSlot.rechargeStopwatch;
+            activatorSkillSlot.rechargeStopwatch += interval * (1f - QuickCooldown / RegularCooldown);
+        }
+        base.OnExit();
     }
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;

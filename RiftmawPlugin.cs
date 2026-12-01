@@ -83,7 +83,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
+        ["BEAM_DESC"] = $"Tap for a quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold for a piercing beam that spends Heat and deals <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 18 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
@@ -191,12 +191,12 @@ internal sealed class RiftmawContent : IContentPackProvider
         Equip<TailSweep>(skills.secondary, "TAIL", 5f);
         var utility = Equip<SeismicStomp>(skills.utility, "STOMP", 8f);
         Equip<FlyingDropkick>(skills.utility, "KICK", 9f, utility);
-        var special = Equip<AtomicBreath>(skills.special, "BEAM", 10f);
+        var special = Equip<AtomicBreathInput>(skills.special, "BEAM", AtomicBreath.RegularCooldown);
         Equip<AtomicBlast>(skills.special, "BLAST", 14f, special);
 
         pack.bodyPrefabs.Add(new[] { prefab });
         pack.survivorDefs.Add(new[] { survivor });
-        pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreath),
+        pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreathInput), typeof(AtomicBreath),
             typeof(FlyingDropkick), typeof(AtomicBlast) });
         ApplyLanguage();
         args.ReportProgress(1f);
@@ -245,12 +245,21 @@ internal sealed class RiftmawContent : IContentPackProvider
         }
     }
 
+    private sealed class AtomicBreathSkillDef : SkillDef
+    {
+        public override float GetRechargeRate(GenericSkill skill) =>
+            skill.stateMachine && skill.stateMachine.state is AtomicBreath ? 0f : base.GetRechargeRate(skill);
+    }
+
     private SkillFamily Equip<T>(GenericSkill slot, string key, float cooldown, SkillFamily family = null) where T : EntityState
     {
-        var definition = ScriptableObject.CreateInstance<SkillDef>();
-        string assetName = $"Riftmaw{typeof(T).Name}";
+        SkillDef definition = typeof(T) == typeof(AtomicBreathInput)
+            ? ScriptableObject.CreateInstance<AtomicBreathSkillDef>()
+            : ScriptableObject.CreateInstance<SkillDef>();
+        string skillName = typeof(T) == typeof(AtomicBreathInput) ? nameof(AtomicBreath) : typeof(T).Name;
+        string assetName = $"Riftmaw{skillName}";
         ((ScriptableObject)definition).name = assetName;
-        definition.skillName = typeof(T).Name;
+        definition.skillName = skillName;
         definition.skillNameToken = Prefix + key + "_NAME";
         definition.skillDescriptionToken = Prefix + key + "_DESC";
         definition.icon = RiftmawArt.Icon(key);
