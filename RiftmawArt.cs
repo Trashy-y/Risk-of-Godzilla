@@ -139,8 +139,16 @@ public sealed class RiftmawRig : MonoBehaviour
         wave.Echo = MakeRing("Ground tremor", new Color(0.67f, 0.69f, 0.47f), 0.17f);
         wave.Radius = radius;
         Util.PlaySound("Play_parent_attack1_slam", gameObject);
-        ShakeEmitter.CreateSimpleShakeEmitter(surface, new Wave { amplitude = 0.30f, frequency = 4.4f },
-            0.39f, 38f, true);
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        // A hard jolt on contact, then a long low rumble rolling out with the ring.
+        ShakeEmitter.CreateSimpleShakeEmitter(surface, new Wave { amplitude = 0.55f, frequency = 9f },
+            0.22f, 42f, true);
+        ShakeEmitter.CreateSimpleShakeEmitter(surface, new Wave { amplitude = 0.26f, frequency = 3.6f },
+            0.75f, 52f, true);
+        // Dust kicks up around both feet and the tail slaps down with the blow.
+        BraceDust(false, 1.05f);
+        BraceDust(true, 1.25f);
+        tailKick = Mathf.Max(tailKick, 1.5f);
 
         LineRenderer MakeRing(string name, Color color, float width)
         {
@@ -476,31 +484,38 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             case KaijuAction.Stomp:
             {
+                // A sumo stomp: the weight rocks onto the left leg as the right knee climbs high, the body rears
+                // back with the arms thrown wide, hangs for a beat, then drives the foot down with everything
+                // behind it. The body crashes into a deep crouch, shudders, and roars before hauling itself up.
                 const float contact = SeismicStomp.Contact;
-                float gather = Pulse(phase, 0.17f, 0.37f);
-                float plant = Ease(0.38f, contact + 0.035f, phase);
-                float hold = 1f - Ease(0.68f, 1f, phase);
-                float approach = Ease(0.06f, 0.28f, phase) * (1f - plant);
-                float impact = plant * hold;
-                float lift = Pulse(phase - 0.07f, 0.235f, contact - 0.07f);
-                float settle = Pulse(phase - contact, 0.20f, 1f - contact);
-                height += -0.19f * gather + 0.075f * approach - 0.46f * impact + 0.035f * settle;
-                travel += -0.09f * gather + 0.21f * impact;
-                lateral += 0.11f * approach - 0.10f * impact;
-                torso += new Vector3(14f * gather - 14f * approach + 28f * impact, 9f * approach - 5f * impact,
-                    -8f * approach + 7f * impact);
-                float headSettle = Pulse(phase - contact, 0.12f, 1f - contact);
-                head += new Vector3(8f * approach - 14f * impact - 9f * headSettle, -torso.y * 0.75f, -torso.z * 0.62f);
-                leftArm += new Vector3(33f * approach - 35f * impact, 0f, -15f * impact);
-                rightArm += new Vector3(39f * approach - 28f * impact, 0f, 18f * impact);
-                leftElbow -= 19f * approach + 23f * impact;
-                rightElbow -= 23f * approach + 18f * impact;
-                leftFoot = new Vector3(-0.10f * impact, 0.05f * lift, -0.08f * approach);
-                float replant = Pulse(phase - 0.70f, 0.14f, 0.30f);
-                rightFoot = new Vector3(0.11f * impact, 0.30f * lift + 0.075f * replant, 0.27f * Ease(0.1f, contact, phase) * hold);
-                leftToe = -11f * impact;
-                rightToe = 13f * approach + 9f * impact;
-                tailLift = 3f * approach - 7f * impact;
+                float rise = Ease(0.03f, 0.28f, phase);
+                float drive = Ease(0.37f, contact - 0.015f, phase);
+                float recover = Ease(0.70f, 1f, phase);
+                float raised = rise * (1f - drive);
+                float impact = drive * (1f - recover);
+                float jolt = Pulse(phase - (contact - 0.01f), 0.025f, 0.14f);
+                float roar = Pulse(phase - (contact + 0.05f), 0.11f, 0.40f);
+                float replant = Pulse(phase - 0.74f, 0.11f, 0.26f);
+                height += 0.11f * raised - 0.40f * impact - 0.16f * jolt;
+                travel += -0.10f * raised + 0.24f * impact;
+                lateral += 0.13f * raised - 0.04f * impact;
+                torso += new Vector3(-15f * raised + 30f * impact + 9f * jolt - 6f * roar, 8f * raised - 4f * impact,
+                    9f * raised + 5f * impact);
+                head += new Vector3(-14f * raised + 12f * jolt - 17f * roar, -torso.y * 0.75f, -torso.z * 0.62f);
+                jaw = Mathf.Lerp(ClosedJaw, 18f, Mathf.Max(0.55f * raised, roar));
+                // Arms flung up and wide on the rise, hurled down and back as the foot lands.
+                leftArm += new Vector3(-74f * raised + 30f * impact + 10f * jolt, 0f, -30f * raised - 20f * impact);
+                rightArm += new Vector3(-74f * raised + 30f * impact + 10f * jolt, 0f, 30f * raised + 20f * impact);
+                leftElbow -= 44f * raised + 14f * impact;
+                rightElbow -= 44f * raised + 14f * impact;
+                // The stomping knee climbs to hip height, then the foot slams down well out in front.
+                rightFoot = new Vector3(0.06f * raised + 0.08f * impact, 0.62f * raised + 0.06f * replant,
+                    0.10f * raised + 0.30f * impact);
+                leftFoot = new Vector3(-0.03f * raised, 0f, -0.06f * impact);
+                leftToe = -9f * raised - 12f * impact;
+                rightToe = 20f * raised + 8f * impact;
+                // The tail lifts as a counterweight, then slaps the ground with the foot.
+                tailLift = 10f * raised - 9f * impact;
                 break;
             }
             case KaijuAction.Dropkick:
