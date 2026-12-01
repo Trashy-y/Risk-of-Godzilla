@@ -583,6 +583,7 @@ public sealed class AtomicBlast : RiftmawSkill
         base.OnEnter();
         if (!receivedTier)
             fullHeat = Reactor.Heat >= 100f;
+        Reactor.Rig.SetBlastMode(fullHeat);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }

@@ -73,6 +73,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private bool beamReady;
     private bool skywardBreath;
     private bool aimedBreath;
+    private bool blastPose, blastFull;
     internal SkinnedMeshRenderer HideRenderer;
     private GodzillaSkin Skin => RiftmawModel.SkinFor(DorsalRenderers[0]);
 
@@ -91,6 +92,7 @@ public sealed class RiftmawRig : MonoBehaviour
         beamReady = false;
         skywardBreath = false;
         aimedBreath = false;
+        blastPose = blastFull = false;
         breathFx?.Hide();
         flameBreath?.Hide();
         skywardFx?.Hide();
@@ -104,6 +106,13 @@ public sealed class RiftmawRig : MonoBehaviour
             flameBreath?.Hide();
         else
             breathFx?.Hide();
+    }
+
+    // The Atomic Blast has its own wind-up and recoil instead of the breath's aimed stance.
+    internal void SetBlastMode(bool full)
+    {
+        blastPose = true;
+        blastFull = full;
     }
 
     internal void PoseJaw(float angle, float response)
@@ -556,19 +565,56 @@ public sealed class RiftmawRig : MonoBehaviour
             case KaijuAction.Blast:
             {
                 float elapsed = phase / progressRate;
+                float power = blastFull ? 1.35f : 1f;
+                // Whips head and chest down at the target as it fires, then staggers back from the recoil.
+                float strike = 1f - Ease(0.03f, 0.22f, elapsed);
                 float brace = 1f - Ease(0.12f, 0.53f, elapsed);
-                float kick = Pulse(elapsed, 0.052f, 0.29f);
-                torso.x += -9f * brace - 26f * kick;
-                head.x += 9f * brace + 8f * kick;
-                jaw = Mathf.Lerp(ClosedJaw, 10f + 11f * kick, 1f - Ease(0.095f, 0.34f, elapsed));
-                height -= 0.15f * brace + 0.19f * kick;
-                travel -= 0.10f * brace + 0.26f * kick;
-                leftArm += new Vector3(22f * brace + 17f * kick, -8f * brace, -14f * brace);
-                rightArm += new Vector3(22f * brace + 17f * kick, 8f * brace, 14f * brace);
-                leftElbow -= 25f * brace + 14f * kick;
-                rightElbow -= 25f * brace + 14f * kick;
-                tailLift = -8f * kick;
+                float kick = Pulse(elapsed, 0.06f, 0.36f) * power;
+                float settle = Ease(0.30f, 0.58f, elapsed);
+                torso.x += 16f * strike - 9f * brace - 24f * kick + 3f * settle * (1f - settle);
+                head.x += 26f * strike + 6f * brace + 4f * kick;
+                jaw = Mathf.Lerp(ClosedJaw, 16f + 8f * kick, 1f - Ease(0.12f, 0.40f, elapsed));
+                height -= 0.20f * strike + 0.12f * brace + 0.22f * kick;
+                travel += 0.18f * strike - 0.10f * brace - 0.34f * kick;
+                leftArm += new Vector3(30f * strike + 22f * brace + 20f * kick, -8f * brace, -10f * brace - 26f * kick);
+                rightArm += new Vector3(30f * strike + 22f * brace + 20f * kick, 8f * brace, 10f * brace + 26f * kick);
+                leftElbow -= 12f * strike + 25f * brace + 10f * kick;
+                rightElbow -= 12f * strike + 25f * brace + 10f * kick;
+                leftFoot = new Vector3(-0.10f, 0f, 0.14f * (1f - settle));
+                rightFoot = new Vector3(0.10f, 0f, -0.20f * (1f - settle));
+                leftToe = -12f * (1f - settle);
+                rightToe = 14f * (1f - settle);
+                tailLift = 10f * strike - 12f * kick;
                 ignition = brace;
+                break;
+            }
+            case KaijuAction.Charge when blastPose:
+            {
+                float power = blastFull ? 1.35f : 1f;
+                // Rears up and back with arms flung wide, swelling with energy and shaking harder as it builds,
+                // then snaps forward a beat before the release.
+                float rear = Ease(0f, 0.72f, phase);
+                float snap = Ease(0.80f, 1f, phase);
+                float shake = Ease(0.25f, 0.95f, phase) * power;
+                float tremble = Mathf.Sin(Time.time * 53f) * shake;
+                float shudder = Mathf.Sin(Time.time * 37f + 1.3f) * shake;
+                torso.x += -20f * rear * power + 18f * snap + 1.6f * tremble;
+                torso.z += 2.2f * shudder;
+                head.x += -24f * rear * power + 32f * snap + 2.4f * shudder;
+                head.y += 2.0f * tremble;
+                jaw = Mathf.Lerp(ClosedJaw, 7f + 9f * snap + 1.5f * tremble, Ease(0.15f, 0.7f, phase));
+                height += 0.07f * rear - 0.16f * snap - 0.02f * shake;
+                travel += -0.08f * rear + 0.14f * snap;
+                leftArm += new Vector3(-26f * rear + 46f * snap, -10f * rear, -44f * rear * power + 34f * snap);
+                rightArm += new Vector3(-26f * rear + 46f * snap, 10f * rear, 44f * rear * power - 34f * snap);
+                leftElbow -= 34f * rear - 10f * snap + 3f * tremble;
+                rightElbow -= 34f * rear - 10f * snap - 3f * tremble;
+                leftFoot = new Vector3(-0.10f * rear, 0f, 0.14f * rear);
+                rightFoot = new Vector3(0.10f * rear, 0f, -0.20f * rear);
+                leftToe = -12f * rear;
+                rightToe = 14f * rear;
+                tailLift = 14f * rear * power - 10f * snap + 2f * shudder;
+                ignition = Ease(0.05f, 1f, phase);
                 break;
             }
             case KaijuAction.Charge:
