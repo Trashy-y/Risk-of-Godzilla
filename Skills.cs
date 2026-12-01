@@ -403,11 +403,13 @@ public sealed class AtomicBreath : RiftmawSkill
 
 public sealed class FlyingDropkick : RiftmawSkill
 {
-    internal const float LaunchPose = 0.25f;
-    internal const float ImpactPose = 0.64f;
-    private const float Windup = 0.29f;
-    private const float FlightDrive = 0.77f;
-    private const float Recovery = 0.65f;
+    internal const float LaunchPose = 0.22f;
+    internal const float ImpactPose = 0.62f;
+    private const float Windup = 0.27f;
+    private const float FlightDrive = 1.2f;
+    private const float Recovery = 0.85f;
+    // Fraction of gravity cancelled while sailing, so the kick skims along low and carries a long way.
+    private const float Glide = 0.55f;
     private readonly Collider[] contacts = new Collider[24];
     private float launchedAt = -1f;
     private float landedAt = -1f;
@@ -434,10 +436,10 @@ public sealed class FlyingDropkick : RiftmawSkill
         if (launchedAt < 0f)
         {
             launchedAt = fixedAge;
-            driveSpeed = Mathf.Clamp(moveSpeedStat * 2.95f, 13f, 24f);
+            driveSpeed = Mathf.Clamp(moveSpeedStat * 4.4f, 24f, 38f);
             if (isAuthority)
             {
-                float lift = characterMotor.isGrounded ? 8.8f : 5.7f;
+                float lift = characterMotor.isGrounded ? 11.5f : 7f;
                 characterMotor.Motor.ForceUnground(0.13f);
                 characterMotor.velocity = Facing * driveSpeed + Vector3.up * lift;
             }
@@ -464,7 +466,10 @@ public sealed class FlyingDropkick : RiftmawSkill
                     int targets = Blast(center, 6.8f, 6.4f, 1f, 1700f, DamageType.Stun1s);
                     if (targets > 0)
                         Reactor.AddHeat(20f + 4f * Mathf.Min(4, targets));
-                    characterMotor.velocity = Facing * 1.7f + Vector3.up * Mathf.Min(0f, characterMotor.velocity.y);
+                    // Bounce back off whatever was kicked, the way a movie monster rebounds off its foe.
+                    characterMotor.velocity = grounded
+                        ? Facing * 1.7f + Vector3.up * Mathf.Min(0f, characterMotor.velocity.y)
+                        : -Facing * 5f + Vector3.up * 6f;
                 }
                 Reactor.Rig.Shockwave(center, 6.8f);
             }
@@ -472,8 +477,9 @@ public sealed class FlyingDropkick : RiftmawSkill
             {
                 if (isAuthority && !struck && flight <= FlightDrive)
                 {
-                    float momentum = 1f - 0.24f * drive * drive;
-                    characterMotor.velocity = Facing * (driveSpeed * momentum) + Vector3.up * characterMotor.velocity.y;
+                    float momentum = 1f - 0.2f * drive * drive;
+                    float glide = -Physics.gravity.y * Glide * Time.fixedDeltaTime;
+                    characterMotor.velocity = Facing * (driveSpeed * momentum) + Vector3.up * (characterMotor.velocity.y + glide);
                 }
                 return;
             }

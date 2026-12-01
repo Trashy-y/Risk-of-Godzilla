@@ -520,27 +520,39 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             case KaijuAction.Dropkick:
             {
+                // A goofy old-school monster-movie dropkick: a stubby little skip, then the whole body tips
+                // back and sails feet-first with both legs locked together, arms flapping, mouth hollering,
+                // and the tail skidding along underneath. It lands flat on its rump and hauls itself back up.
                 const float launch = FlyingDropkick.LaunchPose;
                 const float hit = FlyingDropkick.ImpactPose;
-                float crouch = Pulse(phase, launch - 0.06f, launch + 0.105f);
-                float extension = Ease(launch, launch + 0.19f, phase) * (1f - Ease(hit - 0.03f, 0.85f, phase));
-                kickSoles = Ease(launch + 0.02f, launch + 0.16f, phase) * (1f - Ease(hit, 0.79f, phase));
-                float kickTuck = Pulse(phase - launch, 0.105f, 0.25f);
-                float land = Pulse(phase - (hit - 0.07f), 0.11f, 0.35f);
-                pelvisPitch = 0.36f + 0.49f * extension;
-                height += -0.24f * crouch - 0.30f * land + 0.13f * kickTuck;
-                travel += 0.09f * crouch - 0.38f * extension + 0.15f * land;
-                torso += new Vector3(20f * crouch - 79f * extension + 29f * land, -8f * extension, 6f * extension);
-                head += new Vector3(-10f * crouch + 36f * extension - 13f * land, 7f * extension, -4f * extension);
-                leftArm += new Vector3(-23f * extension + 35f * land, -11f * extension, -36f * extension);
-                rightArm += new Vector3(-28f * extension + 29f * land, 13f * extension, 34f * extension);
-                leftElbow -= 31f * extension + 15f * crouch;
-                rightElbow -= 24f * extension + 18f * crouch;
-                leftFoot = new Vector3(-0.13f * extension, 0.88f * extension + 0.31f * kickTuck, 0.93f * extension);
-                rightFoot = new Vector3(0.15f * extension, 0.83f * extension + 0.38f * kickTuck, 0.83f * extension);
-                leftToe = -9f * extension;
-                rightToe = 12f * extension;
-                tailLift = 5f * kickTuck - 7f * extension;
+                float crouch = Pulse(phase, launch - 0.08f, launch + 0.06f);
+                float sail = Ease(launch - 0.03f, launch + 0.08f, phase) * (1f - Ease(hit, hit + 0.12f, phase));
+                float flop = Ease(hit - 0.01f, hit + 0.05f, phase) * (1f - Ease(0.80f, 0.98f, phase));
+                float sitUp = Pulse(phase - 0.78f, 0.10f, 0.22f);
+                float wobble = Mathf.Sin(Time.time * 21f);
+                float flail = wobble * sail;
+                float pump = 0.5f + 0.5f * Mathf.Sin(Time.time * 11f);
+                kickSoles = sail;
+                pelvisPitch = 0.36f + 0.58f * sail + 0.4f * flop;
+                height += -0.22f * crouch + 0.10f * sail - 0.42f * flop;
+                travel += 0.10f * crouch - 0.30f * sail - 0.22f * flop + 0.12f * sitUp;
+                torso += new Vector3(19f * crouch - 88f * sail - 46f * flop + 30f * sitUp + 4f * flail,
+                    0f, 7f * flail + 5f * flop * wobble * (1f - Ease(hit + 0.05f, 0.82f, phase)));
+                // The head stays craned forward at the target however far back the body tips.
+                head += new Vector3(-12f * crouch + 50f * sail + 30f * flop - 12f * sitUp, -4f * flail, -6f * flail);
+                jaw = Mathf.Lerp(ClosedJaw, 16f, Mathf.Max(0.8f * sail, 0.5f * flop));
+                // Stubby arms flung out wide and windmilling out of step with each other.
+                leftArm += new Vector3(28f * crouch - 52f * sail + 38f * flail - 30f * flop, 0f, -58f * sail - 24f * flop);
+                rightArm += new Vector3(28f * crouch - 52f * sail - 38f * flail - 30f * flop, 0f, 58f * sail + 24f * flop);
+                leftElbow -= 18f * crouch + 16f * sail + 20f * flop;
+                rightElbow -= 18f * crouch + 16f * sail + 20f * flop;
+                // Both feet together, locked straight out in front and pumping as if kicking the air.
+                float reach = 1.02f + 0.14f * pump * sail;
+                leftFoot = new Vector3(0.10f * sail, 0.92f * sail + 0.18f * crouch + 0.10f * flop, reach * sail + 0.55f * flop);
+                rightFoot = new Vector3(-0.10f * sail, 0.92f * sail + 0.22f * crouch + 0.10f * flop, reach * sail + 0.55f * flop);
+                leftToe = -6f * crouch;
+                rightToe = 6f * crouch;
+                tailLift = -14f * sail - 10f * flop + 6f * crouch;
                 break;
             }
             case KaijuAction.Blast:
