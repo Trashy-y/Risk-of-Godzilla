@@ -1,7 +1,7 @@
 {
   "name": "Godzilla",
-  "version_number": "0.28.0",
-  "website_url": "",
+  "version_number": "0.29.2",
+  "website_url": "https://github.com/Trashy-y/Risk-of-Godzilla",
   "description": "Godzilla joins Risk of Rain 2 with a claw-and-bite combo, a tail sweep, a seismic stomp, and Heat-powered Atomic Breath.",
   "dependencies": [
     "bbepis-BepInExPack-5.4.2122",

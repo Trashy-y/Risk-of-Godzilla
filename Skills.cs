@@ -109,12 +109,15 @@ public sealed class RendingClaws : RiftmawSkill
     internal const float BiteContact = 0.49f;
     private int strike;
     private float duration;
+    private float biteLift;
     private bool hit;
 
     public override void OnEnter()
     {
         base.OnEnter();
         strike = Reactor.NextClaw();
+        if (strike == 2)
+            biteLift = Mathf.InverseLerp(0.12f, 0.68f, GetAimRay().direction.y);
         duration = (strike == 2 ? 1.02f : 0.75f) / Mathf.Max(0.2f, attackSpeedStat);
         PoseStrike(0f);
     }
@@ -136,6 +139,8 @@ public sealed class RendingClaws : RiftmawSkill
             if (isAuthority)
             {
                 Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
+                if (bite)
+                    center += Vector3.up * (1.65f * biteLift);
                 targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -0.65f);
                 if (targets > 0)
@@ -153,7 +158,7 @@ public sealed class RendingClaws : RiftmawSkill
     }
 
     private void PoseStrike(float progress) =>
-        Reactor.Rig.Pose(strike == 2 ? KaijuAction.Bite : KaijuAction.Claw, progress, 1f / duration, strike == 1);
+        Reactor.Rig.Pose(strike == 2 ? KaijuAction.Bite : KaijuAction.Claw, progress, 1f / duration, strike == 1, biteLift);
 }
 
 public sealed class TailSweep : RiftmawSkill
@@ -268,6 +273,7 @@ public sealed class AtomicBreath : RiftmawSkill
 {
     internal const float DamagePerTick = 1.12f;
     internal const float SkywardDamage = 1.70f;
+    internal const float AirAimThreshold = 0.34202f;
     private const float Charge = 0.68f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
@@ -277,13 +283,16 @@ public sealed class AtomicBreath : RiftmawSkill
     private float channel;
     private float nextTick;
     private float heat;
-    private bool skyward, receivedMode;
+    private bool fullHeat, skyward, receivedMode;
 
     public override void OnEnter()
     {
         base.OnEnter();
         if (!receivedMode)
-            skyward = Reactor.Heat >= 100f;
+        {
+            fullHeat = Reactor.Heat >= 100f;
+            skyward = fullHeat && GetAimRay().direction.y < AirAimThreshold;
+        }
         Reactor.Rig.SetBreathMode(skyward);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
@@ -307,7 +316,9 @@ public sealed class AtomicBreath : RiftmawSkill
             fireTime = fixedAge;
             nextTick = fireTime;
             heat = Reactor.Discharge();
-            channel = skyward ? 3.8f : 1.2f + 2.6f * heat;
+            if (fullHeat)
+                heat = 1f;
+            channel = 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
             Reactor.Rig.AttackImpact(Mathf.Lerp(0.135f, 0.18f, heat));
         }
@@ -373,12 +384,14 @@ public sealed class AtomicBreath : RiftmawSkill
     public override void OnSerialize(NetworkWriter writer)
     {
         base.OnSerialize(writer);
+        writer.Write(fullHeat);
         writer.Write(skyward);
     }
 
     public override void OnDeserialize(NetworkReader reader)
     {
         base.OnDeserialize(reader);
+        fullHeat = reader.ReadBoolean();
         skyward = reader.ReadBoolean();
         receivedMode = true;
         if (Reactor)

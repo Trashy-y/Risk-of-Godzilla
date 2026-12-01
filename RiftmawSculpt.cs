@@ -173,7 +173,8 @@ internal static class RiftmawSculpt
             * (1f - Fade(16.0f, 17.0f, p.z));
         float aboveJaw = Fade(0.10f, 0.61f, normal.y);
         float belowSnout = Fade(0.16f, 0.68f, -normal.y) * Fade(14.8f, 15.66f, p.z);
-        float flesh = mouthDepth * Mathf.Max(aboveJaw, belowSnout) * (1f - Fade(2.35f, 3.6f, offCenter));
+        float flesh = mouthDepth * Mathf.Max(aboveJaw, belowSnout) * (1f - Fade(2.20f, 3.25f, offCenter))
+            * Fade(-15.4f, -13.2f, p.y);
         Color gums = Color.Lerp(new Color32(50, 28, 27, 255), new Color32(106, 61, 54, 255), grain);
         skin = Color.Lerp(skin, gums, flesh);
         float tongue = flesh * aboveJaw * (1f - Fade(1.02f, 1.58f, offCenter))

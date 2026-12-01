@@ -8,7 +8,7 @@ internal enum KaijuAction { Idle, Claw, Bite, Tail, Stomp, Charge, Beam, Blast, 
 
 public sealed class RiftmawRig : MonoBehaviour
 {
-    internal const float ClosedJaw = -21f;
+    internal const float ClosedJaw = -15.75f;
     public CharacterBody Body;
     public Transform Torso, Chest, Head, Jaw, LeftArm, RightArm, LeftElbow, RightElbow, Mouth;
     public Transform[] Tail;
@@ -16,10 +16,11 @@ public sealed class RiftmawRig : MonoBehaviour
     public Transform LeftHip, LeftKnee, LeftAnkle, RightHip, RightKnee, RightAnkle;
     public Renderer[] DorsalRenderers;
     [SerializeField] internal SkinnedMeshRenderer FaceRenderer;
-    public Vector3 TorsoRestPosition, JawRestPosition;
+    public Vector3 TorsoRestPosition;
     private Vector3 headRestPosition;
     private KaijuAction action;
     private bool mirrored;
+    private float biteLift;
     private float progress;
     private float progressRate;
     private float gait;
@@ -68,12 +69,13 @@ public sealed class RiftmawRig : MonoBehaviour
     internal SkinnedMeshRenderer HideRenderer;
     private GodzillaSkin Skin => RiftmawModel.SkinFor(DorsalRenderers[0]);
 
-    internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false)
+    internal void Pose(KaijuAction pose, float amount, float rate = 0f, bool flip = false, float lift = 0f)
     {
         action = pose;
         progress = amount;
         progressRate = rate;
         mirrored = flip;
+        biteLift = lift;
     }
 
     internal void ClearAction()
@@ -100,8 +102,7 @@ public sealed class RiftmawRig : MonoBehaviour
     internal void PoseJaw(float angle, float response)
     {
         Rotate(Jaw, new Vector3(angle, 0f, 0f), response);
-        float closed = 1f - Ease(ClosedJaw, -7f, Mathf.DeltaAngle(0f, Jaw.localEulerAngles.x));
-        Jaw.localPosition = JawRestPosition + Vector3.up * (0.004f * closed);
+        float closed = 1f - Ease(ClosedJaw, -5f, Mathf.DeltaAngle(0f, Jaw.localEulerAngles.x));
         if (FaceRenderer)
             FaceRenderer.SetBlendShapeWeight(0, 100f * closed);
     }
@@ -236,16 +237,17 @@ public sealed class RiftmawRig : MonoBehaviour
         neckSettle = Mathf.Lerp(neckSettle, footImpact, 1f - Mathf.Exp(-dt * 7f));
         previouslyGrounded = grounded;
         previousVerticalSpeed = velocity.y;
-        float turningStride = Mathf.Abs(turn) * 0.42f;
+        float turningStride = Mathf.Abs(turn) * 0.32f;
         stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(speed / RiftmawContent.BaseMoveSpeed + turningStride) : 0f, motion);
         air = Mathf.Lerp(air, grounded ? 0f : 1f, motion);
         bool walking = grounded && Body && (speed > 0.28f || Mathf.Abs(yaw) > 25f * dt);
         bool stepping = walking || (grounded && stride > 0.08f);
+        float strideDistance = Mathf.Lerp(1.65f, 4.65f, stride);
         if (stepping && !teleported)
         {
-            float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.013f);
-            gait = Mathf.Repeat(gait + Mathf.Max(stepDistance / Mathf.Lerp(1.55f, 4.23f, stride),
-                !walking ? dt * 0.8f : 0f), 1f);
+            float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
+            gait = Mathf.Repeat(gait + Mathf.Max(stepDistance / strideDistance,
+                !walking ? dt * 0.95f : 0f), 1f);
         }
 
         float phase = Mathf.Clamp01(progress + Mathf.Max(0f, Time.time - Time.fixedTime) * progressRate);
@@ -258,23 +260,23 @@ public sealed class RiftmawRig : MonoBehaviour
             _ => Ease(0f, 0.18f, phase) * (1f - Ease(0.80f, 1f, phase))
         };
         float gaitWeight = stride * (1f - 0.82f * attackBlend);
-        float step = Mathf.Cos(cycle - 0.89f) * gaitWeight;
-        float shoulder = Mathf.Sin(cycle - 1.23f) * gaitWeight;
+        float step = Mathf.Cos(cycle - 1.20f) * gaitWeight;
+        float shoulder = Mathf.Sin(cycle - 1.50f) * gaitWeight;
         float idle = Time.time * 1.18f;
         float breath = Mathf.Sin(idle);
         float loadStep = Mathf.Repeat(gait * 2f, 1f);
-        float compression = Pulse(loadStep, 0.20f, 0.59f);
+        float compression = Pulse(loadStep, 0.16f, 0.69f);
         float push = Pulse(loadStep - 0.45f, 0.23f, 0.55f);
-        float height = gaitWeight * (-0.13f - 0.069f * compression + 0.035f * push)
-            + breath * 0.014f - 0.074f * footImpact;
-        float travel = (0.095f - 0.041f * compression + 0.065f * push) * stride;
+        float height = gaitWeight * (-0.10f - 0.115f * compression + 0.046f * push)
+            + breath * 0.014f - 0.052f * footImpact;
+        float travel = (0.072f - 0.029f * compression + 0.052f * push) * gaitWeight;
         float lateral = -step * 0.16f;
         var torso = new Vector3(7f * stride + compression * gaitWeight * 3.5f + 3.5f * footImpact,
             shoulder * 7.5f - turn * 9f, -step * 5.4f - turn * 6f);
-        var head = new Vector3(-4.8f * stride + breath * 1.2f - 2f * footImpact + 4.8f * neckSettle,
-            -shoulder * 6f + turn * 10f, step * 4.1f);
-        var leftArm = new Vector3(-shoulder * 8.5f + 11f * stride, -step * 4f, -4f * stride);
-        var rightArm = new Vector3(shoulder * 8.5f + 11f * stride, -step * 4f, 4f * stride);
+        var head = new Vector3(-6f * stride + breath * 1.2f - 3.4f * footImpact + 5.8f * neckSettle,
+            -shoulder * 6.2f + turn * 8f, step * 3.8f);
+        var leftArm = new Vector3(-shoulder * 5.5f + 9f * stride, -step * 3f, -4f * stride);
+        var rightArm = new Vector3(shoulder * 5.5f + 9f * stride, -step * 3f, 4f * stride);
         Vector3 load = transform.InverseTransformDirection(tailAcceleration) * ((1f - attackBlend) / 22f);
         torso.x += load.z * 7f;
         torso.z -= load.x * 5f;
@@ -307,7 +309,7 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 const float contact = RendingClaws.Contact;
                 StrikePhases(phase, 0.28f, contact - 0.03f, 0.70f, out float wind, out float strike);
-                float extension = Ease(0.34f, contact + 0.025f, phase) * (1f - Ease(0.70f, 1f, phase));
+                float extension = Ease(0.31f, contact + 0.012f, phase) * (1f - Ease(0.65f, 0.99f, phase));
                 float carry = Pulse(phase - contact, 0.15f, 1f - contact);
                 float foldBack = Pulse(phase - 0.61f, 0.16f, 0.39f);
                 float side = mirrored ? -1f : 1f;
@@ -320,8 +322,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 height -= 0.14f * wind + 0.23f * strike + 0.043f * carry;
                 lateral += side * (0.13f * wind - 0.23f * strike);
                 tailCounter = side * (-10f * wind + 15f * strike);
-                var swipe = new Vector3(12f * wind - 71f * extension + 16f * carry,
-                    side * (25f * wind - 27f * extension - 17f * carry), side * (-27f * wind + 33f * extension + 12f * carry));
+                var swipe = new Vector3(14f * wind - 58f * extension + 19f * carry,
+                    side * (34f * wind - 34f * extension - 20f * carry), side * (-21f * wind + 33f * extension + 13f * carry));
                 var brace = new Vector3(-14f * wind + 26f * strike, side * -11f * strike, side * -12f * strike);
                 float footDown = contact - 0.05f;
                 float placement = Ease(0.10f, footDown, phase) * (1f - Ease(0.74f, 1f, phase));
@@ -331,7 +333,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 if (mirrored)
                 {
                     rightArm += swipe;
-                    rightElbow += -45f * wind + 19f * extension - 24f * carry - 21f * foldBack;
+                    rightElbow += -40f * wind + 14f * extension - 25f * carry - 19f * foldBack;
                     rightForearmTurn = -17f * wind + 27f * carry;
                     leftArm += brace;
                     leftElbow -= 22f * wind;
@@ -341,7 +343,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 else
                 {
                     leftArm += swipe;
-                    leftElbow += -45f * wind + 19f * extension - 24f * carry - 21f * foldBack;
+                    leftElbow += -40f * wind + 14f * extension - 25f * carry - 19f * foldBack;
                     leftForearmTurn = 17f * wind - 27f * carry;
                     rightArm += brace;
                     rightElbow -= 22f * wind;
@@ -363,6 +365,7 @@ public sealed class RiftmawRig : MonoBehaviour
                     -4f * recoil + 3f * thrust);
                 head += new Vector3(-15f * recoil - 8f * neckDrive + 22f * snap - 9f * recoilAfterBite,
                     -torso.y * 0.85f, -torso.z * 0.65f);
+                head.x -= biteLift * Mathf.Max(10f * recoil, 33f * neckDrive);
                 headReach = -0.022f * recoil + 0.077f * neckDrive - 0.029f * recoilRipple;
                 jaw = Mathf.Lerp(ClosedJaw, 16.4f, mouthOpen);
                 travel += -0.11f * recoil + 0.31f * thrust - 0.061f * recoilRipple;
@@ -387,8 +390,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 float carry = Pulse(phase - contact, 0.14f, 1f - contact);
                 float catchWeight = Pulse(phase - (contact + 0.05f), 0.16f, 0.39f);
                 hipTwist = 0.86f;
-                torso += new Vector3(12f * wind + 17f * strike, -34f * wind + 44f * strike + 16f * carry,
-                    12f * wind - 16f * strike);
+                torso += new Vector3(10f * wind + 15f * strike, -42f * wind + 45f * strike + 19f * carry,
+                    10f * wind - 13f * strike);
                 head += new Vector3(-6f * strike, -torso.y * 0.58f, -torso.z * 0.7f);
                 height -= 0.21f * wind + 0.24f * strike + 0.08f * catchWeight;
                 lateral += 0.19f * wind - 0.25f * strike - 0.048f * catchWeight;
@@ -410,7 +413,7 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 const float contact = SeismicStomp.Contact;
                 float gather = Pulse(phase, 0.17f, 0.37f);
-                float plant = Ease(0.33f, contact + 0.055f, phase);
+                float plant = Ease(0.38f, contact + 0.035f, phase);
                 float hold = 1f - Ease(0.68f, 1f, phase);
                 float approach = Ease(0.06f, 0.28f, phase) * (1f - plant);
                 float impact = plant * hold;
@@ -449,8 +452,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 travel += 0.09f * crouch - 0.38f * extension + 0.15f * land;
                 torso += new Vector3(20f * crouch - 79f * extension + 29f * land, -8f * extension, 6f * extension);
                 head += new Vector3(-10f * crouch + 36f * extension - 13f * land, 7f * extension, -4f * extension);
-                leftArm += new Vector3(-27f * extension + 35f * land, -11f * extension, -49f * extension);
-                rightArm += new Vector3(-33f * extension + 29f * land, 13f * extension, 47f * extension);
+                leftArm += new Vector3(-23f * extension + 35f * land, -11f * extension, -36f * extension);
+                rightArm += new Vector3(-28f * extension + 29f * land, 13f * extension, 34f * extension);
                 leftElbow -= 31f * extension + 15f * crouch;
                 rightElbow -= 24f * extension + 18f * crouch;
                 leftFoot = new Vector3(-0.13f * extension, 0.88f * extension + 0.31f * kickTuck, 0.93f * extension);
@@ -488,7 +491,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 float gather = charging ? Pulse(phase - 0.06f, 0.49f, 0.94f) : 0f;
                 float kick = charging ? 0f : Pulse(elapsed, 0.047f, 0.26f);
                 float aimUp = Body && Body.inputBank
-                    ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.8f)) * Mathf.Rad2Deg : 0f;
+                    ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.985f)) * Mathf.Rad2Deg : 0f;
                 if (skywardBreath)
                     aimUp = Mathf.Lerp(aimUp, 88f, charging ? Ease(0.17f, 0.92f, phase) : 1f - unload);
                 torso.x += (skywardBreath ? -25f : -9f) * brace + 11f * gather - 16f * kick;
@@ -512,13 +515,13 @@ public sealed class RiftmawRig : MonoBehaviour
             }
         }
 
-        float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 45f), attackBlend);
+        float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 38f), attackBlend);
         Torso.localPosition = Vector3.Lerp(Torso.localPosition, TorsoRestPosition + new Vector3(lateral, height, travel), bodyResponse);
         var pelvis = new Vector3(torso.x * pelvisPitch, torso.y * hipTwist - step * 4f, torso.z * 0.42f);
         Rotate(Torso, pelvis, 1f - Mathf.Exp(-dt * Mathf.Lerp(24f, 39f, attackBlend)));
         Quaternion chestPose = Quaternion.Inverse(Torso.localRotation) * Quaternion.Euler(torso);
         Chest.localRotation = Quaternion.Slerp(Chest.localRotation, chestPose, bodyResponse);
-        float strikeResponse = 1f - Mathf.Exp(-dt * Mathf.Lerp(32f, 62f, attackBlend));
+        float strikeResponse = 1f - Mathf.Exp(-dt * Mathf.Lerp(24f, 58f, attackBlend));
         Rotate(Head, head, strikeResponse);
         Head.localPosition = Vector3.Lerp(Head.localPosition, headRestPosition + Vector3.forward * headReach, strikeResponse);
         float jawResponse = action == KaijuAction.Bite ? 1f : 1f - Mathf.Exp(-dt * 24f);
@@ -529,7 +532,7 @@ public sealed class RiftmawRig : MonoBehaviour
         Rotate(RightElbow, new Vector3(rightElbow, rightForearmTurn, 0f), strikeResponse);
 
         float tuck = Mathf.Lerp(0.13f, 0.28f, Mathf.InverseLerp(-12f, 9f, velocity.y));
-        Vector3 lead = Vector3.ClampMagnitude(move * 0.19f, 0.96f);
+        Vector3 lead = Vector3.ClampMagnitude(move * 0.4f, strideDistance * 0.49f) * (1f - 0.28f * attackBlend);
         bool leftContact = leftLeg.Plant(gait, stepping, teleported, grounded, lead, yaw, stride, air,
             tuck, leftFoot, leftToe, motion, Body, kickSoles);
         bool rightContact = rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), stepping, teleported, grounded, lead, yaw,
@@ -684,8 +687,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 + inertia.x * Mathf.Lerp(2f, 7f, distance) + counter * (1f - distance * 0.55f);
 
             // A traveling change in direction uncurls the tail through the strike, then lets the tip lag behind.
-            float localPhase = sweepPhase - distance * 0.14f;
-            float release = Ease(0.33f, TailSweep.Contact + 0.045f, localPhase);
+            float localPhase = sweepPhase - distance * 0.10f;
+            float release = Ease(0.32f, TailSweep.Contact - 0.007f, localPhase);
             float recovery = Ease(0.68f, 0.99f, localPhase);
             float wind = Ease(0.02f, 0.33f, localPhase);
             float swing = Mathf.Lerp(-73f * wind, 103f, release) * (1f - recovery);
@@ -761,7 +764,7 @@ public sealed class RiftmawRig : MonoBehaviour
         lastFootfall = Time.time;
         if (strength >= 0.45f)
         {
-            RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.52f, 0.87f, strength), out _);
+            RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.52f, 1.12f, strength), out _);
             Util.PlaySound("Play_titanboss_step", gameObject);
         }
         ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.056f * strength, frequency = 5.5f },
@@ -841,7 +844,7 @@ internal sealed class RiftmawLeg
                     swingRotation = reset || !wasGrounded ? anchorRotation : footRotation;
                 }
                 float time = Mathf.InverseLerp(Contact, 1f, phase);
-                if (!wasSwinging || time < 0.68f)
+                if (!wasSwinging || time < 0.40f)
                 {
                     float anticipatedTurn = Mathf.Clamp(yaw * 6f, -24f, 24f);
                     Quaternion rotation = Quaternion.AngleAxis(anticipatedTurn, Vector3.up) * root.rotation;
@@ -849,15 +852,15 @@ internal sealed class RiftmawLeg
                     touchdown = FindGround(neutral + turnLead * root.lossyScale.x + lead, rotation, body, out touchdownRotation);
                 }
 
-                float sweep = Mathf.SmoothStep(0f, 1f, time);
+                float sweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.07f, 0.91f, time));
                 float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.40f, time));
-                float lower = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.40f, 1f, time));
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.066f, 0.19f, stride);
+                float lower = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.57f, 1f, time));
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.065f, 0.24f, stride) * root.lossyScale.y;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
                 footRotation = Quaternion.Slerp(swingRotation, touchdownRotation, sweep);
                 float releaseToe = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0f, 0.54f, time));
                 float extendHeel = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.54f, 1f, time));
-                footRotation *= Quaternion.Euler((13f * releaseToe - 9f * extendHeel) * stride, 0f, 0f);
+                footRotation *= Quaternion.Euler((19f * releaseToe - 12f * extendHeel) * stride, 0f, 0f);
             }
             else
             {
@@ -978,16 +981,26 @@ internal static class RiftmawArt
         var rig = Create(stage);
         rig.transform.localScale = Vector3.one * 0.76f;
         rig.transform.localRotation = Quaternion.Euler(0f, 26f, 0f);
-        var fill = Node(stage, "Preview Fill", new(0.45f, 2.1f, 1.5f)).gameObject.AddComponent<Light>();
-        fill.color = new Color(0.68f, 0.82f, 1f);
-        fill.range = 3.2f;
-        fill.intensity = 1.5f;
+        PreviewLight("Preview Key", new Vector3(1.7f, 2.55f, 2.45f), new Color(1f, 0.92f, 0.82f), 7.2f, 8f);
+        PreviewLight("Preview Face Fill", new Vector3(-1.6f, 1.65f, 1.9f), new Color(0.73f, 0.85f, 1f), 3.6f, 7f);
+        PreviewLight("Preview Dorsal Rim", new Vector3(0.8f, 2.45f, -1.8f), new Color(0.72f, 0.87f, 1f), 4.6f, 7f);
         var framing = stage.gameObject.AddComponent<ModelPanelParameters>();
         framing.focusPointTransform = Node(stage, "Focus", new(0f, 1.01f, -0.04f));
         framing.cameraPositionTransform = Node(stage, "Camera", new(3.1f, 2.1f, 4.8f));
         framing.minDistance = 3.2f;
         framing.maxDistance = 9f;
         return stage.gameObject;
+
+        void PreviewLight(string name, Vector3 position, Color color, float intensity, float range)
+        {
+            var light = Node(stage, name, position).gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.range = range;
+            light.intensity = intensity;
+            light.renderMode = LightRenderMode.ForcePixel;
+            light.shadows = LightShadows.None;
+        }
     }
 
     internal static RiftmawRig Create(Transform parent) => RiftmawModel.Create(parent);
@@ -1031,6 +1044,15 @@ internal static class RiftmawArt
             material.SetFloat("_EmPower", 1f);
             material.SetColor("_EmColor", emission);
         }
+        return material;
+    }
+
+    internal static Material PreviewMaterial(Material skin)
+    {
+        var material = new Material(skin) { name = skin.name + " (character select)" };
+        material.SetTexture("_EmTex", skin.mainTexture);
+        material.SetFloat("_EmPower", 1f);
+        material.SetColor("_EmColor", skin.color * 0.8f);
         return material;
     }
 

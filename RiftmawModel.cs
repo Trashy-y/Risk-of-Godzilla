@@ -97,7 +97,6 @@ internal static class RiftmawModel
         rig.Chest = bones[18];
         rig.Head = bones[1];
         rig.Jaw = bones[2];
-        rig.JawRestPosition = bones[2].localPosition;
         rig.Tail = new[] { bones[3], bones[8], bones[19], bones[9], bones[20], bones[10], bones[21],
             bones[11], bones[22], bones[23], bones[24] };
         rig.TailTipOffset = GamePosition(new Vector3(29.8f, 28.8f, -45.3f)) - GamePosition(jointPositions[24]);
@@ -412,17 +411,19 @@ internal static class RiftmawModel
             mesh.boneWeights = partWeights.ToArray();
             mesh.SetTriangles(indices, 0);
             if (closedLip != null)
-                mesh.AddBlendShapeFrame("Closed lower lip", 100f, closedLip, null, null);
+                mesh.AddBlendShapeFrame("Closed mouth fit", 100f, closedLip, null, null);
             return mesh;
         }
 
         static Vector3 ClosedLip(Vector3 p, BoneWeight weight)
         {
-            // Seat the tip against the upper lip while keeping the jaw hinge and throat in place.
+            // Bring the lower lip forward to meet the snout and clear the cheek as the hinge closes.
             float jaw = (weight.boneIndex0 == 2 ? weight.weight0 : 0f) + (weight.boneIndex1 == 2 ? weight.weight1 : 0f)
                 + (weight.boneIndex2 == 2 ? weight.weight2 : 0f) + (weight.boneIndex3 == 2 ? weight.weight3 : 0f);
             float front = Smooth(6.5f, 12.4f, -p.y) * Smooth(9.5f, 10.7f, p.z) * Smooth(0.47f, 0.97f, jaw);
-            return new Vector3(0f, 0.42f, 2.2f) * (Scale * front);
+            float cheek = Smooth(5f, 9f, -p.y) * (1f - Smooth(11f, 14f, -p.y))
+                * Smooth(10.5f, 12.2f, p.z) * Smooth(0.38f, 0.85f, jaw);
+            return new Vector3(0f, -0.63f * cheek, 1.65f * front) * Scale;
         }
 
         List<int> ReadIndices(int count)

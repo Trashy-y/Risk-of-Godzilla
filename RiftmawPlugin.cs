@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Riftmaw;
 
-[BepInPlugin(Guid, "Godzilla", "0.28.0")]
+[BepInPlugin(Guid, "Godzilla", "0.29.2")]
 [BepInDependency(PrefabAPI.PluginGUID)]
 public sealed class RiftmawPlugin : BaseUnityPlugin
 {
@@ -77,13 +77,13 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["PASSIVE_NAME"] = "Reactor Heat",
         ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Heat drains after 5 seconds without generating it. Atomic specials spend all Heat.",
         ["CLAW_NAME"] = "Rending Claws",
-        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat.",
+        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
         ["TAIL_NAME"] = "Tail Sweep",
         ["TAIL_DESC"] = "Sweep the flanks and rear for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% damage per tick</style>. At 100% Heat, fire straight up and pulse around Godzilla for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
+        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% damage per tick</style>. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires skyward for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
@@ -126,8 +126,8 @@ internal sealed class RiftmawContent : IContentPackProvider
         body.levelMaxHealth = 54f;
         body.baseArmor = 15f;
         body.baseMoveSpeed = BaseMoveSpeed;
-        body.baseAcceleration = 33f;
-        body.sprintingSpeedMultiplier = 1.43f;
+        body.baseAcceleration = 38f;
+        body.sprintingSpeedMultiplier = 1.58f;
         body.baseDamage = 15f;
         body.levelDamage = 3f;
         body.portraitIcon = RiftmawArt.Icon("Portrait").texture;
@@ -221,11 +221,17 @@ internal sealed class RiftmawContent : IContentPackProvider
             skin.icon = icons[i];
             skin.rootObject = model;
             skin.skinDefParams = ScriptableObject.CreateInstance<SkinDefParams>();
-            skin.skinDefParams.rendererInfos = renderers.Select(renderer => new CharacterModel.RendererInfo
+            skin.skinDefParams.rendererInfos = renderers.Select(renderer =>
             {
-                renderer = renderer,
-                defaultMaterial = RiftmawModel.SkinMaterial(renderer.sharedMaterial, style),
-                defaultShadowCastingMode = renderer.shadowCastingMode
+                var material = RiftmawModel.SkinMaterial(renderer.sharedMaterial, style);
+                if (!rig.Body && (renderer == rig.HideRenderer || renderer == rig.FaceRenderer))
+                    material = RiftmawArt.PreviewMaterial(material);
+                return new CharacterModel.RendererInfo
+                {
+                    renderer = renderer,
+                    defaultMaterial = material,
+                    defaultShadowCastingMode = renderer.shadowCastingMode
+                };
             }).ToArray();
             skin.skinDefParams.meshReplacements = RiftmawModel.SkinMeshes(rig, style);
             skin.skinDefParams.gameObjectActivations = new[]
