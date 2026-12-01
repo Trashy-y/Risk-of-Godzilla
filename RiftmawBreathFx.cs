@@ -156,18 +156,19 @@ internal sealed class RiftmawBreathFx
         {
             LineRenderer arc = arcs[i];
             // Low Heat crackles with one filament; each extra one joins as the Heat rises.
-            arc.enabled = i == 0 || charge >= i * 0.34f;
+            // The 2014 jet stays a straight line: one faint, tight filament with a slow twist.
+            arc.enabled = jet ? i == 0 : i == 0 || charge >= i * 0.34f;
             if (!arc.enabled)
                 continue;
             SetAppearance(arc, i == 0 ? hot : plasma, (i == 0 ? 0.068f : 0.12f) * width * spread,
-                (0.44f + 0.48f * surge) * brightness);
+                (0.44f + 0.48f * surge) * brightness * (jet ? 0.45f : 1f));
             for (int p = 0; p < BeamPoints; p++)
             {
                 float t = p / (BeamPoints - 1f);
-                float angle = t * (Circle * 3.2f) - elapsed * 32f + i * Circle / arcs.Length;
+                float angle = t * (Circle * (jet ? 0.9f : 3.2f)) - elapsed * (jet ? 9f : 32f) + i * Circle / arcs.Length;
                 float envelope = Mathf.Sin(t * Mathf.PI);
-                float jitter = 0.80f + 0.20f * Mathf.Sin(p * 4.87f + i * 6.3f + time * 57f);
-                float radius = envelope * jitter * width * Mathf.Min(jet ? 0.30f : original ? 0.82f : 0.48f, distance * 0.15f);
+                float jitter = jet ? 1f : 0.80f + 0.20f * Mathf.Sin(p * 4.87f + i * 6.3f + time * 57f);
+                float radius = envelope * jitter * width * Mathf.Min(jet ? 0.07f : original ? 0.82f : 0.48f, distance * 0.15f);
                 arc.SetPosition(p, centerline[p] + Around(right, up, angle) * radius);
             }
         }
