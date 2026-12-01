@@ -77,17 +77,17 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["PASSIVE_NAME"] = "Reactor Heat",
         ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Heat drains after 5 seconds without generating it. Atomic specials spend all Heat.",
         ["CLAW_NAME"] = "Rending Claws",
-        ["CLAW_DESC"] = "Swipe twice for <style=cIsDamage>205% damage</style> per swing, then bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
+        ["CLAW_DESC"] = "Rake with the left claw, then the right, for <style=cIsDamage>205% damage</style> each, then lunge in and bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
         ["TAIL_NAME"] = "Tail Sweep",
         ["TAIL_DESC"] = "Sweep the flanks and rear for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
         ["STOMP_NAME"] = "Seismic Stomp",
-        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Lunge and slam for <style=cIsDamage>560% damage</style>. From the air, dive down and strike on landing.",
+        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
         ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% damage per tick</style>. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires skyward for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
-        ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Launch feet-first in your movement direction. Impact or landing deals <style=cIsDamage>640% damage</style> and builds Heat on hit."
+        ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Leap and <style=cIsUtility>sail feet-first a long distance</style> in your movement direction. Kicking an enemy deals <style=cIsDamage>640% damage</style> and rebounds off them; otherwise, deal the damage on landing. Builds Heat on hit."
     };
 
     public string identifier => RiftmawPlugin.Guid;
