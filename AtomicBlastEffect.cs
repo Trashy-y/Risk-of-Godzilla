@@ -5,25 +5,29 @@ using UnityEngine.Networking;
 
 namespace Riftmaw;
 
+// The Atomic Blast detonation: a blinding flash ball, a glowing fireball, rings of soft pressure waves and,
+// at full Heat, a mushroom cloud (stem, rolling cap and ground skirt) with a knockback shockwave.
 public sealed class AtomicBlastEffect : MonoBehaviour
 {
     private const int Samples = 48;
-    private const float CloudLifetime = 4.65f;
-    private const float ExplosionLifetime = 0.88f;
+    private const float CloudLifetime = 5.2f;
+    private const float ExplosionLifetime = 1.15f;
     private const float WaveDelay = 0.24f;
     private const float WaveDuration = 1.18f;
     private const float WaveRadius = 43f;
+    private const int StemPuffs = 10, CapPuffs = 22, SkirtPuffs = 14;
     private static readonly Color White = new(0.91f, 0.99f, 1f);
     private static readonly Color Cyan = new(0.23f, 0.77f, 1f);
     private static readonly Color Ember = new(1f, 0.53f, 0.25f);
     private static readonly Color Smoke = new(0.26f, 0.19f, 0.17f);
-    private static Sprite cloudSprite;
-    private LineRenderer[] pressure, plume, dome, fragments;
-    private SpriteRenderer[] cloud;
+    private static Sprite cloudSprite, glowSprite;
+    private static Material glowMaterial, ringMaterial;
+    private LineRenderer[] pressure, fragments;
+    private SpriteRenderer[] cloud, fire, flashBalls;
     private LineRenderer shockwave;
     private HashSet<HealthComponent> pushed;
     private TeamMask enemies;
-    private Vector3 waveOrigin;
+    private Vector3 waveOrigin, eye;
     private Camera sceneCamera;
     private Light flash;
     private float radius, heat, age, started, lastReach;
@@ -40,19 +44,28 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         {
             GodzillaSkin.Evolved => (new Color(1f, 0.26f, 0.67f), new Color(0.92f, 0.04f, 0.46f),
                 new Color(1f, 0.68f, 0.88f), new Color(1f, 0.34f, 0.72f),
-                new Color(0.25f, 0.13f, 0.21f), new Color(0.48f, 0.31f, 0.44f)),
+                new Color(0.20f, 0.10f, 0.17f), new Color(0.52f, 0.36f, 0.48f)),
             GodzillaSkin.KingOfTheMonsters => (new Color(0.17f, 0.63f, 1f), new Color(0.10f, 0.32f, 1f),
                 new Color(0.59f, 0.86f, 1f), new Color(0.17f, 0.63f, 1f),
-                new Color(0.16f, 0.20f, 0.26f), new Color(0.37f, 0.45f, 0.54f)),
-            _ => (Cyan, Ember, White, new Color(1f, 0.94f, 0.74f), Smoke, new Color(0.47f, 0.34f, 0.28f))
+                new Color(0.13f, 0.15f, 0.20f), new Color(0.44f, 0.50f, 0.60f)),
+            _ => (Cyan, Ember, White, new Color(1f, 0.94f, 0.74f), Smoke, new Color(0.55f, 0.42f, 0.35f))
         };
         started = Time.time;
         waveOrigin = waveCenter;
-        pressure = new LineRenderer[full ? 3 : 0];
-        plume = new LineRenderer[full ? 9 : 0];
-        dome = new LineRenderer[full ? 5 : 2];
-        fragments = new LineRenderer[full ? 33 : 12];
-        cloud = new SpriteRenderer[full ? 43 : 13];
+        if (!cloudSprite)
+            cloudSprite = MakeCloudSprite();
+        if (!glowSprite)
+            glowSprite = MakeGlowSprite();
+        if (!glowMaterial)
+            glowMaterial = RiftmawArt.Glow("Atomic blast glow", glowSprite.texture);
+        if (!ringMaterial)
+            ringMaterial = RiftmawArt.Glow("Atomic blast ring", RiftmawArt.BeamTexture());
+
+        pressure = new LineRenderer[full ? 3 : 2];
+        fragments = new LineRenderer[full ? 33 : 14];
+        cloud = new SpriteRenderer[full ? StemPuffs + CapPuffs + SkirtPuffs : 14];
+        fire = new SpriteRenderer[full ? 20 : 9];
+        flashBalls = new SpriteRenderer[3];
         if (full)
         {
             shockwave = Ring("Knockback shockwave");
@@ -65,33 +78,43 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         }
         for (int i = 0; i < pressure.Length; i++)
             pressure[i] = Ring($"Pressure wave {i + 1}");
-        for (int i = 0; i < plume.Length; i++)
-            plume[i] = Ring($"Rising fireball {i + 1}");
-        for (int i = 0; i < dome.Length; i++)
-            dome[i] = Ring($"Flash dome {i + 1}");
         sceneCamera = LocalUserManager.GetFirstLocalUser()?.cameraRigController?.sceneCam;
-        if (!cloudSprite)
-            cloudSprite = MakeCloudSprite();
         for (int i = 0; i < cloud.Length; i++)
-        {
-            cloud[i] = RiftmawArt.Node(transform, "Blast cloud", Vector3.zero).gameObject.AddComponent<SpriteRenderer>();
-            cloud[i].sprite = cloudSprite;
-        }
+            cloud[i] = Puff("Blast smoke", cloudSprite, null);
+        for (int i = 0; i < fire.Length; i++)
+            fire[i] = Puff("Fireball glow", glowSprite, glowMaterial);
+        for (int i = 0; i < flashBalls.Length; i++)
+            flashBalls[i] = Puff("Detonation flash ball", glowSprite, glowMaterial);
         for (int i = 0; i < fragments.Length; i++)
         {
             fragments[i] = RiftmawArt.Line(transform, "Hot debris", ember, 0.16f);
+            if (ringMaterial)
+                fragments[i].sharedMaterial = ringMaterial;
             fragments[i].useWorldSpace = false;
         }
         flash = RiftmawArt.Node(transform, "Detonation flash", Vector3.up * 1.8f).gameObject.AddComponent<Light>();
         flash.type = LightType.Point;
         flash.shadows = LightShadows.None;
-        flash.range = radius * 1.45f;
+        flash.range = radius * 1.6f;
         Update();
+        LateUpdate();
+    }
+
+    private SpriteRenderer Puff(string name, Sprite sprite, Material material)
+    {
+        var puff = RiftmawArt.Node(transform, name, Vector3.zero).gameObject.AddComponent<SpriteRenderer>();
+        puff.sprite = sprite;
+        if (material)
+            puff.sharedMaterial = material;
+        puff.enabled = false;
+        return puff;
     }
 
     private LineRenderer Ring(string name)
     {
         var ring = RiftmawArt.Line(transform, name, White, 0.4f);
+        if (ringMaterial)
+            ring.sharedMaterial = ringMaterial;
         ring.useWorldSpace = false;
         ring.loop = true;
         ring.positionCount = Samples;
@@ -106,55 +129,30 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-        flash.color = Color.Lerp(flashColor, ember, Mathf.Clamp01(age * 2.4f));
-        flash.intensity = (fullHeat ? 26f : Mathf.Lerp(7f, 11f, heat)) * Mathf.Exp(-age * 6.7f);
+        flash.color = Color.Lerp(flashColor, energy, Mathf.Clamp01(age * 2.4f));
+        flash.intensity = (fullHeat ? 30f : Mathf.Lerp(8f, 13f, heat)) * Mathf.Exp(-age * (fullHeat ? 2.6f : 6.7f));
+        flash.transform.localPosition = Vector3.up * (fullHeat ? radius * Lerp01(0.2f, 1.1f, Rise) : 1.8f);
         if (shockwave)
         {
             float time = Mathf.InverseLerp(WaveDelay, WaveDelay + WaveDuration, age);
             if (time > 0f && time < 1f)
             {
-                float fade = 1f - 0.72f * time;
-                DrawRing(shockwave, WaveReach(time), 0.45f, 0.10f, 1.75f * fade,
-                    Color.Lerp(flashColor, energy, time), fade, 0f);
+                float fade = 1f - time;
+                DrawRing(shockwave, WaveReach(time), 0.35f, 0.18f, 3.4f * (1f - 0.55f * time),
+                    Color.Lerp(flashColor, energy, time), fade * 0.9f, 0f);
             }
             else
                 shockwave.enabled = false;
         }
-        float domeTime = Mathf.Clamp01(age / 0.38f);
-        for (int i = 0; i < dome.Length; i++)
-        {
-            dome[i].enabled = domeTime < 1f;
-            if (!dome[i].enabled)
-                continue;
-            float angle = (i + 0.5f) / dome.Length * 1.45f;
-            float size = radius * Mathf.Lerp(0.10f, fullHeat ? 0.68f : 0.40f, 1f - Mathf.Pow(1f - domeTime, 2.4f));
-            float fade = (1f - domeTime) * (1f - domeTime);
-            DrawRing(dome[i], size * Mathf.Cos(angle), size * Mathf.Sin(angle), 0.05f, 0.32f * fade,
-                Color.Lerp(flashColor, energy, domeTime), fade * 0.84f, i);
-        }
         for (int i = 0; i < pressure.Length; i++)
         {
-            float travel = Mathf.Clamp01((age - 0.085f * i) / (0.62f + 0.21f * i));
+            float travel = Mathf.Clamp01((age - 0.07f * i) / (0.55f + 0.22f * i));
             pressure[i].enabled = travel > 0f && travel < 1f;
             if (!pressure[i].enabled)
                 continue;
-            float reach = radius * (1f - Mathf.Pow(1f - travel, 2.6f)) * (1.13f - i * 0.10f);
-            DrawRing(pressure[i], reach, 0.28f + 0.46f * i, 0.065f,
-                (1f - travel) * (0.95f - i * 0.15f), i == 0 ? flashColor : energy, 1f - travel, i);
-        }
-        float rise = 1f - Mathf.Exp(-age * 1.7f);
-        float visible = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.20f, 0.95f, age));
-        Color hot = Color.Lerp(energy, ember, Mathf.SmoothStep(0f, 1f, age * 1.45f));
-        for (int i = 0; i < plume.Length; i++)
-        {
-            float slice = i / (plume.Length - 1f);
-            float cap = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.38f, 1f, slice));
-            float spread = radius * (0.055f + 0.20f * cap) * (0.32f + 0.68f * rise);
-            float height = radius * (0.03f + slice * (0.09f + rise * 0.57f));
-            DrawRing(plume[i], spread, height, spread * 0.19f,
-                radius * (0.025f + 0.027f * cap) * visible, Color.Lerp(hot, flashColor, Mathf.Exp(-age * 6f)),
-                visible * 0.82f, i * 0.9f);
-            plume[i].enabled = visible > 0f;
+            float reach = radius * (1f - Mathf.Pow(1f - travel, 2.6f)) * (1.10f - i * 0.12f);
+            DrawRing(pressure[i], reach, 0.25f + 0.35f * i, 0.12f,
+                (2.4f - 0.5f * i) * (1f - 0.6f * travel), i == 0 ? flashColor : energy, (1f - travel) * 0.85f, i);
         }
         for (int i = 0; i < fragments.Length; i++)
         {
@@ -166,13 +164,18 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float angle = i * 2.39996f;
             Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             Vector3 point = outward * (radius * time * (0.42f + 0.12f * (i % 4))) +
-                Vector3.up * (0.6f + radius * Mathf.Sin(time * Mathf.PI) * 0.24f);
+                Vector3.up * (0.6f + radius * Mathf.Sin(time * Mathf.PI) * (0.24f + 0.1f * (i % 3)));
             fragment.SetPosition(0, point);
-            fragment.SetPosition(1, point - outward * (1.1f - 0.65f * time) - Vector3.up * 0.31f);
-            fragment.widthMultiplier = 0.24f * (1f - time);
-            SetColor(fragment, i % 3 == 0 ? energy : ember, 1f - time);
+            fragment.SetPosition(1, point - outward * (1.4f - 0.8f * time) - Vector3.up * 0.3f);
+            fragment.widthMultiplier = 0.22f * (1f - time);
+            SetColor(fragment, Color.Lerp(flashColor, i % 3 == 0 ? energy : ember, time * 1.5f), 1f - time);
         }
     }
+
+    // How far the mushroom cap has risen (0 at detonation, approaching 1).
+    private float Rise => 1f - Mathf.Exp(-age * 1.05f);
+
+    private static float Lerp01(float a, float b, float t) => Mathf.Lerp(a, b, t);
 
     private static float WaveReach(float progress) =>
         WaveRadius * (1f - Mathf.Pow(1f - progress, 1.48f));
@@ -219,56 +222,147 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private void LateUpdate()
     {
         var camera = sceneCamera ? sceneCamera : Camera.main;
-        if (!camera)
+        if (!camera || age >= (fullHeat ? CloudLifetime : ExplosionLifetime))
             return;
-        float grow = 1f - Mathf.Exp(-age * 2.1f);
-        float rise = 1f - Mathf.Exp(-age * 1.12f);
-        float fade = 1f - Mathf.SmoothStep(0f, 1f, fullHeat
-            ? Mathf.InverseLerp(1.85f, CloudLifetime, age)
-            : Mathf.InverseLerp(0.19f, ExplosionLifetime, age));
+        Quaternion facing = camera.transform.rotation;
+        eye = camera.transform.position;
+
+        // A blinding ball of light that swells and burns out within the first instant.
+        float flashTime = Mathf.Clamp01(age / (fullHeat ? 0.55f : 0.32f));
+        for (int i = 0; i < flashBalls.Length; i++)
+        {
+            float size = radius * (fullHeat ? 1.5f : 1.0f) * (0.35f + 0.65f * Mathf.Sqrt(flashTime)) * (1f - 0.28f * i);
+            Color tint = Color.Lerp(i == 2 ? Color.white : flashColor, energy, flashTime * (0.5f + 0.25f * i));
+            Draw(flashBalls[i], Vector3.up * radius * 0.16f, size, facing, i * 40f, tint,
+                Mathf.Pow(1f - flashTime, 1.6f) * (0.85f - 0.15f * i));
+        }
+
+        if (fullHeat)
+            DrawMushroom(facing);
+        else
+            DrawBurst(facing);
+    }
+
+    // A partial-Heat blast: a squat ball of fire that billows out and cools to smoke.
+    private void DrawBurst(Quaternion facing)
+    {
+        float grow = 1f - Mathf.Exp(-age * 4.2f);
+        float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, ExplosionLifetime, age));
+        float hot = Mathf.Exp(-age * 3.4f);
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
             float slice = Mathf.Repeat(i * 0.3677f, 1f);
-            float angle = i * 2.39996f + age * 0.24f;
-            Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            bool cap = i >= 15;
-            float capRise = Mathf.Lerp(0.20f, 1.23f, rise);
-            Vector3 position;
-            float size;
-            if (!fullHeat)
-            {
-                position = (outward * (0.10f + 0.28f * seed)
-                    + Vector3.up * (0.035f + 0.22f * slice)) * (radius * grow);
-                size = radius * (0.14f + 0.44f * grow) * (0.38f + 0.25f * seed);
-            }
-            else if (cap)
-            {
-                position = Vector3.up * (radius * (capRise + 0.24f * slice))
-                    + outward * (radius * grow * (0.05f + 0.47f * seed));
-                size = radius * grow * (0.30f + 0.23f * slice);
-            }
-            else
-            {
-                position = Vector3.up * (radius * capRise * (0.08f + 0.79f * slice))
-                    + outward * (radius * grow * (0.018f + 0.112f * seed));
-                size = radius * grow * (0.17f + 0.12f * seed);
-            }
-            var sprite = cloud[i];
-            sprite.transform.localPosition = position;
-            sprite.transform.rotation = camera.transform.rotation * Quaternion.Euler(0f, 0f, 90f * seed + age * 8f);
-            sprite.transform.localScale = Vector3.one * size;
-            float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f + slice * 0.30f, 1.46f, age));
-            Color tint = Color.Lerp(Color.Lerp(cloudGlow, ember, Mathf.Clamp01(age * 1.7f)),
-                Color.Lerp(smokeShadow, smokeHighlight, seed), cool);
-            tint.a = fade * Mathf.Lerp(0.3f, 1f, grow) * (cap ? 0.85f : 0.78f);
-            sprite.color = tint;
+            Vector3 outward = Around(i * 2.39996f + age * 0.3f);
+            Vector3 position = (outward * (0.10f + 0.30f * seed) + Vector3.up * (0.05f + 0.26f * slice + 0.12f * age))
+                * (radius * grow);
+            float size = radius * (0.16f + 0.40f * grow) * (0.40f + 0.25f * seed);
+            Color smoke = Color.Lerp(smokeShadow, smokeHighlight, slice * 0.6f + seed * 0.4f);
+            Draw(cloud[i], position, size, facing, 90f * seed + age * 12f, Color.Lerp(cloudGlow, smoke,
+                Mathf.SmoothStep(0f, 1f, age * 2.6f)), fade * Mathf.Lerp(0.4f, 0.9f, grow));
         }
+        for (int i = 0; i < fire.Length; i++)
+        {
+            float seed = Mathf.Repeat(i * 0.618034f + 0.2f, 1f);
+            Vector3 outward = Around(i * 2.39996f + 1.3f);
+            Vector3 position = (outward * (0.06f + 0.22f * seed) + Vector3.up * (0.10f + 0.20f * seed)) * (radius * grow);
+            Draw(fire[i], position, radius * (0.25f + 0.30f * grow) * (0.6f + 0.4f * seed), facing, 70f * seed,
+                Color.Lerp(flashColor, Color.Lerp(energy, ember, 0.5f), 1f - hot), hot * 0.75f);
+        }
+    }
+
+    // A full-Heat blast: a stem of fire punching up into a rolling, glowing cap over a spreading ground skirt.
+    private void DrawMushroom(Quaternion facing)
+    {
+        float rise = Rise;
+        float grow = 1f - Mathf.Exp(-age * 2.3f);
+        float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.6f, CloudLifetime, age));
+        float capHeight = radius * Mathf.Lerp(0.25f, 1.30f, rise);
+        float capWidth = radius * Mathf.Lerp(0.18f, 0.46f, grow);
+        // The cap stays incandescent from inside long after the flash, cooling from the stem upwards.
+        float glowing = Mathf.Exp(-age * 0.75f);
+        int index = 0;
+        for (int i = 0; i < StemPuffs; i++, index++)
+        {
+            float slice = (i + 0.5f) / StemPuffs;
+            float seed = Mathf.Repeat(i * 0.618034f, 1f);
+            Vector3 sway = Around(i * 2.39996f + age * 0.5f) * radius * (0.035f + 0.03f * seed);
+            Vector3 position = Vector3.up * (capHeight * slice * 0.92f) + sway;
+            float size = radius * (0.27f + 0.10f * seed) * Mathf.Lerp(0.6f, 1f, grow) * Mathf.Lerp(1.2f, 0.85f, slice);
+            float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 1.6f - 0.6f * slice, age));
+            Draw(cloud[index], position, size, facing, 90f * seed + age * 6f, SmokeTint(cool, 0.25f + 0.4f * slice, seed),
+                fade * Mathf.Lerp(0.5f, 0.92f, grow));
+        }
+        for (int i = 0; i < CapPuffs; i++, index++)
+        {
+            float seed = Mathf.Repeat(i * 0.618034f, 1f);
+            float slice = Mathf.Repeat(i * 0.3677f, 1f);
+            // Puffs ride a torus that rolls outward and upward over the top, like a real mushroom cap.
+            float roll = slice * Mathf.PI * 2f + age * 1.3f;
+            Vector3 outward = Around(i * 2.39996f + age * 0.18f);
+            float tube = capWidth * 0.42f;
+            Vector3 position = Vector3.up * (capHeight + Mathf.Sin(roll) * tube * 0.75f)
+                + outward * (capWidth * (0.55f + 0.25f * seed) + Mathf.Cos(roll) * tube);
+            float size = capWidth * (0.62f + 0.30f * seed);
+            float top = Mathf.Clamp01(0.5f + 0.5f * Mathf.Sin(roll));
+            float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f + 0.5f * top, 2.4f, age));
+            Draw(cloud[index], position, size, facing, 90f * seed + age * 9f, SmokeTint(cool, 0.45f + 0.55f * top, seed),
+                fade * Mathf.Lerp(0.35f, 0.95f, grow));
+        }
+        for (int i = 0; i < SkirtPuffs; i++, index++)
+        {
+            float seed = Mathf.Repeat(i * 0.618034f, 1f);
+            float spread = 1f - Mathf.Exp(-age * (1.6f + 0.5f * seed));
+            Vector3 position = Around(i * (2f * Mathf.PI / SkirtPuffs) + seed) * radius * (0.12f + 1.05f * spread)
+                + Vector3.up * radius * (0.04f + 0.05f * seed);
+            float size = radius * (0.18f + 0.26f * spread) * (0.8f + 0.3f * seed);
+            float cool = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.9f, age));
+            Draw(cloud[index], position, size, facing, 90f * seed + age * 5f, SmokeTint(cool, 0.2f, seed),
+                fade * (1f - 0.65f * spread) * 0.85f);
+        }
+        for (int i = 0; i < fire.Length; i++)
+        {
+            float seed = Mathf.Repeat(i * 0.618034f + 0.3f, 1f);
+            bool inCap = i >= 6;
+            Vector3 position = inCap
+                ? Vector3.up * capHeight + Around(i * 2.39996f + age * 0.3f) * capWidth * (0.25f + 0.45f * seed)
+                : Vector3.up * capHeight * ((i + 0.5f) / 6f) * 0.85f;
+            float size = inCap ? capWidth * (0.8f + 0.4f * seed) : radius * (0.22f + 0.08f * seed);
+            float heatLeft = inCap ? glowing : Mathf.Exp(-age * 1.4f);
+            Color tint = Color.Lerp(flashColor, Color.Lerp(energy, ember, 0.55f), Mathf.Clamp01(age * 0.9f));
+            Draw(fire[i], position, size, facing, 70f * seed + age * 20f, tint, heatLeft * 0.5f * fade);
+        }
+    }
+
+    // Smoke glows with the blast's colour while hot and cools to soot, lit from above.
+    private Color SmokeTint(float cool, float light, float seed)
+    {
+        Color hot = Color.Lerp(Color.Lerp(cloudGlow, ember, 0.30f), Color.white, 0.30f);
+        Color soot = Color.Lerp(smokeShadow, smokeHighlight, Mathf.Clamp01(light * 0.85f + seed * 0.25f));
+        return Color.Lerp(hot, soot, cool);
+    }
+
+    private static Vector3 Around(float angle) => new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+
+    private void Draw(SpriteRenderer puff, Vector3 localPosition, float size, Quaternion facing, float spin,
+        Color tint, float alpha)
+    {
+        // Puffs thin out as the camera nears them, so a blast at Godzilla's feet never blacks out the screen.
+        float clearance = Vector3.Distance(transform.TransformPoint(localPosition), eye) - size * 0.5f;
+        alpha *= Mathf.Lerp(0.18f, 1f, Mathf.InverseLerp(2f, 14f, clearance));
+        puff.enabled = alpha > 0.01f && size > 0.01f;
+        if (!puff.enabled)
+            return;
+        puff.transform.localPosition = localPosition;
+        puff.transform.rotation = facing * Quaternion.Euler(0f, 0f, spin);
+        puff.transform.localScale = Vector3.one * size;
+        tint.a = Mathf.Clamp01(alpha);
+        puff.color = tint;
     }
 
     private static Sprite MakeCloudSprite()
     {
-        const int size = 96;
+        const int size = 128;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
             name = "Atomic fireball cloud",
@@ -280,17 +374,43 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         for (int x = 0; x < size; x++)
         {
             Vector2 p = new Vector2(x, y) / (size - 1f) * 2f - Vector2.one;
-            float billows = Mathf.PerlinNoise(p.x * 2.7f + 8.4f, p.y * 2.7f + 17.1f);
-            float grain = Mathf.PerlinNoise(p.x * 6.3f + 21.6f, p.y * 6.3f + 4.2f);
-            float edge = p.magnitude + (billows - 0.5f) * 0.27f;
-            float alpha = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.96f, edge))) *
-                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.85f, 1f, p.magnitude)));
-            float folds = Mathf.Clamp01(0.53f + 0.40f * billows + 0.12f * grain + p.y * 0.16f);
+            float billows = Mathf.PerlinNoise(p.x * 2.4f + 8.4f, p.y * 2.4f + 17.1f);
+            float lumps = Mathf.PerlinNoise(p.x * 4.6f + 3.3f, p.y * 4.6f + 11.8f);
+            float grain = Mathf.PerlinNoise(p.x * 9.1f + 21.6f, p.y * 9.1f + 4.2f);
+            float edge = p.magnitude + (billows - 0.5f) * 0.38f + (lumps - 0.5f) * 0.16f;
+            float alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 0.90f, edge));
+            alpha *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.88f, 1f, p.magnitude));
+            // Lit from above: bright billow tops, shadowed undersides, with lumpy folds between.
+            float folds = Mathf.Clamp01(0.44f + 0.34f * lumps + 0.06f * grain + p.y * 0.30f - 0.18f * (billows - 0.5f));
             pixels[y * size + x] = new Color(folds, folds, folds, alpha);
         }
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
         return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    private static Sprite MakeGlowSprite()
+    {
+        const int size = 96;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "Atomic blast glow",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            Vector2 p = new Vector2(x, y) / (size - 1f) * 2f - Vector2.one;
+            float noise = Mathf.PerlinNoise(p.x * 3.1f + 2.2f, p.y * 3.1f + 9.7f);
+            float falloff = Mathf.Clamp01(1f - p.magnitude);
+            float alpha = Mathf.Pow(falloff, 1.5f) * Mathf.Lerp(0.6f, 1f, noise);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
     }
 
     private void DrawRing(LineRenderer ring, float radius, float height, float distortion, float width,
