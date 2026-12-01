@@ -7,25 +7,18 @@ namespace Riftmaw;
 
 public sealed class Reactor : MonoBehaviour
 {
+    private const float HeatGainMultiplier = 0.52f;
+
     public float Heat { get; private set; }
     public RiftmawRig Rig;
-    private float sinceHit;
     private float comboExpires;
     private int combo;
-
-    private void FixedUpdate()
-    {
-        sinceHit += Time.fixedDeltaTime;
-        if (sinceHit > 5f)
-            Heat = Mathf.Max(0f, Heat - 9f * Time.fixedDeltaTime);
-    }
 
     internal void AddHeat(float amount)
     {
         if (amount <= 0f)
             return;
-        sinceHit = 0f;
-        Heat = Mathf.Min(100f, Heat + amount);
+        Heat = Mathf.Min(100f, Heat + amount * HeatGainMultiplier);
     }
 
     internal float Discharge()

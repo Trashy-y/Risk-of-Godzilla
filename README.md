@@ -15,7 +15,7 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 
 | Slot | Move | How it plays |
 | --- | --- | --- |
-| Passive | Reactor Heat | Claw, tail, and stomp hits fill the meter. Heat starts draining after five seconds without a hit that generates it. |
+| Passive | Reactor Heat | Claw, tail, and utility hits fill the meter. Save your Heat for an atomic special. |
 | Primary | Rending Claws | Hold the primary button to swipe left, swipe right, then bite. Aim up to reach low-flying enemies with the bite. The bite generates more Heat. |
 | Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
 | Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |

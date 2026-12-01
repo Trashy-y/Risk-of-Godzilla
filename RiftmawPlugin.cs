@@ -50,7 +50,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
         GUI.color = Color.white;
         heatLabel ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
         heatLabel.fontSize = Mathf.RoundToInt(13f * scale);
-        GUI.Label(new Rect(x + 7f * scale, y, width, 23f * scale), $"REACTOR HEAT   {Mathf.RoundToInt(reactor.Heat)}%", heatLabel);
+        GUI.Label(new Rect(x + 7f * scale, y, width, 23f * scale), $"REACTOR HEAT   {Mathf.FloorToInt(reactor.Heat)}%", heatLabel);
         GUI.color = Color.Lerp(new Color(0.15f, 0.56f, 0.79f), new Color(0.67f, 0.91f, 1f), reactor.Heat / 100f);
         GUI.DrawTexture(new Rect(x + 3f * scale, y + 23f * scale, (width - 6f * scale) * reactor.Heat / 100f, 3f * scale), Texture2D.whiteTexture);
         GUI.color = original;
@@ -75,7 +75,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
-        ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Heat drains after 5 seconds without generating it. Atomic specials spend all Heat.",
+        ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Stored Heat lasts until you spend it on an atomic special.",
         ["CLAW_NAME"] = "Rending Claws",
         ["CLAW_DESC"] = "Rake with the left claw, then the right, for <style=cIsDamage>205% damage</style> each, then lunge in and bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
         ["TAIL_NAME"] = "Tail Sweep",
