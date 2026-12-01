@@ -6,17 +6,20 @@ internal sealed class RiftmawBreathFx
 {
     private const float Circle = 2f * Mathf.PI;
     private const int BeamPoints = 23;
-    private static readonly Color Blue = new(0.12f, 0.58f, 1f);
-    private static readonly Color Cyan = new(0.36f, 0.90f, 1f);
-    private static readonly Color White = new(0.91f, 0.99f, 1f);
-    private static readonly Color KingBlue = new(0.085f, 0.31f, 1f);
-    private static readonly Color KingCyan = new(0.16f, 0.65f, 1f);
-    private static readonly Color KingCore = new(0.62f, 0.88f, 1f);
-    private static readonly Color EvolvedHalo = new(1f, 0.055f, 0.43f);
-    private static readonly Color EvolvedSheath = new(1f, 0.27f, 0.65f);
-    private static readonly Color EvolvedCore = new(1f, 0.77f, 0.91f);
+    // 2014: a blue-white plasma. 2019: a deep electric-blue glow round a searing white-cyan core.
+    // Evolved: a magenta glow round a hot pink-white core. The layers are additive, so the core burns to white.
+    private static readonly Color Blue = new(0.10f, 0.42f, 1f);
+    private static readonly Color Cyan = new(0.30f, 0.78f, 1f);
+    private static readonly Color White = new(0.86f, 0.96f, 1f);
+    private static readonly Color KingBlue = new(0.04f, 0.22f, 1f);
+    private static readonly Color KingCyan = new(0.12f, 0.62f, 1f);
+    private static readonly Color KingCore = new(0.80f, 0.95f, 1f);
+    private static readonly Color EvolvedHalo = new(0.78f, 0.03f, 0.62f);
+    private static readonly Color EvolvedSheath = new(1f, 0.20f, 0.62f);
+    private static readonly Color EvolvedCore = new(1f, 0.82f, 0.94f);
     private readonly Transform mouth, head;
     private readonly GameObject root;
+    private readonly Material flowing, soft;
     private readonly LineRenderer halo, sheath, core;
     private readonly LineRenderer[] arcs = new LineRenderer[3];
     private readonly LineRenderer[] sparks = new LineRenderer[12];
@@ -29,19 +32,21 @@ internal sealed class RiftmawBreathFx
         this.mouth = mouth;
         this.head = head;
         root = RiftmawArt.Node(parent, "Atomic Breath Effects", Vector3.zero).gameObject;
-        halo = Ribbon("Blue halo", Blue, BeamPoints);
-        sheath = Ribbon("Ion sheath", Cyan, BeamPoints);
-        core = Ribbon("White core", White, BeamPoints);
+        flowing = RiftmawArt.Glow("Atomic beam plasma", RiftmawArt.BeamTexture());
+        soft = RiftmawArt.Glow("Atomic beam sparks", RiftmawArt.BeamTexture());
+        halo = Ribbon("Blue halo", Blue, BeamPoints, flowing);
+        sheath = Ribbon("Ion sheath", Cyan, BeamPoints, flowing);
+        core = Ribbon("White core", White, BeamPoints, flowing);
         var taper = new AnimationCurve(new Keyframe(0f, 0.33f), new Keyframe(0.085f, 1f),
             new Keyframe(0.83f, 0.86f), new Keyframe(1f, 0.48f));
         halo.widthCurve = sheath.widthCurve = core.widthCurve = taper;
         for (int i = 0; i < arcs.Length; i++)
-            arcs[i] = Ribbon($"Filament {i + 1}", i == 0 ? White : Cyan, BeamPoints);
+            arcs[i] = Ribbon($"Filament {i + 1}", i == 0 ? White : Cyan, BeamPoints, flowing);
         for (int i = 0; i < sparks.Length; i++)
-            sparks[i] = Ribbon($"Spark {i + 1}", i % 3 == 0 ? White : Blue, 3);
+            sparks[i] = Ribbon($"Spark {i + 1}", i % 3 == 0 ? White : Blue, 3, soft);
         for (int i = 0; i < rings.Length; i++)
         {
-            rings[i] = Ribbon($"Shock ring {i + 1}", Cyan, 28);
+            rings[i] = Ribbon($"Shock ring {i + 1}", Cyan, 28, soft);
             rings[i].loop = true;
         }
         mouthLight = PointLight("Charge Light");
@@ -71,7 +76,7 @@ internal sealed class RiftmawBreathFx
             LineRenderer arc = arcs[i];
             arc.enabled = build > 0.16f;
             if (!arc.enabled) continue;
-            SetAppearance(arc, plasma, 0.025f + 0.044f * build, pulse * 0.8f);
+            SetAppearance(arc, plasma, (0.025f + 0.044f * build) * Spread, pulse * 0.8f);
             for (int p = 0; p < BeamPoints; p++)
             {
                 float t = p / (BeamPoints - 1f);
@@ -90,7 +95,7 @@ internal sealed class RiftmawBreathFx
             Vector3 vector = radial * (0.65f + i % 4 * 0.15f) + forward * (0.20f - i % 5 * 0.18f);
             Vector3 tip = origin + vector * (1f - t) * (1.35f - build * 0.58f);
             Color tint = i % 3 == 0 ? hot : fringe;
-            SetAppearance(spark, tint, 0.023f + 0.020f * pulse,
+            SetAppearance(spark, tint, (0.023f + 0.020f * pulse) * Spread,
                 pulse * Mathf.Sin(t * Mathf.PI));
             spark.SetPosition(0, tip + vector * 0.16f);
             spark.SetPosition(1, tip + vector * 0.06f);
@@ -119,9 +124,13 @@ internal sealed class RiftmawBreathFx
         float width = Mathf.Lerp(0.92f, 1.27f, heat) * release * (1f + ignition * 0.80f);
         var (fringe, plasma, hot) = Palette(skin);
         bool original = skin == GodzillaSkin.Original;
-        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width, 0.30f + surge * 0.16f);
-        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width, 0.53f + surge * 0.23f);
-        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width, 0.87f + surge * 0.13f);
+        // The plasma streams outward along the beam.
+        if (flowing)
+            flowing.mainTextureOffset = new Vector2(-elapsed * 9f, 0f);
+        float spread = Spread;
+        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width * spread, 0.30f + surge * 0.16f);
+        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width * spread, 0.53f + surge * 0.23f);
+        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width * spread, 0.87f + surge * 0.13f);
         for (int p = 0; p < BeamPoints; p++)
         {
             float t = p / (BeamPoints - 1f);
@@ -137,7 +146,7 @@ internal sealed class RiftmawBreathFx
         {
             LineRenderer arc = arcs[i];
             arc.enabled = true;
-            SetAppearance(arc, i == 0 ? hot : plasma, (i == 0 ? 0.068f : 0.12f) * width, 0.44f + 0.48f * surge);
+            SetAppearance(arc, i == 0 ? hot : plasma, (i == 0 ? 0.068f : 0.12f) * width * spread, 0.44f + 0.48f * surge);
             for (int p = 0; p < BeamPoints; p++)
             {
                 float t = p / (BeamPoints - 1f);
@@ -174,7 +183,7 @@ internal sealed class RiftmawBreathFx
             float t = Mathf.Repeat(elapsed * 3.9f + i * 0.5f, 1f);
             float radius = (0.20f + t * 1.42f) * width;
             Color tint = i == 0 ? plasma : fringe;
-            SetAppearance(ring, tint, 0.064f * width, (1f - t) * (0.62f + 0.30f * surge));
+            SetAppearance(ring, tint, 0.064f * width * Spread, (1f - t) * (0.62f + 0.30f * surge));
             for (int p = 0; p < ring.positionCount; p++)
                 ring.SetPosition(p, origin + normal * 0.07f + Around(right, up, p * Circle / ring.positionCount) * radius);
         }
@@ -188,7 +197,7 @@ internal sealed class RiftmawBreathFx
             Vector3 ray = Around(right, up, angle) * (1f + i % 3 * 0.38f) + normal * (0.4f + i % 4 * 0.22f);
             Vector3 tip = origin + ray * (t * width);
             Color tint = i % 3 == 0 ? hot : plasma;
-            SetAppearance(spark, tint, 0.048f * width, (1f - t) * 0.89f);
+            SetAppearance(spark, tint, 0.048f * width * Spread, (1f - t) * 0.89f);
             spark.SetPosition(0, tip - ray * Mathf.Min(t, 0.22f) * width);
             spark.SetPosition(1, tip - ray * Mathf.Min(t, 0.10f) * width);
             spark.SetPosition(2, tip);
@@ -201,14 +210,23 @@ internal sealed class RiftmawBreathFx
         line.SetPositions(centerline);
     }
 
-    private LineRenderer Ribbon(string name, Color color, int points)
+    private LineRenderer Ribbon(string name, Color color, int points, Material glow)
     {
         LineRenderer line = RiftmawArt.Line(root.transform, name, color, 1f);
         line.positionCount = points;
         line.numCornerVertices = 0;
         line.numCapVertices = 1;
+        if (glow)
+        {
+            line.sharedMaterial = glow;
+            line.textureMode = glow == flowing ? LineTextureMode.Tile : LineTextureMode.Stretch;
+            line.numCapVertices = 0;
+        }
         return line;
     }
+
+    // With the soft glow the visible edge sits well inside the ribbon, so ribbons are drawn wider to match.
+    private float Spread => flowing ? 1.7f : 1f;
 
     private Light PointLight(string name)
     {

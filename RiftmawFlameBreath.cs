@@ -7,8 +7,10 @@ internal sealed class RiftmawFlameBreath
 {
     private const int StreamCount = 48;
     private const int ImpactCount = 9;
-    private static readonly Color FlameFringe = new(0.45f, 0.70f, 1f);
-    private static readonly Color HotFlame = new(1f, 0.99f, 0.97f);
+    // 2014's breath is a blue plasma flame: deep blue at the fringe, pale blue inside. The puffs are additive,
+    // so the dense middle of the stream burns to blue-white.
+    private static readonly Color FlameFringe = new(0.13f, 0.45f, 1f);
+    private static readonly Color HotFlame = new(0.58f, 0.86f, 1f);
     private static readonly Color KingFringe = new(0.07f, 0.34f, 1f);
     private static readonly Color KingFlame = new(0.25f, 0.71f, 1f);
     private static readonly Color EvolvedFringe = new(0.95f, 0.07f, 0.47f);
@@ -18,6 +20,7 @@ internal sealed class RiftmawFlameBreath
     private readonly SpriteRenderer[] stream = new SpriteRenderer[StreamCount];
     private readonly SpriteRenderer[] wash = new SpriteRenderer[ImpactCount];
     private readonly Light mouthLight, impactLight;
+    private readonly Material glow;
     private Camera camera;
 
     internal RiftmawFlameBreath(Transform parent, Transform mouth)
@@ -26,6 +29,7 @@ internal sealed class RiftmawFlameBreath
         root = RiftmawArt.Node(parent, "Atomic Flame Stream", Vector3.zero);
         if (!flameSprite)
             flameSprite = MakeFlameSprite();
+        glow = RiftmawArt.Glow("Atomic flame glow", flameSprite.texture);
         for (int i = 0; i < stream.Length; i++)
             stream[i] = NewPuff("Flowing atomic fire");
         for (int i = 0; i < wash.Length; i++)
@@ -102,7 +106,7 @@ internal sealed class RiftmawFlameBreath
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
             DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
                 radius * (outer ? 2.6f : 3.25f), length,
-                opacity * (outer ? 0.40f : 1f) * (original ? 1f : 0.84f));
+                opacity * (outer ? 0.40f : 1f) * (original ? 1.5f : 0.84f));
         }
 
         if (original)
@@ -141,7 +145,8 @@ internal sealed class RiftmawFlameBreath
         Vector3 upright = side > 0.03f ? inPlane : camera ? camera.transform.up : Vector3.up;
         puff.transform.SetPositionAndRotation(position, Quaternion.LookRotation(cameraForward, upright));
         puff.transform.localScale = new Vector3(width, Mathf.Lerp(width, length, side), 1f) / root.lossyScale.x;
-        tint.a = opacity;
+        // Additive puffs stack up, so each one is fainter than an alpha-blended puff would be.
+        tint.a = opacity * (glow ? 0.6f : 1f);
         puff.color = tint;
     }
 
@@ -149,6 +154,8 @@ internal sealed class RiftmawFlameBreath
     {
         var renderer = RiftmawArt.Node(root, name, Vector3.zero).gameObject.AddComponent<SpriteRenderer>();
         renderer.sprite = flameSprite;
+        if (glow)
+            renderer.sharedMaterial = glow;
         renderer.enabled = false;
         return renderer;
     }

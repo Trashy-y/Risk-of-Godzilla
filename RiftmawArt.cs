@@ -1310,6 +1310,63 @@ internal static class RiftmawArt
         return line;
     }
 
+    // An additive, soft-textured energy material on the game's own FX shader. Overlapping layers add up toward
+    // white, so a beam reads as glowing plasma rather than flat ribbons. Null if the shader is unavailable.
+    internal static Material Glow(string name, Texture texture)
+    {
+        Shader shader = Shader.Find("Hopoo Games/FX/Cloud Remap");
+        if (!shader)
+            return null;
+        var material = new Material(shader) { name = name, mainTexture = texture };
+        material.SetColor("_TintColor", Color.white);
+        material.SetFloat("_Boost", 1f);
+        material.SetFloat("_AlphaBoost", 1f);
+        material.SetFloat("_AlphaBias", 0f);
+        material.SetFloat("_InvFade", 0f);
+        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)BlendMode.One);
+        material.SetFloat("_Cull", (float)CullMode.Off);
+        material.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
+        material.SetFloat("_DisableRemapOn", 1f);
+        material.SetFloat("_VertexColorOn", 1f);
+        material.SetFloat("_VertexAlphaOn", 1f);
+        foreach (string keyword in new[] { "DISABLEREMAP", "VERTEXCOLOR", "VERTEXALPHA" })
+            material.EnableKeyword(keyword);
+        material.renderQueue = 3000;
+        return material;
+    }
+
+    // A ribbon texture: bright down the middle, fading softly to both edges, with faint streaks along its length.
+    internal static Texture2D BeamTexture()
+    {
+        if (beamTexture)
+            return beamTexture;
+        const int length = 128, across = 32;
+        var pixels = new Color32[length * across];
+        for (int y = 0; y < across; y++)
+        for (int x = 0; x < length; x++)
+        {
+            float v = (y + 0.5f) / across * 2f - 1f;
+            float body = Mathf.Exp(-v * v * 4.2f) - Mathf.Exp(-4.2f);
+            float streak = Mathf.PerlinNoise(x / (float)length * 6f, v * 2.3f + 4.1f) * 0.45f
+                + Mathf.PerlinNoise(x / (float)length * 16f, v * 5f + 9.7f) * 0.25f;
+            float alpha = Mathf.Clamp01(body / (1f - Mathf.Exp(-4.2f)) * (0.62f + streak));
+            pixels[y * length + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * alpha));
+        }
+        beamTexture = new Texture2D(length, across, TextureFormat.RGBA32, false)
+        {
+            name = "Atomic beam glow",
+            filterMode = FilterMode.Bilinear,
+            wrapModeU = TextureWrapMode.Repeat,
+            wrapModeV = TextureWrapMode.Clamp
+        };
+        beamTexture.SetPixels32(pixels);
+        beamTexture.Apply(false, true);
+        return beamTexture;
+    }
+
+    private static Texture2D beamTexture;
+
     internal static Material Material(string name, Color color, Color emission = default)
     {
         var material = new Material(Shader.Find("Hopoo Games/Deferred/Standard")) { name = name, color = color };
