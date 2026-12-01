@@ -79,7 +79,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["CLAW_NAME"] = "Rending Claws",
         ["CLAW_DESC"] = "Rake with the left claw, then the right, for <style=cIsDamage>205% damage</style> each, then lunge in and bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
         ["TAIL_NAME"] = "Tail Sweep",
-        ["TAIL_DESC"] = "Sweep the flanks and rear for <style=cIsDamage>425% damage</style> and knockback. Build more Heat for each enemy hit, up to five.",
+        ["TAIL_DESC"] = "Spin a full circle, whipping your tail through everything around you for <style=cIsDamage>425% damage</style> and <style=cIsUtility>heavy knockback</style>. Build more Heat for each enemy hit, up to five.",
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
         ["BEAM_NAME"] = "Atomic Breath",

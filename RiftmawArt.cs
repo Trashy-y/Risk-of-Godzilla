@@ -458,28 +458,26 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             case KaijuAction.Tail:
             {
-                const float contact = TailSweep.Contact;
-                StrikePhases(phase, 0.33f, contact - 0.095f, 0.73f, out float wind, out float strike);
-                float carry = Pulse(phase - contact, 0.14f, 1f - contact);
-                float catchWeight = Pulse(phase - (contact + 0.05f), 0.16f, 0.39f);
-                hipTwist = 0.86f;
-                torso += new Vector3(10f * wind + 15f * strike, -42f * wind + 45f * strike + 19f * carry,
-                    10f * wind - 13f * strike);
-                head += new Vector3(-6f * strike, -torso.y * 0.58f, -torso.z * 0.7f);
-                height -= 0.21f * wind + 0.24f * strike + 0.08f * catchWeight;
-                lateral += 0.19f * wind - 0.25f * strike - 0.048f * catchWeight;
-                travel += 0.10f * strike;
-                leftArm += new Vector3(-36f * wind + 29f * strike, 15f * wind, -27f * strike);
-                rightArm += new Vector3(26f * wind - 35f * strike, -20f * strike, 29f * wind + 18f * strike);
-                leftElbow -= 27f * wind;
-                rightElbow -= 28f * strike;
-                float placement = Ease(0.09f, 0.36f, phase) * (1f - Ease(0.76f, 1f, phase));
-                float lift = 0.10f * Pulse(phase - 0.09f, 0.14f, 0.27f)
-                    + 0.05f * Pulse(phase - 0.76f, 0.11f, 0.24f);
-                rightFoot = new Vector3(0.13f * placement, lift, -0.12f * placement) * planted;
-                leftToe = (12f * wind + 34f * strike) * planted;
-                rightToe = (-17f * wind + 20f * carry) * planted;
-                tailLift = 3.3f * strike - 3f * carry;
+                // A full spin: coil the shoulders back against the turn, then wrench the whole body round one
+                // complete revolution with the shoulders and head leading, so the tail is flung out level and
+                // sweeps a full circle. The body stops, the tail carries on past, and the weight drops to catch it.
+                float coil = Pulse(phase, TailSweep.SpinStart - 0.01f, TailSweep.SpinStart + 0.14f);
+                float turnPoint = Mathf.InverseLerp(TailSweep.SpinStart, TailSweep.SpinEnd, phase);
+                float spin = turnPoint > 0f && turnPoint < 1f ? 4f * turnPoint * (1f - turnPoint) : 0f;
+                float brake = Pulse(phase - (TailSweep.SpinEnd - 0.05f), 0.09f, 0.28f);
+                float low = Ease(0.04f, 0.22f, phase) * (1f - Ease(0.76f, 0.98f, phase));
+                hipTwist = 0.6f;
+                torso += new Vector3(7f * low + 9f * spin + 11f * brake, -30f * coil + 24f * spin - 14f * brake,
+                    -8f * spin + 6f * brake);
+                head += new Vector3(-6f * spin + 5f * brake, 14f * spin - 0.5f * torso.y - 10f * coil, -0.6f * torso.z);
+                jaw = Mathf.Lerp(ClosedJaw, 11f, 0.7f * spin);
+                height -= 0.16f * low + 0.10f * brake;
+                travel += -0.05f * coil + 0.06f * brake;
+                // Arms tuck in on the coil, then fly out wide with the turn.
+                leftArm += new Vector3(-22f * coil - 42f * spin + 14f * brake, 0f, 14f * coil - 46f * spin);
+                rightArm += new Vector3(-22f * coil - 42f * spin + 14f * brake, 0f, -14f * coil + 46f * spin);
+                leftElbow -= 34f * coil + 12f * spin;
+                rightElbow -= 34f * coil + 12f * spin;
                 break;
             }
             case KaijuAction.Stomp:
@@ -814,16 +812,17 @@ public sealed class RiftmawRig : MonoBehaviour
                 + Mathf.Lerp(10f, 24f, distance) * wave - turn * Mathf.Lerp(4f, 15f, distance)
                 + inertia.x * Mathf.Lerp(2f, 7f, distance) + counter * (1f - distance * 0.55f);
 
-            // A traveling change in direction uncurls the tail through the strike, then lets the tip lag behind.
-            float localPhase = sweepPhase - distance * 0.10f;
-            float release = Ease(0.32f, TailSweep.Contact - 0.007f, localPhase);
-            float recovery = Ease(0.68f, 0.99f, localPhase);
-            float wind = Ease(0.02f, 0.33f, localPhase);
-            float swing = Mathf.Lerp(-73f * wind, 103f, release) * (1f - recovery);
-            float overshoot = 10f * Pulse(localPhase - 0.59f, 0.11f, 0.29f) * distance;
-            float sweepWeight = Ease(0.02f, 0.27f, localPhase) * (1f - Ease(0.77f, 1.05f, localPhase));
-            float strikeYaw = yaw * (1f - 0.88f * wind * (1f - recovery))
-                + (swing + overshoot) * Mathf.Lerp(0.62f, 1.12f, Ease(0f, 0.85f, distance));
+            // Through the spin the tail is flung out behind the turn, dragging further back toward the tip, and
+            // lifts off the ground to sweep at body height. When the body stops it keeps going and wraps round.
+            float localPhase = sweepPhase - distance * 0.06f;
+            float turnPoint = Mathf.InverseLerp(TailSweep.SpinStart, TailSweep.SpinEnd, localPhase);
+            float spinSpeed = turnPoint > 0f && turnPoint < 1f ? 4f * turnPoint * (1f - turnPoint) : 0f;
+            float coil = Pulse(localPhase, TailSweep.SpinStart - 0.01f, TailSweep.SpinStart + 0.14f);
+            float overrun = Pulse(localPhase - (TailSweep.SpinEnd - 0.08f), 0.12f, 0.40f);
+            float sweepWeight = Ease(0.02f, 0.18f, localPhase) * (1f - Ease(0.84f, 1.08f, localPhase));
+            float strikeYaw = yaw * (1f - sweepWeight) + 18f * coil * distance
+                - Mathf.Lerp(6f, 48f, distance) * spinSpeed + Mathf.Lerp(14f, 62f, distance) * overrun;
+            float fling = Mathf.Max(spinSpeed, 0.6f * overrun);
             if (reset)
                 tailYaw[i] = tailYawVelocity[i] = 0f;
             tailYaw[i] = Mathf.SmoothDampAngle(tailYaw[i], strikeYaw, ref tailYawVelocity[i],
@@ -869,7 +868,7 @@ public sealed class RiftmawRig : MonoBehaviour
             // only the raised base bobs with the steps, so nothing humps up in the middle.
             float onGround = Ease(0f, 0.62f, distance);
             float clearance = Mathf.Lerp(0.43f, 0.04f, onGround);
-            clearance += (0.22f * Mathf.Sin(release * Mathf.PI) + 0.20f * release) * wind * (1f - recovery);
+            clearance += Mathf.Lerp(0.10f, 0.62f, distance) * fling * sweepWeight;
             clearance += (0.013f * lift - 0.045f * ignition) * distance + 0.03f * bob * (1f - onGround);
             float ground = position.y;
             if (grounded && Body && distance >= 0.12f &&
@@ -953,14 +952,6 @@ public sealed class RiftmawRig : MonoBehaviour
 
     private static float Pulse(float value, float peak, float end) =>
         Ease(0f, peak, value) * (1f - Ease(peak, end, value));
-
-    private static void StrikePhases(float phase, float loaded, float hit, float followThrough,
-        out float wind, out float strike)
-    {
-        float release = Ease(loaded, hit, phase);
-        wind = Ease(0f, loaded, phase) * (1f - release);
-        strike = release * (1f - 0.27f * Ease(hit, followThrough, phase)) * (1f - Ease(followThrough, 1f, phase));
-    }
 
     private static void Rotate(Transform joint, Vector3 angles, float weight) =>
         joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(angles), weight);

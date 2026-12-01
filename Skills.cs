@@ -71,7 +71,7 @@ public abstract class RiftmawSkill : BaseSkillState
     }
 
     protected int Blast(Vector3 center, float radius, float multiplier, float proc, float force,
-        DamageType damageType, BlastAttack.CustomFilter filter = null)
+        DamageType damageType, BlastAttack.CustomFilter filter = null, Vector3 bonusForce = default)
     {
         var result = new BlastAttack
         {
@@ -83,6 +83,7 @@ public abstract class RiftmawSkill : BaseSkillState
             radius = radius,
             baseDamage = damageStat * multiplier,
             baseForce = force,
+            bonusForce = bonusForce,
             procCoefficient = proc,
             crit = RollCrit(),
             damageType = new DamageTypeCombo(damageType, DamageTypeExtended.Generic, GetSkillDamageSource()),
@@ -163,14 +164,20 @@ public sealed class RendingClaws : RiftmawSkill
 
 public sealed class TailSweep : RiftmawSkill
 {
-    internal const float Contact = 0.56f;
+    // The body makes one full clockwise turn between these points, so the tail sweeps a whole circle.
+    internal const float SpinStart = 0.22f;
+    internal const float SpinEnd = 0.72f;
+    // The tail passes through the front of the original facing halfway round.
+    internal const float Contact = 0.50f;
     private float duration;
-    private bool hit;
+    private bool hit, swung;
+
+    internal static float SpinTurn(float progress) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SpinStart, SpinEnd, progress));
 
     public override void OnEnter()
     {
         base.OnEnter();
-        duration = 1.30f / Mathf.Max(0.2f, attackSpeedStat);
+        duration = 1.40f / Mathf.Max(0.2f, attackSpeedStat);
         Reactor.Rig.Pose(KaijuAction.Tail, 0f, 1f / duration);
     }
 
@@ -179,21 +186,25 @@ public sealed class TailSweep : RiftmawSkill
         base.FixedUpdate();
         float progress = Mathf.Clamp01(fixedAge / duration);
         Reactor.Rig.Pose(KaijuAction.Tail, progress, 1f / duration);
-        float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1f, progress));
-        SetMovement(inputBank.moveVector * Mathf.Lerp(0.34f, 0.66f, release), Facing);
+        float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.74f, 1f, progress));
+        Vector3 heading = Quaternion.AngleAxis(360f * SpinTurn(progress), Vector3.up) * Facing;
+        SetMovement(inputBank.moveVector * Mathf.Lerp(0.3f, 0.66f, release), heading);
+        if (isAuthority)
+            characterDirection.forward = heading;
+        if (!swung && progress >= SpinStart)
+        {
+            swung = true;
+            Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+        }
         if (!hit && progress >= Contact)
         {
             hit = true;
             int targets = 0;
             if (isAuthority)
             {
-                Vector3 center = characterBody.corePosition;
-                targets = Blast(center, 8.15f, 4.25f, 1f, 1700f, DamageType.Generic,
-                    target =>
-                    {
-                        Vector3 offset = Vector3.ProjectOnPlane(target.healthComponent.body.corePosition - center, Vector3.up);
-                        return offset.sqrMagnitude < 3.24f || Vector3.Dot(offset.normalized, Facing) < 0.44f;
-                    });
+                // The tail sweeps the whole circle, so everything in reach is hurled outward and up.
+                targets = Blast(characterBody.corePosition, 9.5f, 4.25f, 1f, 3800f, DamageType.Generic,
+                    bonusForce: Vector3.up * 1600f);
                 if (targets > 0)
                     Reactor.AddHeat(10f + 5f * Mathf.Min(5, targets));
             }
