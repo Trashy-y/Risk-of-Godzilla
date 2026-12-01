@@ -250,10 +250,11 @@ public sealed class RiftmawRig : MonoBehaviour
 
         // Step length comes from the real leg length so every planted foot stays within reach of its hip.
         // Each foot stays down for `duty` of the cycle and sweeps about 1.15 leg lengths under the body at full pace.
+        // A longer sweep pulls the hips down to keep the planted foot in reach, which folds the swinging leg
+        // up to belly height.
         float legLength = leftLeg.Length * transform.lossyScale.y;
-        // Long, unhurried strides read as size: ~2.3 steps per second at full walk instead of ~3.7.
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 3.2f, stride) * Mathf.Lerp(1f, 1.1f, run);
-        float duty = Mathf.Lerp(0.5f, 0.44f, run);
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.2f, stride) * Mathf.Lerp(1f, 1.1f, run);
+        float duty = Mathf.Lerp(0.52f, 0.44f, run);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -283,7 +284,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float compression = Pulse(loadStep, 0.08f, 0.62f) * gaitWeight;
         float vault = Pulse(loadStep - 0.35f, 0.3f, 0.65f) * gaitWeight;
         float legScale = leftLeg.Length;
-        float height = legScale * (-(0.16f + 0.04f * run) * gaitWeight - 0.10f * compression + 0.04f * vault)
+        float height = legScale * (-0.04f * run * gaitWeight - 0.06f * compression + 0.03f * vault)
             + breath * 0.014f - 0.045f * footImpact;
         float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
         // The whole mass rolls from one foot to the other.
@@ -915,7 +916,7 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.6f, 1f, swingTime);
                 float lower = drop * drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.07f, 0.17f, stride) * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.04f, 0.09f, stride) * scale;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
                 footRotation = Quaternion.Slerp(swingRotation, touchdownRotation, sweep);
                 float releaseToe = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0f, 0.5f, swingTime));
