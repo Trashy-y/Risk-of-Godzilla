@@ -251,8 +251,9 @@ public sealed class RiftmawRig : MonoBehaviour
         // Step length comes from the real leg length so every planted foot stays within reach of its hip.
         // Each foot stays down for `duty` of the cycle and sweeps about 1.15 leg lengths under the body at full pace.
         float legLength = leftLeg.Length * transform.lossyScale.y;
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 2f, stride) * Mathf.Lerp(1f, 1.2f, run);
-        float duty = Mathf.Lerp(0.6f, 0.48f, run);
+        // Long, unhurried strides read as size: ~2.7 steps per second at full walk instead of ~3.7.
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.75f, stride) * Mathf.Lerp(1f, 1.12f, run);
+        float duty = Mathf.Lerp(0.55f, 0.46f, run);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -278,17 +279,19 @@ public sealed class RiftmawRig : MonoBehaviour
         float support = Mathf.Cos(cycle - Mathf.PI * duty) * gaitWeight;
         float hips = Mathf.Cos(cycle) * gaitWeight;
         float loadStep = Mathf.Repeat(gait * 2f, 1f);
-        float compression = Pulse(loadStep, 0.13f, 0.5f) * gaitWeight;
-        float vault = Pulse(loadStep - 0.3f, 0.3f, 0.7f) * gaitWeight;
+        // Weight drops hard onto each landing foot and is slowly hauled back up over it.
+        float compression = Pulse(loadStep, 0.08f, 0.62f) * gaitWeight;
+        float vault = Pulse(loadStep - 0.35f, 0.3f, 0.65f) * gaitWeight;
         float legScale = leftLeg.Length;
-        float height = legScale * (-(0.12f + 0.05f * run) * gaitWeight - 0.045f * compression + 0.025f * vault)
-            + breath * 0.014f - 0.018f * footImpact;
-        float travel = (0.03f + 0.03f * run) * gaitWeight - 0.012f * compression;
-        float lateral = -0.05f * support * (1f - 0.45f * run);
-        float pelvisYaw = 6f * hips;
-        float pelvisRoll = -3.2f * support;
-        var torso = new Vector3((6f + 5f * run) * stride + 2.4f * compression + 3f * footImpact,
-            -3.4f * hips - turn * 9f, -1.2f * support - turn * 6f);
+        float height = legScale * (-(0.16f + 0.04f * run) * gaitWeight - 0.10f * compression + 0.04f * vault)
+            + breath * 0.014f - 0.045f * footImpact;
+        float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
+        // The whole mass rolls from one foot to the other.
+        float lateral = -0.10f * support * (1f - 0.35f * run);
+        float pelvisYaw = 8f * hips;
+        float pelvisRoll = -6f * support;
+        var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * footImpact,
+            -4.5f * hips - turn * 9f, -3f * support - turn * 6f);
         var head = new Vector3(-(5f + 4f * run) * stride + breath * 1.2f - 2.4f * compression
                 + 1.6f * vault - 2.6f * footImpact + 4.6f * neckSettle,
             2.8f * hips + turn * 8f, 1.6f * support);
@@ -720,7 +723,7 @@ public sealed class RiftmawRig : MonoBehaviour
             float wave = Mathf.Cos(cycle - distance * 2.3f) * stride;
             float bob = Mathf.Sin(2f * cycle - 1.3f - distance * 2.2f) * stride;
             float yaw = Mathf.Lerp(0f, travelAngle, distance) - 7f * Ease(0.42f, 1f, distance) * (1f - stride)
-                + Mathf.Lerp(5f, 12f, distance) * wave - turn * Mathf.Lerp(4f, 15f, distance)
+                + Mathf.Lerp(6f, 16f, distance) * wave - turn * Mathf.Lerp(4f, 15f, distance)
                 + inertia.x * Mathf.Lerp(2f, 7f, distance) + counter * (1f - distance * 0.55f);
 
             // A traveling change in direction uncurls the tail through the strike, then lets the tip lag behind.
@@ -804,8 +807,8 @@ public sealed class RiftmawRig : MonoBehaviour
             RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.52f, 1.12f, strength), out _);
             Util.PlaySound("Play_titanboss_step", gameObject);
         }
-        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.056f * strength, frequency = 5.5f },
-            0.17f, 22f, true);
+        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.10f * strength, frequency = 3.6f },
+            0.26f, 26f, true);
     }
 
     private static float Ease(float from, float to, float value) =>
@@ -904,8 +907,10 @@ internal sealed class RiftmawLeg
                 // Lift the foot quickly off the ground, carry it forward, then reach and lower it for the landing.
                 float sweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.92f, swingTime));
                 float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.32f, swingTime));
-                float lower = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.52f, 1f, swingTime));
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.05f, 0.13f, stride) * scale;
+                // Hold the foot high, then drop it with accelerating weight into the stomp.
+                float drop = Mathf.InverseLerp(0.6f, 1f, swingTime);
+                float lower = drop * drop * drop;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.07f, 0.22f, stride) * scale;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
                 footRotation = Quaternion.Slerp(swingRotation, touchdownRotation, sweep);
                 float releaseToe = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0f, 0.5f, swingTime));
