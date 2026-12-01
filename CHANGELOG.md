@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla walks at 4.9 m/s and accelerates at 50. The held aimed beam allows 30% movement while firing. The windup, quick shot, and skyward beam keep his feet planted.
+
 Tap Atomic Breath for a short aimed beam that preserves Heat. Hold to fire the regular Heat-powered beam. Both modes use the same Special stock.
 
 Reactor Heat no longer drains over time. Heat-generating hits award 48% less Heat.

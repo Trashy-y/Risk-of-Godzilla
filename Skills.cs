@@ -305,6 +305,7 @@ public sealed class AtomicBreath : RiftmawSkill
     internal const float AirAimThreshold = 0.34202f;
     internal const float RegularCooldown = 10f;
     internal const float QuickCooldown = 5.5f;
+    internal const float AimedMoveFraction = 0.30f;
     private const float RegularCharge = 0.45f;
     private const float QuickCharge = 0.12f;
     private const float QuickChannel = 0.42f;
@@ -337,8 +338,10 @@ public sealed class AtomicBreath : RiftmawSkill
     {
         base.FixedUpdate();
         Ray aim = GetAimRay();
-        SetMovement(Vector3.zero, skyward ? Facing : Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized);
-        if (isAuthority)
+        bool canMove = !QuickShot && !skyward && fixedAge >= Charge;
+        Vector3 move = canMove ? inputBank.moveVector * AimedMoveFraction : Vector3.zero;
+        SetMovement(move, skyward ? Facing : Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized);
+        if (isAuthority && !canMove)
             characterMotor.velocity = new Vector3(0f, characterMotor.velocity.y, 0f);
 
         if (fixedAge < Charge)
