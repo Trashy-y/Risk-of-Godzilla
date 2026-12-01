@@ -251,9 +251,9 @@ public sealed class RiftmawRig : MonoBehaviour
         // Step length comes from the real leg length so every planted foot stays within reach of its hip.
         // Each foot stays down for `duty` of the cycle and sweeps about 1.15 leg lengths under the body at full pace.
         float legLength = leftLeg.Length * transform.lossyScale.y;
-        // Long, unhurried strides read as size: ~2.7 steps per second at full walk instead of ~3.7.
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.75f, stride) * Mathf.Lerp(1f, 1.12f, run);
-        float duty = Mathf.Lerp(0.55f, 0.46f, run);
+        // Long, unhurried strides read as size: ~2.3 steps per second at full walk instead of ~3.7.
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 3.2f, stride) * Mathf.Lerp(1f, 1.1f, run);
+        float duty = Mathf.Lerp(0.5f, 0.44f, run);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -835,7 +835,7 @@ internal sealed class RiftmawLeg
     private const float BallOfFoot = 0.28f;
     private readonly Transform root, hip, knee, ankle;
     private readonly Vector3 restFoot, restUpper, restLower, kneeBend;
-    private readonly float thigh, shin;
+    private readonly float thigh, shin, kneeSign, kneeSplay;
     private Vector3 anchor, target, swingStart, touchdown, goal;
     private Quaternion anchorRotation, footRotation, swingRotation, touchdownRotation, goalRotation;
     private Vector3 attackOffset;
@@ -859,6 +859,11 @@ internal sealed class RiftmawLeg
         shin = restLower.magnitude;
         Vector3 chain = (restUpper + restLower).normalized;
         kneeBend = Vector3.ProjectOnPlane(restUpper, chain).normalized;
+        // The knee stays in the leg's forward plane, keeping only a little of the sculpt's outward splay,
+        // so a high, far-reaching step cannot swing it out sideways.
+        Vector3 restKnee = root.InverseTransformDirection(hip.parent.TransformDirection(kneeBend));
+        kneeSign = restKnee.z >= 0f ? 1f : -1f;
+        kneeSplay = Mathf.Clamp(restKnee.x, -0.25f, 0.25f);
         anchor = target = goal = ankle.position;
         anchorRotation = footRotation = goalRotation = root.rotation;
     }
@@ -910,7 +915,7 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.6f, 1f, swingTime);
                 float lower = drop * drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.07f, 0.22f, stride) * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.07f, 0.17f, stride) * scale;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
                 footRotation = Quaternion.Slerp(swingRotation, touchdownRotation, sweep);
                 float releaseToe = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0f, 0.5f, swingTime));
@@ -1004,7 +1009,11 @@ internal sealed class RiftmawLeg
         float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(thigh - shin) + 0.002f, thigh + shin - 0.004f);
         float along = (thigh * thigh + distance * distance - shin * shin) / (2f * distance);
         float bend = Mathf.Sqrt(Mathf.Max(0f, thigh * thigh - along * along));
-        Vector3 pole = Vector3.ProjectOnPlane(kneeBend, axis).normalized;
+        Vector3 right = hip.parent.InverseTransformDirection(root.right).normalized;
+        Vector3 forward = Vector3.Cross(axis, right).normalized * kneeSign;
+        Vector3 pole = Vector3.ProjectOnPlane(forward + right * kneeSplay, axis).normalized;
+        if (pole.sqrMagnitude < 0.5f)
+            pole = Vector3.ProjectOnPlane(kneeBend, axis).normalized;
         Vector3 upper = axis * along + pole * bend;
         Vector3 lower = axis * distance - upper;
         hip.localRotation = Quaternion.FromToRotation(restUpper, upper);
