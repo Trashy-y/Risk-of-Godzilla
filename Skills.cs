@@ -282,13 +282,17 @@ public sealed class SeismicStomp : RiftmawSkill
 
 public sealed class AtomicBreath : RiftmawSkill
 {
-    internal const float DamagePerTick = 1.12f;
-    internal const float SkywardDamage = 1.70f;
+    // Damage per tick climbs with the Heat spent, on top of the longer channel.
+    internal const float DamagePerTick = 0.95f;
+    internal const float MaxDamagePerTick = 1.90f;
+    internal const float SkywardDamage = 3.40f;
+    // The skyward beam is drawn far up into the sky; damage still lands in the area around Godzilla.
+    private const float SkywardReach = 260f;
     internal const float AirAimThreshold = 0.34202f;
     private const float Charge = 0.68f;
     private const float Interval = 0.18f;
     private const float Range = 75f;
-    internal const float SkywardRadius = 16f;
+    internal const float SkywardRadius = 18f;
     internal const float SkywardPulseInterval = 0.48f;
     private float fireTime = -1f;
     private float channel;
@@ -331,16 +335,16 @@ public sealed class AtomicBreath : RiftmawSkill
                 heat = 1f;
             channel = 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
-            Reactor.Rig.AttackImpact(Mathf.Lerp(0.135f, 0.18f, heat));
+            Reactor.Rig.AttackImpact(skyward ? 0.27f : Mathf.Lerp(0.10f, 0.21f, heat));
         }
 
         Reactor.Rig.Pose(KaijuAction.Beam, Mathf.Clamp01((fixedAge - fireTime) / channel), 1f / channel);
         if (skyward)
         {
             Vector3 originUp = Reactor.Rig.Mouth.position;
-            bool indoors = Physics.Raycast(originUp, Vector3.up, out var ceiling, Range,
+            bool indoors = Physics.Raycast(originUp, Vector3.up, out var ceiling, SkywardReach,
                 LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
-            Reactor.Rig.DrawBeam(indoors ? ceiling.point : originUp + Vector3.up * Range,
+            Reactor.Rig.DrawBeam(indoors ? ceiling.point : originUp + Vector3.up * SkywardReach,
                 indoors ? ceiling.normal : Vector3.zero, 1f);
             if (fixedAge >= nextTick && nextTick < fireTime + channel)
             {
@@ -376,11 +380,11 @@ public sealed class AtomicBreath : RiftmawSkill
                 origin = origin,
                 aimVector = direction,
                 bulletCount = 1,
-                damage = damageStat * DamagePerTick,
+                damage = damageStat * Mathf.Lerp(DamagePerTick, MaxDamagePerTick, heat),
                 damageType = new DamageTypeCombo(DamageType.Generic, DamageTypeExtended.Generic, DamageSource.Special),
                 procCoefficient = 0.35f,
                 isCrit = RollCrit(),
-                radius = 0.68f,
+                radius = Mathf.Lerp(0.55f, 1.25f, heat),
                 maxDistance = Range,
                 falloffModel = BulletAttack.FalloffModel.None,
                 stopperMask = LayerIndex.world.mask,

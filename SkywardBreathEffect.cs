@@ -7,19 +7,25 @@ internal sealed class SkywardBreathEffect
     private const int Samples = 56;
     private static readonly Color Cyan = new(0.27f, 0.84f, 1f);
     private static readonly Color Pale = new(0.79f, 0.95f, 1f);
+    private static readonly Color KingBlue = new(0.10f, 0.45f, 1f);
+    private static readonly Color KingPale = new(0.62f, 0.86f, 1f);
     private static readonly Color Pink = new(1f, 0.25f, 0.63f);
     private static readonly Color PalePink = new(1f, 0.72f, 0.89f);
     private readonly Transform root;
     private readonly LineRenderer boundary, surge, echo;
     private readonly LineRenderer[] arcs = new LineRenderer[8];
     private readonly Light light;
+    private readonly Material glow;
     private int lastPulse = -1;
+    // The soft glow fades well inside the ribbon edge, so glowing lines are drawn wider.
+    private float Spread => glow ? 1.8f : 1f;
 
     internal SkywardBreathEffect(Transform parent)
     {
         root = RiftmawArt.Node(parent, "Skyward Breath Area", Vector3.zero);
         Vector3 scale = parent.lossyScale;
         root.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+        glow = RiftmawArt.Glow("Skyward glow", RiftmawArt.BeamTexture());
         boundary = MakeRing("Damage boundary", Cyan);
         surge = MakeRing("Radial surge", Pale);
         echo = MakeRing("Pressure echo", Cyan);
@@ -28,6 +34,8 @@ internal sealed class SkywardBreathEffect
             arcs[i] = RiftmawArt.Line(root, "Ground ion arc", Cyan, 0.12f);
             arcs[i].positionCount = 7;
             arcs[i].useWorldSpace = false;
+            if (glow)
+                arcs[i].sharedMaterial = glow;
         }
         light = RiftmawArt.Node(root, "Skyward floor light", Vector3.up * 1.2f).gameObject.AddComponent<Light>();
         light.type = LightType.Point;
@@ -51,8 +59,8 @@ internal sealed class SkywardBreathEffect
         float time = Mathf.Repeat(elapsed / interval, 1f);
         float life = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.93f, 1f, channel));
         bool evolved = skin == GodzillaSkin.Evolved;
-        Color edge = evolved ? Pink : Cyan;
-        Color pulseColor = evolved ? PalePink : Pale;
+        Color edge = evolved ? Pink : skin == GodzillaSkin.KingOfTheMonsters ? KingBlue : Cyan;
+        Color pulseColor = evolved ? PalePink : skin == GodzillaSkin.KingOfTheMonsters ? KingPale : Pale;
         if (lastPulse != pulse)
         {
             lastPulse = pulse;
@@ -75,7 +83,7 @@ internal sealed class SkywardBreathEffect
             arc.enabled = life > 0f && time < 0.64f;
             if (!arc.enabled)
                 continue;
-            arc.widthMultiplier = 0.20f * (1f - time) * life;
+            arc.widthMultiplier = 0.20f * Spread * (1f - time) * life;
             arc.startColor = arc.endColor = new Color(edge.r, edge.g, edge.b, (1f - time) * life);
             for (int p = 0; p < arc.positionCount; p++)
             {
@@ -94,11 +102,14 @@ internal sealed class SkywardBreathEffect
         ring.loop = true;
         ring.useWorldSpace = false;
         ring.positionCount = Samples;
+        if (glow)
+            ring.sharedMaterial = glow;
         return ring;
     }
 
-    private static void DrawRing(LineRenderer ring, float radius, float y, float width, Color color, float alpha)
+    private void DrawRing(LineRenderer ring, float radius, float y, float width, Color color, float alpha)
     {
+        width *= Spread;
         ring.enabled = width > 0.001f;
         if (!ring.enabled)
             return;

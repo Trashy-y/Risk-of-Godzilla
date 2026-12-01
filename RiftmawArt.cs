@@ -682,7 +682,7 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
             float elapsed = phase / progressRate;
-            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed, skin);
+            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, elapsed, skin, skywardBreath);
             if (skin != GodzillaSkin.Original)
             {
                 flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
@@ -1312,6 +1312,12 @@ internal static class RiftmawArt
 
     // An additive, soft-textured energy material on the game's own FX shader. Overlapping layers add up toward
     // white, so a beam reads as glowing plasma rather than flat ribbons. Null if the shader is unavailable.
+    // A point back in the throat on the line of fire: halfway from the mouth to the neck joint.
+    internal static Vector3 ThroatPoint(Vector3 mouth, Vector3 neck, Vector3 direction) =>
+        mouth - direction * Mathf.Max(0f, Vector3.Dot(mouth - neck, direction)) * ThroatFraction;
+
+    internal const float ThroatFraction = 0.5f;
+
     internal static Material Glow(string name, Texture texture)
     {
         Shader shader = Shader.Find("Hopoo Games/FX/Cloud Remap");

@@ -103,34 +103,43 @@ internal sealed class RiftmawBreathFx
         }
     }
 
-    internal void Fire(Vector3 endpoint, Vector3 normal, float heat, float phase, float elapsed, GodzillaSkin skin)
+    internal void Fire(Vector3 endpoint, Vector3 normal, float heat, float phase, float elapsed, GodzillaSkin skin,
+        bool skyward = false)
     {
         root.SetActive(true);
-        Vector3 origin = mouth.position;
-        Vector3 delta = endpoint - origin;
-        float distance = delta.magnitude;
-        if (distance < 0.04f)
+        Vector3 mouthPoint = mouth.position;
+        Vector3 aim = endpoint - mouthPoint;
+        if (aim.magnitude < 0.04f)
         {
             Hide();
             return;
         }
 
+        // The beam starts back in the throat, so the open mouth is lit all the way in. The head hides the
+        // part inside it.
+        Vector3 origin = RiftmawArt.ThroatPoint(mouthPoint, head.position, aim.normalized);
+        Vector3 delta = endpoint - origin;
+        float distance = delta.magnitude;
         Vector3 forward = delta / distance;
         BeamPlane(forward, out Vector3 right, out Vector3 up);
         float time = Time.time;
         float ignition = Mathf.Exp(-elapsed * 19f);
         float release = 1f - 0.55f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1f, phase));
         float surge = (0.76f + 0.24f * Mathf.Sin(elapsed * 51f)) * release;
-        float width = Mathf.Lerp(0.92f, 1.27f, heat) * release * (1f + ignition * 0.80f);
+        // More Heat makes a thicker, brighter beam. The skyward beam at full Heat is bigger still.
+        float charge = Mathf.Clamp01(heat);
+        float brightness = Mathf.Lerp(0.62f, 1f, charge) * (skyward ? 1.15f : 1f);
+        float width = Mathf.Lerp(0.62f, 1.42f, charge) * (skyward ? 1.75f : 1f) * release * (1f + ignition * 0.80f);
         var (fringe, plasma, hot) = Palette(skin);
         bool original = skin == GodzillaSkin.Original;
         // The plasma streams outward along the beam.
         if (flowing)
             flowing.mainTextureOffset = new Vector2(-elapsed * 9f, 0f);
+        ShapeBeam(distance, original ? 0.48f : skyward ? 1.35f : 0.95f);
         float spread = Spread;
-        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width * spread, 0.30f + surge * 0.16f);
-        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width * spread, 0.53f + surge * 0.23f);
-        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width * spread, 0.87f + surge * 0.13f);
+        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width * spread, (0.30f + surge * 0.16f) * brightness);
+        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width * spread, (0.53f + surge * 0.23f) * brightness);
+        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width * spread, (0.87f + surge * 0.13f) * brightness);
         for (int p = 0; p < BeamPoints; p++)
         {
             float t = p / (BeamPoints - 1f);
@@ -145,8 +154,12 @@ internal sealed class RiftmawBreathFx
         for (int i = 0; i < arcs.Length; i++)
         {
             LineRenderer arc = arcs[i];
-            arc.enabled = true;
-            SetAppearance(arc, i == 0 ? hot : plasma, (i == 0 ? 0.068f : 0.12f) * width * spread, 0.44f + 0.48f * surge);
+            // Low Heat crackles with one filament; each extra one joins as the Heat rises.
+            arc.enabled = i == 0 || charge >= i * 0.34f;
+            if (!arc.enabled)
+                continue;
+            SetAppearance(arc, i == 0 ? hot : plasma, (i == 0 ? 0.068f : 0.12f) * width * spread,
+                (0.44f + 0.48f * surge) * brightness);
             for (int p = 0; p < BeamPoints; p++)
             {
                 float t = p / (BeamPoints - 1f);
@@ -157,8 +170,23 @@ internal sealed class RiftmawBreathFx
                 arc.SetPosition(p, centerline[p] + Around(right, up, angle) * radius);
             }
         }
-        SetLight(mouthLight, origin + forward * 0.3f, 4.1f + ignition * 2f, 1.7f + width * 1.8f, plasma, skin);
-        DrawImpact(endpoint, normal, elapsed, surge, width, skin);
+        SetLight(mouthLight, mouthPoint + forward * 0.3f, 4.1f + ignition * 2f + width * 1.5f,
+            (1.7f + width * 1.8f) * brightness, plasma, skin);
+        // A beam fired into open sky bursts in the clouds overhead.
+        if (skyward && normal.sqrMagnitude < 0.25f)
+            DrawImpact(endpoint, Vector3.down, elapsed * 0.55f, surge, width * 7f, skin);
+        else
+            DrawImpact(endpoint, normal, elapsed, surge, width, skin);
+    }
+
+    // The beam swells to full width a couple of meters out of the mouth, however long it is,
+    // then either thins out or keeps broadening towards the end.
+    private void ShapeBeam(float distance, float endWidth)
+    {
+        float full = Mathf.Clamp(2.4f / distance, 0.01f, 0.3f);
+        var taper = new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(full, 1f),
+            new Keyframe(Mathf.Max(full + 0.01f, 0.83f), Mathf.Lerp(1f, endWidth, 0.6f)), new Keyframe(1f, endWidth));
+        halo.widthCurve = sheath.widthCurve = core.widthCurve = taper;
     }
 
     private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float surge, float width, GodzillaSkin skin)

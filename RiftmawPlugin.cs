@@ -83,7 +83,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% damage per tick</style>. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires skyward for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
+        ["BEAM_DESC"] = $"Fire a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 16 meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",

@@ -61,21 +61,24 @@ internal sealed class RiftmawFlameBreath
         root.gameObject.SetActive(true);
         if (!camera)
             camera = LocalUserManager.GetFirstLocalUser()?.cameraRigController?.sceneCam;
-        Vector3 origin = mouth.position;
-        Vector3 delta = end - origin;
-        float distance = delta.magnitude;
-        if (distance < 0.04f)
+        if ((end - mouth.position).sqrMagnitude < 0.0016f)
         {
             Hide();
             return;
         }
+        // The flame pours out from back in the throat, so the open mouth glows all the way in.
+        Vector3 origin = RiftmawArt.ThroatPoint(mouth.position, mouth.parent.position, (end - mouth.position).normalized);
+        Vector3 delta = end - origin;
+        float distance = delta.magnitude;
 
         Vector3 forward = delta / distance;
         Vector3 right = Vector3.Cross(Mathf.Abs(forward.y) > 0.96f ? Vector3.forward : Vector3.up, forward).normalized;
         Vector3 up = Vector3.Cross(forward, right);
         float reach = Mathf.Clamp01(elapsed * 545f / distance);
         float release = 1f - 0.84f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, phase));
-        float power = Mathf.Lerp(0.87f, 1.12f, heat);
+        float charge = Mathf.Clamp01(heat);
+        float power = Mathf.Lerp(0.72f, 1.38f, charge);
+        float brightness = Mathf.Lerp(0.66f, 1f, charge);
         var (fringe, hot) = skin switch
         {
             GodzillaSkin.Evolved => (EvolvedFringe, EvolvedFlame),
@@ -101,7 +104,7 @@ internal sealed class RiftmawFlameBreath
             Vector3 center = origin + forward * along + eddy * radius * turbulence * (outer ? 0.72f : 0.24f);
             float embers = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 1f, t));
             float front = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach - 0.04f, reach + 0.025f, t));
-            float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers);
+            float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers) * brightness;
             Color tint = outer ? fringe : Color.Lerp(fringe, hot, 0.83f + 0.17f * embers);
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
             DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
@@ -111,7 +114,7 @@ internal sealed class RiftmawFlameBreath
 
         if (original)
         {
-            SetLight(mouthLight, origin + forward * 0.20f, 3.0f, 3.4f * release);
+            SetLight(mouthLight, mouth.position + forward * 0.20f, 2.4f + 1.4f * charge, (2.2f + 2.2f * charge) * release);
             DrawImpact(end, normal, elapsed, reach, release);
         }
     }
