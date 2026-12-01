@@ -104,7 +104,7 @@ internal sealed class RiftmawBreathFx
     }
 
     internal void Fire(Vector3 endpoint, Vector3 normal, float heat, float phase, float elapsed, GodzillaSkin skin,
-        bool skyward = false)
+        bool skyward = false, bool jet = false)
     {
         root.SetActive(true);
         Vector3 mouthPoint = mouth.position;
@@ -129,17 +129,18 @@ internal sealed class RiftmawBreathFx
         // More Heat makes a thicker, brighter beam. The skyward beam at full Heat is bigger still.
         float charge = Mathf.Clamp01(heat);
         float brightness = Mathf.Lerp(0.62f, 1f, charge) * (skyward ? 1.15f : 1f);
-        float width = Mathf.Lerp(0.62f, 1.42f, charge) * (skyward ? 1.75f : 1f) * release * (1f + ignition * 0.80f);
+        float width = Mathf.Lerp(0.62f, 1.42f, charge) * (skyward ? (skin == GodzillaSkin.Original ? 1.2f : 1.75f) : 1f) * release * (1f + ignition * 0.80f);
         var (fringe, plasma, hot) = Palette(skin);
         bool original = skin == GodzillaSkin.Original;
         // The plasma streams outward along the beam.
         if (flowing)
             flowing.mainTextureOffset = new Vector2(-elapsed * 9f, 0f);
-        ShapeBeam(distance, original ? 0.48f : skyward ? 1.35f : 0.95f);
+        // The 2014 jet is narrow at the mouth and opens up a little towards the target.
+        ShapeBeam(distance, jet ? 1.25f : original ? 0.48f : skyward ? 1.35f : 0.95f);
         float spread = Spread;
-        SetAppearance(halo, fringe, (original ? 1.68f : 0.83f) * width * spread, (0.30f + surge * 0.16f) * brightness);
-        SetAppearance(sheath, plasma, (original ? 0.95f : 0.48f) * width * spread, (0.53f + surge * 0.23f) * brightness);
-        SetAppearance(core, hot, (original ? 0.35f : 0.16f) * width * spread, (0.87f + surge * 0.13f) * brightness);
+        SetAppearance(halo, fringe, (jet ? 0.62f : original ? 1.68f : 0.83f) * width * spread, (0.30f + surge * 0.16f) * brightness);
+        SetAppearance(sheath, plasma, (jet ? 0.32f : original ? 0.95f : 0.48f) * width * spread, (0.53f + surge * 0.23f) * brightness);
+        SetAppearance(core, hot, (jet ? 0.15f : original ? 0.35f : 0.16f) * width * spread, (0.87f + surge * 0.13f) * brightness);
         for (int p = 0; p < BeamPoints; p++)
         {
             float t = p / (BeamPoints - 1f);
@@ -166,7 +167,7 @@ internal sealed class RiftmawBreathFx
                 float angle = t * (Circle * 3.2f) - elapsed * 32f + i * Circle / arcs.Length;
                 float envelope = Mathf.Sin(t * Mathf.PI);
                 float jitter = 0.80f + 0.20f * Mathf.Sin(p * 4.87f + i * 6.3f + time * 57f);
-                float radius = envelope * jitter * width * Mathf.Min(original ? 0.82f : 0.48f, distance * 0.15f);
+                float radius = envelope * jitter * width * Mathf.Min(jet ? 0.30f : original ? 0.82f : 0.48f, distance * 0.15f);
                 arc.SetPosition(p, centerline[p] + Around(right, up, angle) * radius);
             }
         }

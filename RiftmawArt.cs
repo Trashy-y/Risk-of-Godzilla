@@ -672,6 +672,9 @@ public sealed class RiftmawRig : MonoBehaviour
         {
             flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
             flameBreath.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate);
+            // 2014's breath is a focused white-hot jet inside the pale blue flame.
+            breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
+            breathFx.Fire(beamTarget, beamNormal, beamHeat, phase, phase / progressRate, skin, false, true);
         }
         else if (action == KaijuAction.Charge)
         {

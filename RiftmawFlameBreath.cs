@@ -6,7 +6,7 @@ namespace Riftmaw;
 internal sealed class RiftmawFlameBreath
 {
     private const int StreamCount = 48;
-    private const int ImpactCount = 9;
+    private const int ImpactCount = 16;
     // 2014's breath is a blue plasma flame: deep blue at the fringe, pale blue inside. The puffs are additive,
     // so the dense middle of the stream burns to blue-white.
     private static readonly Color FlameFringe = new(0.13f, 0.45f, 1f);
@@ -98,41 +98,45 @@ internal sealed class RiftmawFlameBreath
             float along = t * distance;
             float plume = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 12f, along));
             float turbulence = 0.73f + 0.27f * Mathf.Sin(i * 4.77f + elapsed * 23f - along * 0.29f);
-            float radius = (0.19f + 0.99f * plume) * power * (outer ? 1f : 0.51f);
+            // 2014's flame is a slim, flickering sheath of pale blue round the white-hot jet.
+            float flicker = original ? Mathf.Lerp(0.7f, 1.1f, Mathf.PerlinNoise(i * 1.37f, elapsed * 13f)) : 1f;
+            float lick = original ? 0.55f : 1f;
+            float radius = (0.19f + 0.99f * plume) * power * (outer ? 1f : 0.51f) * (original ? 0.62f : 1f);
             float curl = i * 2.39996f + elapsed * 8.4f - along * 0.62f;
             Vector3 eddy = right * Mathf.Cos(curl) + up * Mathf.Sin(curl);
-            Vector3 center = origin + forward * along + eddy * radius * turbulence * (outer ? 0.72f : 0.24f);
+            Vector3 center = origin + forward * along + eddy * radius * turbulence * lick * (outer ? 0.72f : 0.24f);
             float embers = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 1f, t));
             float front = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach - 0.04f, reach + 0.025f, t));
-            float opacity = release * front * turbulence * Mathf.Lerp(0.67f, 1f, embers) * brightness;
+            float opacity = release * front * turbulence * flicker * Mathf.Lerp(0.67f, 1f, embers) * brightness;
             Color tint = outer ? fringe : Color.Lerp(fringe, hot, 0.83f + 0.17f * embers);
             float length = muzzle ? 0.52f + 0.18f * i : Mathf.Min(0.46f + 1.4f * plume + distance * 0.052f, 5.6f);
-            DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f), tint,
+            DrawPuff(stream[i], center, forward + eddy * (outer ? 0.34f : 0.18f) * lick, tint,
                 radius * (outer ? 2.6f : 3.25f), length,
-                opacity * (outer ? 0.40f : 1f) * (original ? 1.5f : 0.84f));
+                opacity * (outer ? 0.40f : 1f) * (original ? 1.1f : 0.84f));
         }
 
         if (original)
         {
             SetLight(mouthLight, mouth.position + forward * 0.20f, 2.4f + 1.4f * charge, (2.2f + 2.2f * charge) * release);
-            DrawImpact(end, normal, elapsed, reach, release);
+            DrawImpact(end, normal, elapsed, reach, release, power);
         }
     }
 
-    private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float reach, float release)
+    private void DrawImpact(Vector3 end, Vector3 normal, float elapsed, float reach, float release, float power)
     {
         bool hit = normal.sqrMagnitude > 0.25f && reach >= 1f;
-        SetLight(impactLight, end + normal * 0.35f, 3.65f, hit ? 2.2f * release : 0f);
+        // Where the jet lands it bursts into a big billowing cloud of pale blue fire that lights everything round it.
+        SetLight(impactLight, end + normal * 0.8f, 5.5f + 3f * power, hit ? 3.6f * power * release : 0f);
         Vector3 tangent = Vector3.Cross(Mathf.Abs(normal.y) > 0.96f ? Vector3.forward : Vector3.up, normal).normalized;
         Vector3 bitangent = Vector3.Cross(normal, tangent);
         for (int i = 0; i < wash.Length; i++)
         {
-            float age = Mathf.Repeat(elapsed * (3.1f + i % 3 * 0.22f) + i * 0.618f, 1f);
+            float age = Mathf.Repeat(elapsed * (1.9f + i % 3 * 0.22f) + i * 0.618f, 1f);
             float angle = i * 2.39996f + elapsed * 1.85f;
-            Vector3 flow = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle) + normal * 0.5f;
-            float opacity = hit ? (1f - age) * release * 0.65f : 0f;
-            DrawPuff(wash[i], end + normal * 0.21f + flow * age * 2.2f, flow,
-                Color.Lerp(HotFlame, FlameFringe, age * 0.62f), 0.8f + age, 1.25f + age, opacity);
+            Vector3 flow = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle) + normal * (0.5f + i % 4 * 0.25f);
+            float opacity = hit ? Mathf.Sin(Mathf.Min(1f, age * 3f) * Mathf.PI * 0.5f) * (1f - age) * release * 0.9f : 0f;
+            DrawPuff(wash[i], end + normal * 0.3f + flow * age * 4.2f * power, flow,
+                Color.Lerp(HotFlame, FlameFringe, age * 0.75f), (1.4f + 3.4f * age) * power, (1.8f + 3.6f * age) * power, opacity);
         }
     }
 
