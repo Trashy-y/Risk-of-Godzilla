@@ -73,7 +73,8 @@ public sealed class RiftmawRig : MonoBehaviour
     private bool beamReady;
     private bool skywardBreath;
     private bool aimedBreath;
-    private bool blastPose, blastFull;
+    private bool blastPose;
+    private float blastPower = 1f;
     internal SkinnedMeshRenderer HideRenderer;
     private GodzillaSkin Skin => RiftmawModel.SkinFor(DorsalRenderers[0]);
 
@@ -92,7 +93,7 @@ public sealed class RiftmawRig : MonoBehaviour
         beamReady = false;
         skywardBreath = false;
         aimedBreath = false;
-        blastPose = blastFull = false;
+        blastPose = false;
         breathFx?.Hide();
         flameBreath?.Hide();
         skywardFx?.Hide();
@@ -109,10 +110,11 @@ public sealed class RiftmawRig : MonoBehaviour
     }
 
     // The Atomic Blast has its own wind-up and recoil instead of the breath's aimed stance.
-    internal void SetBlastMode(bool full)
+    internal void SetBlastMode(bool full, float heat)
     {
         blastPose = true;
-        blastFull = full;
+        // A fuller Reactor gives a bigger wind-up and a harder recoil; 100% Heat goes furthest.
+        blastPower = full ? 1.35f : Mathf.Lerp(0.75f, 1.15f, heat);
     }
 
     internal void PoseJaw(float angle, float response)
@@ -189,9 +191,9 @@ public sealed class RiftmawRig : MonoBehaviour
         burst.AddComponent<AtomicBlastEffect>().Begin(radius, heat, fullHeat, waveOrigin, team, Skin);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", burst);
         Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
-        AttackImpact(0.23f);
-        ShakeEmitter.CreateSimpleShakeEmitter(point, new Wave { amplitude = fullHeat ? 0.52f : 0.25f, frequency = 3.9f },
-            fullHeat ? 0.78f : 0.44f, radius * 2.8f, true);
+        AttackImpact(fullHeat ? 0.27f : Mathf.Lerp(0.12f, 0.24f, heat));
+        ShakeEmitter.CreateSimpleShakeEmitter(point, new Wave { amplitude = fullHeat ? 0.52f : Mathf.Lerp(0.14f, 0.36f, heat), frequency = 3.9f },
+            fullHeat ? 0.78f : Mathf.Lerp(0.3f, 0.55f, heat), radius * 2.8f, true);
     }
 
     private void Start()
@@ -565,7 +567,7 @@ public sealed class RiftmawRig : MonoBehaviour
             case KaijuAction.Blast:
             {
                 float elapsed = phase / progressRate;
-                float power = blastFull ? 1.35f : 1f;
+                float power = blastPower;
                 // Whips head and chest down at the target as it fires, then staggers back from the recoil.
                 float strike = 1f - Ease(0.03f, 0.22f, elapsed);
                 float brace = 1f - Ease(0.12f, 0.53f, elapsed);
@@ -590,7 +592,7 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             case KaijuAction.Charge when blastPose:
             {
-                float power = blastFull ? 1.35f : 1f;
+                float power = blastPower;
                 // Rears up and back with arms flung wide, swelling with energy and shaking harder as it builds,
                 // then snaps forward a beat before the release.
                 float rear = Ease(0f, 0.72f, phase);

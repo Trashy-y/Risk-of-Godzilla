@@ -30,7 +30,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private Vector3 waveOrigin, eye;
     private Camera sceneCamera;
     private Light flash;
-    private float radius, heat, age, started, lastReach;
+    private float radius, heat, power, age, started, lastReach;
     private bool fullHeat;
     private Color energy, ember, flashColor;
     private Color cloudGlow, smokeShadow, smokeHighlight;
@@ -40,6 +40,8 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         radius = blastRadius;
         heat = reactorHeat;
         fullHeat = full;
+        // How hard everything hits: a near-empty Reactor gives a dim pop, a nearly full one a blinding burst.
+        power = full ? 1f : Mathf.Lerp(0.3f, 0.85f, reactorHeat);
         (energy, ember, flashColor, cloudGlow, smokeShadow, smokeHighlight) = skin switch
         {
             GodzillaSkin.Evolved => (new Color(1f, 0.26f, 0.67f), new Color(0.92f, 0.04f, 0.46f),
@@ -169,7 +171,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         {
             float time = age * (0.84f + 0.053f * (i % 6));
             LineRenderer fragment = fragments[i];
-            fragment.enabled = time < 1f;
+            fragment.enabled = time < 1f && i < fragments.Length * Mathf.Lerp(0.35f, 1f, power);
             if (!fragment.enabled)
                 continue;
             float angle = i * 2.39996f;
@@ -239,13 +241,13 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         eye = camera.transform.position;
 
         // A blinding ball of light that swells and burns out within the first instant.
-        float flashTime = Mathf.Clamp01(age / (fullHeat ? 0.85f : 0.5f));
+        float flashTime = Mathf.Clamp01(age / (fullHeat ? 0.85f : Mathf.Lerp(0.3f, 0.6f, power)));
         for (int i = 0; i < flashBalls.Length; i++)
         {
             float size = radius * (fullHeat ? 2.4f : 1.6f) * (0.35f + 0.65f * Mathf.Sqrt(flashTime)) * (1f - 0.28f * i);
             Color tint = Color.Lerp(i == 2 ? Color.white : flashColor, energy, flashTime * (0.5f + 0.25f * i));
             Draw(flashBalls[i], Vector3.up * radius * 0.16f, size, facing, i * 40f, tint,
-                Mathf.Pow(1f - flashTime, 1.3f) * (1f - 0.15f * i));
+                Mathf.Pow(1f - flashTime, 1.3f) * (1f - 0.15f * i) * Mathf.Lerp(0.45f, 1f, power));
         }
         DrawSphere(facing);
 
@@ -260,7 +262,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     {
         float grow = 1f - Mathf.Exp(-age * 4.2f);
         float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, ExplosionLifetime, age));
-        float hot = Mathf.Exp(-age * 2.2f);
+        float hot = Mathf.Exp(-age * Mathf.Lerp(3.4f, 2.0f, power));
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
@@ -280,7 +282,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Vector3 outward = Around(i * 2.39996f + 1.3f);
             Vector3 position = (outward * (0.06f + 0.22f * seed) + Vector3.up * (0.10f + 0.20f * seed)) * (radius * grow);
             Draw(fire[i], position, radius * (0.35f + 0.40f * grow) * (0.6f + 0.4f * seed), facing, 70f * seed,
-                Color.Lerp(flashColor, Color.Lerp(energy, ember, 0.5f), 1f - hot), hot);
+                Color.Lerp(flashColor, Color.Lerp(energy, ember, 0.5f), 1f - hot), hot * Mathf.Lerp(0.5f, 1f, power));
         }
     }
 
@@ -350,10 +352,10 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     // A dome of raw energy bursts out over the ground, shot through with rays of light, before any smoke forms.
     private void DrawSphere(Quaternion facing)
     {
-        float span = fullHeat ? 1.7f : 0.8f;
+        float span = fullHeat ? 1.7f : Mathf.Lerp(0.45f, 0.95f, power);
         float burst = Mathf.Clamp01(age / span);
         float swell = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / (span * 0.45f)), 3f);
-        float shine = burst < 1f ? Mathf.Pow(1f - burst, 1.4f) : 0f;
+        float shine = (burst < 1f ? Mathf.Pow(1f - burst, 1.4f) : 0f) * Mathf.Lerp(0.4f, 1f, power);
         float reach = radius * (fullHeat ? 1.45f : 0.85f) * swell;
         for (int i = 0; i < dome.Length; i++)
         {
@@ -362,7 +364,9 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float ring = Mathf.Sqrt(1f - y * y);
             Vector3 direction = Around(i * 2.39996f) * ring + Vector3.up * y;
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
-            Color tint = Color.Lerp(Color.Lerp(Color.white, flashColor, 0.4f), energy, burst * (0.6f + 0.4f * seed));
+            // Weak blasts glow in the skin's colour; strong ones start white-hot.
+            Color tint = Color.Lerp(Color.Lerp(Color.white, flashColor, Mathf.Lerp(0.9f, 0.4f, power)), energy,
+                burst * (0.6f + 0.4f * seed) + (1f - power) * 0.35f);
             Draw(dome[i], direction * reach * (0.92f + 0.12f * seed), radius * (fullHeat ? 0.85f : 0.52f) * (0.5f + 0.5f * swell),
                 facing, 70f * seed + age * 30f, tint, shine * 0.9f);
         }
@@ -371,7 +375,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             LineRenderer ray = rays[i];
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
             float time = Mathf.Clamp01(age / (span * (0.55f + 0.3f * seed)));
-            ray.enabled = time < 1f;
+            ray.enabled = time < 1f && i < rays.Length * Mathf.Lerp(0.3f, 1f, power);
             if (!ray.enabled)
                 continue;
             float y = 0.12f + 0.85f * Mathf.Repeat(i * 0.3677f, 1f);
@@ -379,7 +383,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float outward = 1f - Mathf.Pow(1f - time, 2.2f);
             ray.SetPosition(0, direction * radius * 0.25f * outward);
             ray.SetPosition(1, direction * radius * (fullHeat ? 2.6f : 1.5f) * (0.3f + 0.7f * outward) * (0.8f + 0.4f * seed));
-            ray.widthMultiplier = radius * (fullHeat ? 0.09f : 0.07f) * (1f - time);
+            ray.widthMultiplier = radius * (fullHeat ? 0.09f : 0.07f) * (1f - time) * Mathf.Lerp(0.6f, 1f, power);
             SetColor(ray, Color.Lerp(Color.white, flashColor, time), (1f - time) * 0.95f);
         }
     }
