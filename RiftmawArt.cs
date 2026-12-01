@@ -299,25 +299,33 @@ public sealed class RiftmawRig : MonoBehaviour
         float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
         // The whole mass rolls from one foot to the other.
         float lateral = -0.10f * support * (1f - 0.35f * run);
-        float pelvisYaw = 8f * hips;
+        // The whole body joins the walk: the pelvis swings with each leg, the chest twists back against it,
+        // and the head counters the chest so the gaze stays steady while the shoulders roll underneath.
+        float body = 1f - 0.8f * attackBlend;
+        float pelvisYaw = 10f * hips * body;
         float pelvisRoll = -6f * support;
+        float chestSway = Mathf.Cos(cycle - 0.35f) * gaitWeight * body;
         var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * impactDip,
-            -4.5f * hips - turn * 9f, -3f * support - turn * 6f);
+            -7.5f * chestSway - turn * 9f, -5f * support * body - turn * 6f);
         var head = new Vector3(-(5f + 4f * run) * stride + breath * 1.2f - 2.4f * compression
-                + 1.6f * vault - 2.6f * impactDip + 4.6f * neckSettle,
-            2.8f * hips + turn * 8f, 1.6f * support);
+                + 1.6f * vault - 2.6f * impactDip + 4.6f * neckSettle + 2.2f * Pulse(loadStep - 0.08f, 0.22f, 0.6f) * body,
+            6f * chestSway + turn * 8f, 3.6f * support * body);
 
-        // The small arms swing against the legs and trail the shoulders, with the elbows trailing further.
-        float armSwing = Mathf.Cos(cycle - 0.45f) * gaitWeight;
-        float elbowSwing = Mathf.Cos(cycle - 0.95f) * gaitWeight;
-        var leftArm = new Vector3(7f * stride + 9f * armSwing, 2.5f * armSwing, -4f * stride - 3f * compression);
-        var rightArm = new Vector3(7f * stride - 9f * armSwing, 2.5f * armSwing, 4f * stride + 3f * compression);
+        // The small arms swing against the legs and trail the shoulders, with the elbows trailing further
+        // and the forearms bouncing a beat after each footfall.
+        float armSwing = Mathf.Cos(cycle - 0.6f) * gaitWeight * body;
+        float elbowSwing = Mathf.Cos(cycle - 1.2f) * gaitWeight * body;
+        float armBounce = Pulse(loadStep - 0.1f, 0.25f, 0.6f) * gaitWeight * body;
+        var leftArm = new Vector3(7f * stride + 17f * armSwing + 4f * armBounce, 5f * armSwing,
+            -4f * stride - 3f * compression + 5f * support * body);
+        var rightArm = new Vector3(7f * stride - 17f * armSwing + 4f * armBounce, 5f * armSwing,
+            4f * stride + 3f * compression + 5f * support * body);
         Vector3 load = transform.InverseTransformDirection(tailAcceleration) * ((1f - attackBlend) / 22f);
         torso.x += load.z * 7f;
         torso.z -= load.x * 5f;
         head.x -= load.z * 3.1f;
-        float leftElbow = -11f - 3f * stride + 5f * elbowSwing;
-        float rightElbow = -11f - 3f * stride - 5f * elbowSwing;
+        float leftElbow = -11f - 3f * stride + 11f * elbowSwing - 6f * armBounce;
+        float rightElbow = -11f - 3f * stride - 11f * elbowSwing - 6f * armBounce;
         float leftForearmTurn = 0f, rightForearmTurn = 0f;
         float landResponse = action == KaijuAction.Stomp ? 0.3f * landing : landing;
         torso.x += -8f * air + 13f * landResponse;
@@ -745,10 +753,10 @@ public sealed class RiftmawRig : MonoBehaviour
             float distance = tailArc[i];
             // The base swings with the hips and the swing travels down the tail, so the tip answers
             // each step late and wider; the tail also lifts slightly after each footfall.
-            float wave = Mathf.Cos(cycle - distance * 2.3f) * stride;
+            float wave = Mathf.Cos(cycle - distance * 2.8f) * stride;
             float bob = Mathf.Sin(2f * cycle - 1.3f - distance * 2.2f) * stride;
             float yaw = Mathf.Lerp(0f, travelAngle, distance) - 7f * Ease(0.42f, 1f, distance) * (1f - stride)
-                + Mathf.Lerp(6f, 16f, distance) * wave - turn * Mathf.Lerp(4f, 15f, distance)
+                + Mathf.Lerp(11f, 30f, distance) * wave - turn * Mathf.Lerp(4f, 15f, distance)
                 + inertia.x * Mathf.Lerp(2f, 7f, distance) + counter * (1f - distance * 0.55f);
 
             // A traveling change in direction uncurls the tail through the strike, then lets the tip lag behind.
@@ -782,7 +790,7 @@ public sealed class RiftmawRig : MonoBehaviour
             Vector3 next = pivot + direction * length;
             float clearance = Mathf.Lerp(0.43f, 0.045f, Ease(0f, 0.79f, distance));
             clearance += (0.22f * Mathf.Sin(release * Mathf.PI) + 0.20f * release) * wind * (1f - recovery);
-            clearance += (0.013f * lift - 0.045f * ignition + 0.035f * bob) * distance;
+            clearance += (0.013f * lift - 0.045f * ignition + 0.07f * bob) * distance;
             float ground = position.y;
             if (grounded && Body && distance >= 0.12f &&
                 Physics.Raycast(next + Vector3.up * 1.65f, Vector3.down, out var hit, 3.4f,
