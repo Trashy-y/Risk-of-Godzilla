@@ -26,12 +26,14 @@ public sealed class RiftmawRig : MonoBehaviour
     private float gait;
     private float stride;
     private float run;
-    private float reachDrop;
+    private float reachDrop, reachDropSpeed, dropTarget;
+    private Vector3 strideVector;
+    private float sidestep;
     private Vector3 torsoOffset;
     private float air;
     private float turn;
     private float landing;
-    private float footImpact;
+    private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
     private float previousVerticalSpeed;
@@ -237,7 +239,9 @@ public sealed class RiftmawRig : MonoBehaviour
         }
         landing *= Mathf.Exp(-dt * 5.8f);
         footImpact *= Mathf.Exp(-dt * 10f);
-        neckSettle = Mathf.Lerp(neckSettle, footImpact, 1f - Mathf.Exp(-dt * 7f));
+        // The body sinks into each footfall over a few frames instead of snapping down in one.
+        impactDip = Mathf.Lerp(impactDip, footImpact, 1f - Mathf.Exp(-dt * 16f));
+        neckSettle = Mathf.Lerp(neckSettle, impactDip, 1f - Mathf.Exp(-dt * 7f));
         previouslyGrounded = grounded;
         previousVerticalSpeed = velocity.y;
         float pace = grounded ? speed / RiftmawContent.BaseMoveSpeed : 0f;
@@ -249,11 +253,16 @@ public sealed class RiftmawRig : MonoBehaviour
         bool stepping = walking || (grounded && stride > 0.08f);
 
         // Step length comes from the real leg length so every planted foot stays within reach of its hip.
-        // Each foot stays down for `duty` of the cycle and sweeps about 1.15 leg lengths under the body at full pace.
+        // Each foot stays down for `duty` of the cycle and sweeps about one leg length under the body at full pace.
         // A longer sweep pulls the hips down to keep the planted foot in reach, which folds the swinging leg
         // up to belly height.
         float legLength = leftLeg.Length * transform.lossyScale.y;
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.2f, stride) * Mathf.Lerp(1f, 1.1f, run);
+        // Sidesteps are short shuffles: a full stride across the body would carry each planted foot over to
+        // the other side and tangle the legs.
+        float sideways = speed > 0.05f ? Mathf.Abs(Vector3.Dot(move / speed, transform.right)) : 0f;
+        sidestep = Mathf.Lerp(sidestep, sideways, motion);
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.0f, stride) * Mathf.Lerp(1f, 1.1f, run)
+            * Mathf.Lerp(1f, 0.45f, sidestep);
         float duty = Mathf.Lerp(0.52f, 0.44f, run);
         if (stepping && !teleported)
         {
@@ -280,21 +289,22 @@ public sealed class RiftmawRig : MonoBehaviour
         float support = Mathf.Cos(cycle - Mathf.PI * duty) * gaitWeight;
         float hips = Mathf.Cos(cycle) * gaitWeight;
         float loadStep = Mathf.Repeat(gait * 2f, 1f);
-        // Weight drops hard onto each landing foot and is slowly hauled back up over it.
-        float compression = Pulse(loadStep, 0.08f, 0.62f) * gaitWeight;
+        // Weight drops onto each landing foot and is slowly hauled back up over it. The drop takes a few frames
+        // even at full pace so it reads as weight rather than a hitch.
+        float compression = Pulse(loadStep, 0.18f, 0.66f) * gaitWeight;
         float vault = Pulse(loadStep - 0.35f, 0.3f, 0.65f) * gaitWeight;
         float legScale = leftLeg.Length;
         float height = legScale * (-0.04f * run * gaitWeight - 0.06f * compression + 0.03f * vault)
-            + breath * 0.014f - 0.045f * footImpact;
+            + breath * 0.014f - 0.045f * impactDip;
         float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
         // The whole mass rolls from one foot to the other.
         float lateral = -0.10f * support * (1f - 0.35f * run);
         float pelvisYaw = 8f * hips;
         float pelvisRoll = -6f * support;
-        var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * footImpact,
+        var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * impactDip,
             -4.5f * hips - turn * 9f, -3f * support - turn * 6f);
         var head = new Vector3(-(5f + 4f * run) * stride + breath * 1.2f - 2.4f * compression
-                + 1.6f * vault - 2.6f * footImpact + 4.6f * neckSettle,
+                + 1.6f * vault - 2.6f * impactDip + 4.6f * neckSettle,
             2.8f * hips + turn * 8f, 1.6f * support);
 
         // The small arms swing against the legs and trail the shoulders, with the elbows trailing further.
@@ -560,7 +570,9 @@ public sealed class RiftmawRig : MonoBehaviour
         // Each swinging foot aims for where the hip will be when it lands, plus half the planted sweep,
         // so the hip passes over the foot at mid-stance instead of the foot landing far ahead.
         Vector3 heading = speed > 0.05f ? move / speed : Vector3.zero;
-        Vector3 strideVector = heading * (strideDistance * Mathf.Clamp01(speed / 0.6f) * (1f - 0.28f * attackBlend));
+        Vector3 strideAim = heading * (strideDistance * Mathf.Clamp01(speed / 0.6f) * (1f - 0.28f * attackBlend));
+        // The step direction swings round over a few frames, so reversing never throws the landing spot across the body.
+        strideVector = teleported ? strideAim : Vector3.Lerp(strideVector, strideAim, 1f - Mathf.Exp(-dt * 10f));
         bool leftContact = leftLeg.Plant(gait, duty, stepping, teleported, grounded, strideVector, yaw, stride,
             air, tuck, leftFoot, leftToe, motion, Body, kickSoles);
         bool rightContact = rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), duty, stepping, teleported, grounded,
@@ -573,8 +585,15 @@ public sealed class RiftmawRig : MonoBehaviour
         float overreach = grounded && !teleported
             ? Mathf.Min(Mathf.Max(leftLeg.Overreach(), rightLeg.Overreach()),
                 Mathf.Min(leftLeg.Headroom(), rightLeg.Headroom())) * (1f - 0.6f * attackBlend) : 0f;
-        reachDrop = teleported ? overreach
-            : Mathf.Lerp(reachDrop, overreach, 1f - Mathf.Exp(-dt * (overreach > reachDrop ? 40f : 22f)));
+        // A critically damped spring keeps the hips from jolting when the target changes quickly.
+        // The target itself can only move so fast, so a leg changing role mid-turn never yanks the hips.
+        if (teleported)
+            (reachDrop, reachDropSpeed, dropTarget) = (overreach, 0f, overreach);
+        else
+        {
+            dropTarget = Mathf.MoveTowards(dropTarget, overreach, 3.5f * legLength * dt);
+            reachDrop = Mathf.SmoothDamp(reachDrop, dropTarget, ref reachDropSpeed, 0.07f, Mathf.Infinity, dt);
+        }
         Torso.position += Vector3.down * reachDrop;
         leftLeg.Unfold();
         rightLeg.Unfold();
@@ -842,11 +861,12 @@ internal sealed class RiftmawLeg
     private readonly Transform root, hip, knee, ankle;
     private readonly Vector3 restFoot, restUpper, restLower, kneeBend;
     private readonly float thigh, shin, kneeSign, kneeSplay;
-    private Vector3 anchor, target, swingStart, touchdown, goal;
+    private Vector3 anchor, target, swingStart, touchdown, goal, smoothTarget, targetSpeed;
     private Quaternion anchorRotation, footRotation, swingRotation, touchdownRotation, goalRotation;
     private Vector3 attackOffset;
     private float attackToe, swingFrom, heelRoll, swingLift;
-    private bool wasGrounded, wasSwinging, bearing;
+    private bool wasGrounded, wasSwinging;
+    private float bearing;
 
     internal float Length => thigh + shin;
 
@@ -870,7 +890,7 @@ internal sealed class RiftmawLeg
         Vector3 restKnee = root.InverseTransformDirection(hip.parent.TransformDirection(kneeBend));
         kneeSign = restKnee.z >= 0f ? 1f : -1f;
         kneeSplay = Mathf.Clamp(restKnee.x, -0.25f, 0.25f);
-        anchor = target = goal = ankle.position;
+        anchor = target = goal = smoothTarget = ankle.position;
         anchorRotation = footRotation = goalRotation = root.rotation;
     }
 
@@ -884,7 +904,11 @@ internal sealed class RiftmawLeg
         Vector3 fromHip = goal - hip.position;
         bool outOfReach = wasGrounded && !wasSwinging && !reset && phase > 0.5f * duty
             && fromHip.magnitude > 0.995f * Length * scale && Vector3.Dot(fromHip, strideVector) < 0f;
-        bool swing = grounded && stepping && (wasSwinging ? phase >= swingFrom : phase >= duty || outOfReach);
+        // A planted foot the body has turned across its centre line steps out before the legs tangle.
+        float side = Mathf.Sign(restFoot.x);
+        bool crossing = wasGrounded && !wasSwinging && !reset
+            && root.InverseTransformPoint(goal).x * side < 0.4f * Mathf.Abs(restFoot.x);
+        bool swing = grounded && stepping && (wasSwinging ? phase >= swingFrom : phase >= duty || outOfReach || crossing);
         bool planted = grounded && wasGrounded && wasSwinging && !swing && stepping && !reset;
         float swingTime = 0f;
         if (!grounded)
@@ -917,7 +941,10 @@ internal sealed class RiftmawLeg
                     // Land well ahead of where the hip will be at touchdown, so most of the stance is spent
                     // reaching forward under the body instead of trailing a straight leg behind it.
                     Vector3 lead = strideVector * ((1f - phase) + 0.5f * duty);
-                    touchdown = FindGround(neutral + turnLead * root.lossyScale.x + lead, rotation, body, out touchdownRotation);
+                    // Sideways steps keep each foot on its own side of the body.
+                    Vector3 landing = root.InverseTransformPoint(neutral + turnLead * root.lossyScale.x + lead);
+                    landing.x = side * Mathf.Max(landing.x * side, 0.75f * Mathf.Abs(restFoot.x));
+                    touchdown = FindGround(root.TransformPoint(landing), rotation, body, out touchdownRotation);
                 }
 
                 // Lift the foot quickly off the ground, carry it forward, then reach and lower it for the landing.
@@ -926,9 +953,14 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.6f, 1f, swingTime);
                 float lower = drop * drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.04f, 0.09f, stride) * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.03f, 0.065f, stride) * scale;
                 swingLift = lift;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
+                // A foot that lifts off from under the body swings round the outside of the planted leg.
+                Vector3 path = root.InverseTransformPoint(target);
+                float inside = 0.6f * Mathf.Abs(restFoot.x) - path.x * side;
+                if (inside > 0f)
+                    target += root.right * (side * inside * rise * (1f - lower) * root.lossyScale.x);
                 footRotation = Quaternion.Slerp(swingRotation, touchdownRotation, sweep);
                 float releaseToe = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0f, 0.5f, swingTime));
                 float extendHeel = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.5f, 1f, swingTime));
@@ -966,8 +998,10 @@ internal sealed class RiftmawLeg
             swingLift = 0f;
         wasSwinging = swing;
         wasGrounded = grounded;
-        // The hips start settling toward a far landing before the foot arrives, so the leg never kicks out straight.
-        bearing = grounded && (!swing || swingTime > 0.55f);
+        // Weight fades off a lifting foot and onto a landing one, so the hips settle toward a far landing before
+        // the foot arrives without ever jumping when a leg changes role.
+        bearing = !grounded ? 0f : !swing ? 1f
+            : Mathf.Max(1f - Mathf.SmoothStep(0f, 1f, swingTime / 0.25f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.85f, swingTime)));
         // Keep the normal gait anchor intact underneath the attack pose.
         float strikeResponse = 1f - Mathf.Exp(-Time.deltaTime * 65f);
         attackOffset = Vector3.Lerp(attackOffset, strikeOffset, strikeResponse);
@@ -978,14 +1012,20 @@ internal sealed class RiftmawLeg
         goalRotation = Quaternion.AngleAxis(attackToe, up) * footRotation;
         if (!grounded && kickSoles > 0f)
             goalRotation = Quaternion.Slerp(goalRotation, root.rotation * Quaternion.Euler(-90f, 0f, 0f), kickSoles);
-        goal = target + offset;
+        // Every foot target passes through a short spring. A planted foot never moves, so it stays locked to the
+        // ground, while a sudden change of plan (a reversal, a stop mid-step, a snap turn) eases in over a few frames.
+        if (reset)
+            (smoothTarget, targetSpeed) = (target, Vector3.zero);
+        else
+            smoothTarget = Vector3.SmoothDamp(smoothTarget, target, ref targetSpeed, 0.035f, Mathf.Infinity, Time.deltaTime);
+        goal = smoothTarget + offset;
         return planted;
     }
 
     // How far the hip must drop for this supporting foot to stay within a slightly bent leg's reach.
     internal float Overreach()
     {
-        if (!bearing)
+        if (bearing <= 0f)
             return 0f;
         float scale = root.lossyScale.y;
         float limit = 0.975f * Length * scale;
@@ -993,7 +1033,7 @@ internal sealed class RiftmawLeg
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         float clearance = horizontal < limit ? Mathf.Sqrt(limit * limit - horizontal * horizontal) : 0f;
         // Slopes need more room: a foot planted downhill would otherwise hang out of reach and drag.
-        return Mathf.Clamp(-reach.y - clearance, 0f, 0.45f * Length * scale);
+        return bearing * Mathf.Clamp(-reach.y - clearance, 0f, 0.45f * Length * scale);
     }
 
     // A swinging foot passing under lowered hips skims lower instead of folding the knee up tight.
@@ -1002,7 +1042,7 @@ internal sealed class RiftmawLeg
         if (swingLift <= 0f)
             return;
         float scale = root.lossyScale.y;
-        float shortest = 0.88f * Length * scale;
+        float shortest = 0.94f * Length * scale;
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         if (horizontal >= shortest)
@@ -1014,7 +1054,7 @@ internal sealed class RiftmawLeg
     // How far the hip can drop before this supporting leg folds past a heavy, open-kneed crouch.
     internal float Headroom()
     {
-        if (!bearing)
+        if (wasSwinging || !wasGrounded)
             return float.PositiveInfinity;
         float scale = root.lossyScale.y;
         float shortest = 0.88f * Length * scale;
