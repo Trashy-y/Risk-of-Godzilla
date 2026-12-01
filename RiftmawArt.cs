@@ -756,7 +756,7 @@ public sealed class RiftmawRig : MonoBehaviour
         Vector3 pivot = Tail[0].position;
         int substeps = Mathf.Clamp(Mathf.CeilToInt(dt * 120f), 1, 8);
         float step = dt / substeps;
-        float swayLead = 0f, pitchLead = 0f;
+        float swayLead = 0f;
         float kick = reset ? 0f : tailKick;
         tailKick = 0f;
         for (int i = 0; i < Tail.Length; i++)
@@ -821,11 +821,12 @@ public sealed class RiftmawRig : MonoBehaviour
             Vector3 direction = Vector3.Slerp(trail, strikeDirection, sweepWeight);
             float length = tailLengths[i] * scale;
             Vector3 next = pivot + direction * length;
-            float clearance = Mathf.Lerp(0.43f, 0.045f, Ease(0f, 0.79f, distance));
+            // The tail curves down from the hips and lies flat along the ground for the rest of its length;
+            // only the raised base bobs with the steps, so nothing humps up in the middle.
+            float onGround = Ease(0f, 0.62f, distance);
+            float clearance = Mathf.Lerp(0.43f, 0.04f, onGround);
             clearance += (0.22f * Mathf.Sin(release * Mathf.PI) + 0.20f * release) * wind * (1f - recovery);
-            clearance += (0.013f * lift - 0.045f * ignition + 0.07f * bob) * distance;
-            // At a run the tail lifts off the ground as a counterweight to the forward lean.
-            clearance += 0.16f * run * Mathf.Sin(distance * Mathf.PI * 0.85f);
+            clearance += (0.013f * lift - 0.045f * ignition) * distance + 0.03f * bob * (1f - onGround);
             float ground = position.y;
             if (grounded && Body && distance >= 0.12f &&
                 Physics.Raycast(next + Vector3.up * 1.65f, Vector3.down, out var hit, 3.4f,
@@ -838,9 +839,8 @@ public sealed class RiftmawRig : MonoBehaviour
             float elevation = ground + clearance * scale - pivot.y;
             float pitch = Mathf.Asin(Mathf.Clamp(elevation / length, -0.54f, 0.52f)) * Mathf.Rad2Deg;
             pitch = Mathf.Lerp(pitch, -18f * (1f - distance) + 4f * wave, air);
-            pitch += 0.45f * pitchLead;
-            // The pitch rides a softer spring than the sway, so each footfall sends a ripple down the tail
-            // and a landing slaps it down before it bounces back up. The ground stops it from sinking in.
+            // The pitch settles on a heavy, critically damped spring so the tail never bounces off the ground;
+            // a landing just slaps it down. The ground stops it from sinking in.
             float floorPitch = Mathf.Asin(Mathf.Clamp((ground + 0.02f * scale - pivot.y) / length, -0.9f, 0.9f))
                 * Mathf.Rad2Deg;
             if (reset)
@@ -850,9 +850,9 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             else
             {
-                tailPitchVelocity[i] += kick * Mathf.Lerp(-70f, -190f, distance) * (1f - air);
-                float pitchFrequency = Mathf.Lerp(15f, 7.5f, distance);
-                float pitchDamping = Mathf.Lerp(0.7f, 0.36f, distance);
+                tailPitchVelocity[i] += kick * -90f * (1f - air);
+                float pitchFrequency = Mathf.Lerp(16f, 10f, distance);
+                const float pitchDamping = 1f;
                 for (int s = 0; s < substeps; s++)
                 {
                     tailPitchVelocity[i] += (pitchFrequency * pitchFrequency * (pitch - tailPitch[i])
@@ -862,11 +862,9 @@ public sealed class RiftmawRig : MonoBehaviour
                 if (grounded && tailPitch[i] < floorPitch)
                 {
                     tailPitch[i] = floorPitch;
-                    tailPitchVelocity[i] = Mathf.Max(tailPitchVelocity[i], 0f) * 0.3f
-                        - Mathf.Min(tailPitchVelocity[i], 0f) * 0.15f;
+                    tailPitchVelocity[i] = Mathf.Max(tailPitchVelocity[i], 0f);
                 }
             }
-            pitchLead = Mathf.Clamp(tailPitch[i] - pitch, -20f, 20f);
             direction = Quaternion.AngleAxis(tailPitch[i], Vector3.Cross(direction, Vector3.up)) * direction;
             tailPivots[i] = pivot;
             tailDirections[i] = direction;
@@ -894,7 +892,6 @@ public sealed class RiftmawRig : MonoBehaviour
     private void Footfall(Vector3 position, float strength)
     {
         footImpact = Mathf.Max(footImpact, strength);
-        tailKick = Mathf.Max(tailKick, 0.3f * strength);
         if (Time.time - lastFootfall < 0.20f)
             return;
         lastFootfall = Time.time;
