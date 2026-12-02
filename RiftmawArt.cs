@@ -39,6 +39,10 @@ public sealed class RiftmawRig : MonoBehaviour
     private float stillTime, rest, roarTime = -1f, nextRoar = FirstRoar, nextLook;
     private bool roarVoiced;
     private Vector2 look, lookTarget;
+    private bool dying, deathCried, deathLanded;
+    private float deathTime, deathSide = 1f;
+    private Quaternion rootRest = Quaternion.identity;
+    private const float FallStart = 1.0f, FallLength = 0.85f;
     private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
@@ -205,6 +209,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private void Start()
     {
         headRestPosition = Head.localPosition;
+        rootRest = transform.localRotation;
         leftLeg = new RiftmawLeg(transform, LeftHip, LeftKnee, LeftAnkle, RightAnkle);
         rightLeg = new RiftmawLeg(transform, RightHip, RightKnee, RightAnkle, LeftAnkle);
         previousPosition = transform.position;
@@ -249,6 +254,15 @@ public sealed class RiftmawRig : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f)
             return;
+        if (!dying && Body && Body.healthComponent && !Body.healthComponent.alive)
+        {
+            dying = true;
+            deathTime = 0f;
+            deathSide = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            ClearAction();
+        }
+        if (dying)
+            deathTime += dt;
         float motion = 1f - Mathf.Exp(-dt * 11f);
         float response = 1f - Mathf.Exp(-dt * 32f);
         Vector3 position = transform.position;
@@ -738,7 +752,7 @@ public sealed class RiftmawRig : MonoBehaviour
 
         // Standing still, he breathes deep and slow, rocks his weight between his feet and looks around.
         // Left alone long enough, he draws in a breath and roars.
-        bool resting = grounded && action == KaijuAction.Idle && speed < 0.3f && Mathf.Abs(turn) < 0.15f && hurt < 0.2f;
+        bool resting = !dying && grounded && action == KaijuAction.Idle && speed < 0.3f && Mathf.Abs(turn) < 0.15f && hurt < 0.2f;
         stillTime = resting ? stillTime + dt : 0f;
         rest = Mathf.Lerp(rest, resting ? 1f : 0f, 1f - Mathf.Exp(-dt * (resting ? 1.6f : 7f)));
         if (!resting)
@@ -802,6 +816,55 @@ public sealed class RiftmawRig : MonoBehaviour
         if (bellow > 0f)
             dorsalAfterglow = Mathf.Max(dorsalAfterglow, 0.4f * bellow);
 
+        // Death: a last cry with the head thrown back, the knees give way, and he topples onto his side,
+        // gathering speed until he crashes down, rocks once and lies still as the dorsal glow dies out.
+        bool fallen = dying && deathTime > FallStart;
+        if (dying)
+        {
+            float t = deathTime;
+            float cry = Pulse(t, 0.18f, 0.75f);
+            float buckle = Ease(0.45f, 1.25f, t);
+            float fall = Mathf.Clamp01((t - FallStart) / FallLength);
+            float limp = Ease(FallStart, FallStart + FallLength + 0.3f, t);
+            float lastBreath = Pulse(t - 3.1f, 0.5f, 1.3f);
+            if (!deathCried && t > 0.05f)
+            {
+                deathCried = true;
+                Util.PlaySound("Play_alloyHunter_VO_death", gameObject);
+                tailKick = Mathf.Max(tailKick, 1f);
+            }
+            torso.x += -14f * cry + 22f * buckle * (1f - 0.6f * limp) - 4f * lastBreath;
+            torso.z += -deathSide * 10f * fall;
+            head.x += -26f * cry + 18f * buckle + 8f * limp;
+            head.y += deathSide * 14f * limp;
+            head.z += -deathSide * 8f * limp;
+            height -= 0.30f * buckle;
+            leftArm += new Vector3(-14f * cry + 30f * buckle, 0f, -10f * cry + 14f * limp);
+            rightArm += new Vector3(-14f * cry + 30f * buckle, 0f, 10f * cry - 14f * limp);
+            leftElbow += 6f * buckle - 16f * cry;
+            rightElbow += 6f * buckle - 16f * cry;
+            jaw = Mathf.Lerp(Mathf.Max(jaw, Mathf.Lerp(ClosedJaw, 26f, cry)), Mathf.Lerp(ClosedJaw, 4f, 0.5f), limp);
+            dorsalAfterglow = Mathf.Max(dorsalAfterglow, 0.6f * cry);
+            // Falling accelerates like a tree going over; on impact he rocks back once and settles.
+            float angle = 86f * fall * fall;
+            if (fall >= 1f)
+            {
+                float since = t - FallStart - FallLength;
+                angle -= 6f * Mathf.Exp(-since * 5f) * Mathf.Abs(Mathf.Sin(since * 13f));
+                if (!deathLanded)
+                {
+                    deathLanded = true;
+                    Vector3 side = transform.right * deathSide * legLength * 1.6f;
+                    RiftmawArt.DustAt(Chest.position + side, RiftmawArt.SlamDust, 1.6f, out _);
+                    RiftmawArt.DustAt(position + side * 0.5f, RiftmawArt.SlamDust, 1.2f, out _);
+                    Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+                    ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.45f, frequency = 7f }, 0.5f, 40f, true);
+                    tailKick = Mathf.Max(tailKick, 1.5f);
+                }
+            }
+            transform.localRotation = rootRest * Quaternion.Euler(6f * fall, 0f, -deathSide * angle);
+        }
+
         float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 38f), attackBlend);
         torsoOffset = Vector3.Lerp(torsoOffset, new Vector3(lateral, height, travel), bodyResponse);
         Torso.localPosition = TorsoRestPosition + torsoOffset;
@@ -826,9 +889,9 @@ public sealed class RiftmawRig : MonoBehaviour
         Vector3 strideAim = heading * (strideDistance * Mathf.Clamp01(speed / 0.6f) * (1f - 0.28f * attackBlend));
         // The step direction swings round over a few frames, so reversing never throws the landing spot across the body.
         strideVector = teleported ? strideAim : Vector3.Lerp(strideVector, strideAim, 1f - Mathf.Exp(-dt * 10f));
-        bool leftContact = leftLeg.Plant(gait, duty, stepping, teleported, grounded, strideVector, yaw, stride,
+        bool leftContact = !fallen && leftLeg.Plant(gait, duty, stepping, teleported, grounded, strideVector, yaw, stride,
             air, tuck, leftFoot, leftToe, motion, Body, kickSoles);
-        bool rightContact = rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), duty, stepping, teleported, grounded,
+        bool rightContact = !fallen && rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), duty, stepping, teleported, grounded,
             strideVector, yaw, stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body, kickSoles);
 
         // Lower the hips just enough for each supporting foot to stay in reach, which also gives the
@@ -847,11 +910,15 @@ public sealed class RiftmawRig : MonoBehaviour
             dropTarget = Mathf.MoveTowards(dropTarget, overreach, 3.5f * legLength * dt);
             reachDrop = Mathf.SmoothDamp(reachDrop, dropTarget, ref reachDropSpeed, 0.07f, Mathf.Infinity, dt);
         }
-        Torso.position += Vector3.down * reachDrop;
-        leftLeg.Unfold();
-        rightLeg.Unfold();
-        leftLeg.Solve();
-        rightLeg.Solve();
+        // Once he is going over, the legs stop planting and ride along with the falling body.
+        Torso.position += (fallen ? -transform.up : Vector3.down) * reachDrop;
+        if (!fallen)
+        {
+            leftLeg.Unfold();
+            rightLeg.Unfold();
+            leftLeg.Solve();
+            rightLeg.Solve();
+        }
         if (Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
@@ -945,7 +1012,9 @@ public sealed class RiftmawRig : MonoBehaviour
                 GodzillaSkin.KingOfTheMonsters => power * 1.22f,
                 _ => power
             };
-            glow.SetColor(EmissionColor, tint * intensity);
+            // In death the plates fade out after the fall.
+            float dying = this.dying ? 1f - 0.92f * Ease(2.2f, 5f, deathTime) : 1f;
+            glow.SetColor(EmissionColor, tint * intensity * dying);
             plate.SetPropertyBlock(glow);
         }
 
