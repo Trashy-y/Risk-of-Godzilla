@@ -34,6 +34,8 @@ public sealed class RiftmawRig : MonoBehaviour
     private float turn;
     private float landing;
     private float launch, landSink, landHead;
+    // How far, in leg lengths, a planted foot can sweep back under the hip before it runs out of reach.
+    private const float ReachSweep = 0.85f, WalkCrouch = 0.15f;
     private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
     private const float RoarLength = 3f, FirstRoar = 7.5f;
     private float stillTime, rest, roarTime = -1f, nextRoar = FirstRoar, nextLook;
@@ -365,9 +367,14 @@ public sealed class RiftmawRig : MonoBehaviour
         float sideways = speed > 0.05f ? Mathf.Abs(Vector3.Dot(move / speed, transform.right)) : 0f;
         sidestep = Mathf.Lerp(sidestep, sideways, motion);
         // Long, unhurried strides: fewer steps for the same ground speed reads as size and weight.
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.5f, stride) * Mathf.Lerp(1f, 1.08f, run)
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 3.2f, stride) * Mathf.Lerp(1f, 1.08f, run)
             * Mathf.Lerp(1f, 0.45f, sidestep);
         float duty = Mathf.Lerp(0.5f, 0.44f, run);
+        // A stride this long sweeps further than the legs can reach, so a planted foot glides forward with
+        // the body for part of the stance. Without it the trailing foot runs out of reach and peels off
+        // early, which breaks the rhythm and drops the hips.
+        float glide = stepping && !teleported
+            ? Mathf.Clamp01(1f - ReachSweep * legLength / Mathf.Max(strideDistance * duty, 1e-3f)) : 0f;
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -396,9 +403,13 @@ public sealed class RiftmawRig : MonoBehaviour
         // Weight drops onto each landing foot and is slowly hauled back up over it. The drop takes a few frames
         // even at full pace so it reads as weight rather than a hitch.
         float compression = Pulse(loadStep, 0.18f, 0.66f) * gaitWeight;
-        float vault = Pulse(loadStep - 0.35f, 0.3f, 0.65f) * gaitWeight;
+        // The body rides highest over the planted foot at mid-stance and is back down before the trailing
+        // foot is stretched furthest behind, so that foot stays in reach until its turn to lift.
+        float vault = Pulse(loadStep - 0.1f, 0.3f, 0.6f) * gaitWeight * 0.6f;
         float legScale = leftLeg.Length;
-        float height = legScale * (-0.04f * run * gaitWeight - 0.085f * compression + 0.03f * vault)
+        // The legs stand nearly straight at rest, which leaves almost no reach in front of or behind the
+        // hip. Walking sinks into bent knees: a heavier stance, and room for the long stride.
+        float height = legScale * (-WalkCrouch * gaitWeight - 0.04f * run * gaitWeight - 0.085f * compression + 0.03f * vault)
             + breath * 0.014f - 0.045f * impactDip;
         float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
         // The whole mass rolls from one foot to the other.
@@ -945,9 +956,9 @@ public sealed class RiftmawRig : MonoBehaviour
         // The step direction swings round over a few frames, so reversing never throws the landing spot across the body.
         strideVector = teleported ? strideAim : Vector3.Lerp(strideVector, strideAim, 1f - Mathf.Exp(-dt * 10f));
         bool leftContact = !fallen && leftLeg.Plant(gait, duty, stepping, teleported, grounded, strideVector, yaw, stride,
-            air, tuck, leftFoot, leftToe, motion, Body, kickSoles);
+            air, tuck, leftFoot, leftToe, motion, Body, kickSoles, delta * glide, glide);
         bool rightContact = !fallen && rightLeg.Plant(Mathf.Repeat(gait + 0.5f, 1f), duty, stepping, teleported, grounded,
-            strideVector, yaw, stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body, kickSoles);
+            strideVector, yaw, stride, air, tuck * 0.8f, rightFoot, rightToe, motion, Body, kickSoles, delta * glide, glide);
 
         // Lower the hips just enough for each supporting foot to stay in reach, which also gives the
         // body its lowest point when the feet are spread furthest apart.
@@ -962,7 +973,10 @@ public sealed class RiftmawRig : MonoBehaviour
             (reachDrop, reachDropSpeed, dropTarget) = (overreach, 0f, overreach);
         else
         {
-            dropTarget = Mathf.MoveTowards(dropTarget, overreach, 3.5f * legLength * dt);
+            // Sink quickly but rise slowly: on a slope the downhill foot needs the drop every step, so the hips
+            // settle into a steady lower stance instead of plunging and springing back with each stride.
+            dropTarget = Mathf.MoveTowards(dropTarget, overreach,
+                (overreach > dropTarget ? 3.5f : stepping ? 0.45f : 2f) * legLength * dt);
             reachDrop = Mathf.SmoothDamp(reachDrop, dropTarget, ref reachDropSpeed, 0.07f, Mathf.Infinity, dt);
         }
         // Once he is going over, the legs stop planting and ride along with the falling body.
@@ -1323,7 +1337,7 @@ internal sealed class RiftmawLeg
 
     internal bool Plant(float phase, float duty, bool stepping, bool reset, bool grounded, Vector3 strideVector,
         float yaw, float stride, float air, float tuck, Vector3 strikeOffset, float toe, float settle,
-        CharacterBody body, float kickSoles)
+        CharacterBody body, float kickSoles, Vector3 glideStep, float glide)
     {
         Vector3 neutral = root.TransformPoint(restFoot);
         float scale = root.lossyScale.y;
@@ -1367,9 +1381,13 @@ internal sealed class RiftmawLeg
                     Vector3 turnLead = Vector3.ProjectOnPlane(rotation * restFoot - root.rotation * restFoot, Vector3.up);
                     // Land well ahead of where the hip will be at touchdown, so most of the stance is spent
                     // reaching forward under the body instead of trailing a straight leg behind it.
-                    Vector3 lead = strideVector * ((1f - phase) + 0.5f * duty);
+                    // A gliding stance covers less ground under the hip, so the foot lands that much closer.
+                    Vector3 lead = strideVector * ((1f - phase) + 0.5f * duty * (1f - glide));
                     // Sideways steps keep each foot on its own side of the body.
-                    Vector3 landing = root.InverseTransformPoint(neutral + turnLead * root.lossyScale.x + lead);
+                    // The rest pose stands the foot a little behind the hip; centre the stride on the hip itself
+                    // so the sweep is split evenly in front and behind instead of running out of reach behind.
+                    Vector3 underHip = Vector3.Project(hip.position - neutral, strideVector.sqrMagnitude > 1e-4f ? strideVector : root.forward);
+                    Vector3 landing = root.InverseTransformPoint(neutral + underHip * stride + turnLead * root.lossyScale.x + lead);
                     landing.x = side * Mathf.Max(landing.x * side, 0.75f * Mathf.Abs(restFoot.x));
                     touchdown = FindGround(root.TransformPoint(landing), rotation, body, out touchdownRotation);
                 }
@@ -1403,6 +1421,11 @@ internal sealed class RiftmawLeg
                 }
                 else if (wasSwinging)
                     anchor = FindGround(target, footRotation, body, out anchorRotation);
+                else if (stepping && !reset && wasGrounded)
+                {
+                    anchor += glideStep;
+                    anchor.y = FindGround(anchor, anchorRotation, body, out _).y;
+                }
                 if (!stepping)
                 {
                     Vector3 restingFoot = FindGround(neutral, root.rotation, body, out Quaternion rotation);
