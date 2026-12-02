@@ -194,6 +194,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         var rig = RiftmawArt.Create(model);
         rig.Body = body;
         reactor.Rig = rig;
+        RiftmawItemDisplays.Apply(model, rig);
 
         var display = RiftmawArt.CreateDisplay();
         var skinIcons = new[] { RiftmawArt.Icon("Skin0"), RiftmawArt.Icon("Skin1"), RiftmawArt.Icon("Skin2") };

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Picked-up items now sit on Godzilla's own body and move with his animation, instead of hanging off Commando's invisible skeleton. Hats, glasses, and masks fit his head, chest and back gear rests on his hide, and the bear rides on his chest where the dorsal plates can't bury it.
+
 ## Version 0.30.0
 
 Godzilla walks at 4.9 m/s and accelerates at 50. The held aimed beam allows 30% movement while firing. The windup, quick shot, and skyward beam keep his feet planted.
