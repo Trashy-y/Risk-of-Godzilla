@@ -1123,10 +1123,13 @@ public sealed class RiftmawRig : MonoBehaviour
             float start = aimedBreath ? 0.02f + band * 0.81f : 0.025f + band * 0.72f;
             float lit = charging ? Ease(start, start + (aimedBreath ? 0.15f : 0.21f), phase) : dorsalAfterglow;
             float wave = charging ? Mathf.Max(0f, 1f - Mathf.Abs(front - band) * 4.1f) * lit : firingPulse;
-            float power = 0.018f + 0.24f * heat * heat + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
+            // Stored Heat simmers in the plates: they warm steadily as it builds, and past half Heat a slow
+            // pulse climbs from tail to neck so a full reactor reads at a glance on every skin.
+            float simmer = heat * (0.35f + 0.65f * heat) * (1f + 0.14f * heat * Mathf.Sin(Time.time * 2.4f - band * 2.2f));
+            float power = 0.018f + 0.95f * simmer + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
             Renderer plate = DorsalRenderers[i];
             plate.GetPropertyBlock(glow);
-            float flare = Mathf.Clamp01(wave * 0.6f + lit * 0.4f);
+            float flare = Mathf.Clamp01(wave * 0.6f + lit * 0.4f + 0.35f * heat);
             Color tint = skin switch
             {
                 GodzillaSkin.Evolved => Color.Lerp(EvolvedMagenta, EvolvedPink, flare),
@@ -1138,7 +1141,8 @@ public sealed class RiftmawRig : MonoBehaviour
             float intensity = skin switch
             {
                 GodzillaSkin.Evolved => 0.33f + 1.25f * power,
-                GodzillaSkin.KingOfTheMonsters => power * 1.22f,
+                // The 2019 fins are pale, so stored Heat needs extra strength to show on them.
+                GodzillaSkin.KingOfTheMonsters => power * 1.22f + 0.45f * simmer,
                 _ => power
             };
             // In death the plates fade out after the fall.

@@ -253,14 +253,33 @@ internal static class RiftmawSculpt
         return emission;
     }
 
+    // The Evolved spines glow along their whole length, recessed or not, so the light runs unbroken neck to tail.
+    internal static Texture2D EvolvedEmissionTexture()
+    {
+        var pixels = new Color32[PaintSize * PaintSize];
+        for (int y = 0; y < PaintSize; y++)
+        {
+            float exposed = Mathf.Lerp(0.55f, 1f, Fade(0.15f, 0.7f, y / (PaintSize - 1f)));
+            for (int x = 0; x < PaintSize; x++)
+            {
+                float crest = Fade(0.02f, 0.45f, x / (PaintSize - 1f));
+                byte intensity = (byte)Mathf.RoundToInt(255f * crest * exposed);
+                pixels[y * PaintSize + x] = new Color32(intensity, intensity, intensity, 255);
+            }
+        }
+        return Texture("Evolved spine emission mask", pixels, true);
+    }
+
     internal static Texture2D EvolvedDorsalTexture()
     {
         var pixels = new Color32[PaintSize * PaintSize];
         for (int y = 0; y < PaintSize; y++)
         for (int x = 0; x < PaintSize; x++)
         {
-            float crest = Fade(0.13f, 0.98f, x / (PaintSize - 1f));
-            float light = y / (PaintSize - 1f);
+            // The shorter fins between the shoulders carry little crest paint, so the crystal starts low on every
+            // fin; otherwise they read as dark rock and break the pink line down the back.
+            float crest = Fade(0.02f, 0.42f, x / (PaintSize - 1f));
+            float light = Mathf.Lerp(0.38f, 1f, y / (PaintSize - 1f));
             Color rock = Color.Lerp(new Color32(31, 25, 30, 255), new Color32(117, 87, 101, 255), light);
             Color crystal = Color.Lerp(new Color32(89, 21, 61, 255), new Color32(255, 131, 190, 255), light);
             pixels[y * PaintSize + x] = Color.Lerp(rock, crystal, crest);

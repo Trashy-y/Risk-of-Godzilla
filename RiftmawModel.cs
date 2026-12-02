@@ -33,10 +33,11 @@ internal static class RiftmawModel
 
     internal static GodzillaSkin SkinFor(Renderer plate)
     {
+        // Check the fin material too: on the character select model the plate mesh alone reads as 2014.
         var mesh = ((SkinnedMeshRenderer)plate).sharedMesh;
-        if (mesh == evolvedPlates[0])
+        if (mesh == evolvedPlates[0] || plate.sharedMaterial == evolvedDorsal)
             return GodzillaSkin.Evolved;
-        return mesh == dorsalMeshes2019[0] ? GodzillaSkin.KingOfTheMonsters : GodzillaSkin.Original;
+        return mesh == dorsalMeshes2019[0] || plate.sharedMaterial == dorsal2019 ? GodzillaSkin.KingOfTheMonsters : GodzillaSkin.Original;
     }
 
     internal static Material SkinMaterial(Material material, GodzillaSkin skin)
@@ -314,6 +315,7 @@ internal static class RiftmawModel
         evolvedFace = new Material(faceMaterial) { name = "Godzilla Evolved face", color = evolvedHide.color };
         evolvedDorsal = new Material(dorsal) { name = "Godzilla Evolved pink dorsal spines" };
         evolvedDorsal.SetTexture("_MainTex", RiftmawSculpt.EvolvedDorsalTexture());
+        evolvedDorsal.SetTexture("_EmTex", RiftmawSculpt.EvolvedEmissionTexture());
         evolvedDorsal.SetFloat("_Smoothness", 0.27f);
 
         Vector3[] ConnectedNormals(Vector3[] points)
@@ -436,3 +438,4 @@ internal static class RiftmawModel
     }
 
 }
+
