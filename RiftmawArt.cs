@@ -55,6 +55,9 @@ public sealed class RiftmawRig : MonoBehaviour
     private float neckSettle;
     private float lastFootfall = -1f;
     private float previousVerticalSpeed;
+    // The fastest fall since leaving the ground: the motor zeroes the vertical speed a frame before it reports
+    // grounded, so the last frame's speed alone would read every landing as soft.
+    private float fallSpeed;
     private bool previouslyGrounded = true;
     private Vector3 previousPosition;
     private Vector3 previousForward;
@@ -317,10 +320,22 @@ public sealed class RiftmawRig : MonoBehaviour
         previousMove = move;
         if (grounded && !previouslyGrounded && !teleported)
         {
-            landing = Mathf.InverseLerp(3f, 18f, -previousVerticalSpeed);
+            landing = Mathf.InverseLerp(3f, 18f, fallSpeed);
             tailKick = Mathf.Max(tailKick, 0.4f + landing);
             if (Body && landing > 0.32f && action != KaijuAction.Stomp)
+            {
                 Footfall(Body.footPosition, landing * 1.25f);
+                // Both feet blast dust out on a real drop, and a long fall flattens a ring of it.
+                RiftmawArt.DustAt(LeftAnkle.position, RiftmawArt.FootDust, Mathf.Lerp(0.8f, 1.5f, landing), out _);
+                RiftmawArt.DustAt(RightAnkle.position, RiftmawArt.FootDust, Mathf.Lerp(0.8f, 1.5f, landing), out _);
+                if (landing > 0.85f)
+                {
+                    RiftmawArt.DustAt(Body.footPosition, RiftmawArt.SlamDust, Mathf.Lerp(0.9f, 1.8f, landing), out _);
+                    Util.PlaySound("Play_parent_attack1_slam", gameObject);
+                    ShakeEmitter.CreateSimpleShakeEmitter(Body.footPosition,
+                        new Wave { amplitude = 0.22f * landing, frequency = 3.2f }, 0.55f, 40f, true);
+                }
+            }
         }
         // Leaving the ground going up (or a mid-air jump) pushes off; it fades over the first part of the leap.
         bool jumped = !teleported && velocity.y > 4f
@@ -366,6 +381,7 @@ public sealed class RiftmawRig : MonoBehaviour
         neckSettle = Mathf.Lerp(neckSettle, impactDip, 1f - Mathf.Exp(-dt * 7f));
         previouslyGrounded = grounded;
         previousVerticalSpeed = velocity.y;
+        fallSpeed = grounded ? 0f : Mathf.Max(fallSpeed, -velocity.y);
         float pace = grounded ? speed / RiftmawContent.BaseMoveSpeed : 0f;
         float turningStride = Mathf.Abs(turn) * 0.32f;
         stride = Mathf.Lerp(stride, grounded ? Mathf.Clamp01(pace + turningStride) : 0f, motion);
@@ -1306,13 +1322,15 @@ public sealed class RiftmawRig : MonoBehaviour
         if (Time.time - lastFootfall < 0.20f)
             return;
         lastFootfall = Time.time;
+        if (strength >= 0.3f)
+            RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.45f, 1.2f, strength), out _);
         if (strength >= 0.45f)
-        {
-            RiftmawArt.DustAt(position, RiftmawArt.FootDust, Mathf.Lerp(0.52f, 1.12f, strength), out _);
             Util.PlaySound("Play_titanboss_step", gameObject);
-        }
-        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.10f * strength, frequency = 3.6f },
-            0.26f, 26f, true);
+        // A short thud as the foot comes down, then a low rumble as the ground takes the weight.
+        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.15f * strength, frequency = 6f },
+            0.16f, 28f, true);
+        ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.05f * strength, frequency = 2.6f },
+            0.42f, 34f, true);
     }
 
     private static float Ease(float from, float to, float value) =>
