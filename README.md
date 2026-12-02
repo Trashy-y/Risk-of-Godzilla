@@ -6,7 +6,7 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 
 ## Install and play
 
-1. Download the [Godzilla 0.29.2 mod ZIP](https://github.com/Trashy-y/Risk-of-Godzilla/raw/refs/heads/main/builds/Godzilla-0.29.2.zip).
+1. Download the [Godzilla 0.30.0 mod ZIP](https://github.com/Trashy-y/Risk-of-Godzilla/raw/refs/heads/main/builds/Godzilla-0.30.0.zip).
 2. Open your Risk of Rain 2 profile in Thunderstore Mod Manager. Install **BepInExPack**, **RoR2BepInExPack**, and **R2API_Prefab** with their dependencies.
 3. Choose **Settings → Import local mod** and select the ZIP. If you previously installed Riftmaw, disable that copy.
 4. Choose **Start modded → Singleplayer → Godzilla**. Open **Loadout** to switch skins or equip Flying Dropkick and Atomic Blast.
@@ -16,12 +16,12 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 | Slot | Move | How it plays |
 | --- | --- | --- |
 | Passive | Reactor Heat | Claw, tail, and utility hits fill the meter. Save your Heat for an atomic special. |
-| Primary | Rending Claws | Hold the primary button to swipe left, swipe right, then bite. Aim up to reach low-flying enemies with the bite. The bite generates more Heat. |
-| Secondary | Tail Sweep | Sweep the flanks and rear with the full length of the tail. The more enemies caught, the more Heat you gain, up to five targets. |
-| Utility | Seismic Stomp | Lunge in your movement direction and stun enemies on impact. Use it in midair to dive to the ground. |
-| Utility alternate | Flying Dropkick | Launch feet-first and stun enemies on impact or landing for 640% damage. Build Heat on hit. 9-second cooldown. |
-| Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam (10-second cooldown). You can move at 30% speed while firing the held aimed beam. At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward blast that pulses within 18 meters. |
-| Special alternate | Atomic Blast | Fire a short shot that detonates on impact for 900% to 1600% damage. At 100% Heat, the impact deals 2050% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
+| Primary | Rending Claws | Hold the primary button to rake left and right for 205% each, then lunge in and bite for 390% and extra Heat. Aim up to bite low-flying enemies. |
+| Secondary | Tail Sweep | Spin a full circle and whip the tail through everything around you for 425% damage and heavy knockback. Each enemy hit adds Heat, up to five. 5-second cooldown. |
+| Utility | Seismic Stomp | Rear up and stomp forward, stunning enemies with a 560% shockwave that also reaches low fliers. Use it in midair to dive down and stomp on landing. 8-second cooldown. |
+| Utility alternate | Flying Dropkick | Sail feet-first a long way and stun enemies on impact or landing for 640% damage, rebounding off what you hit. Build Heat on hit. 9-second cooldown. |
+| Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam, 95% to 190% per tick by Heat (10-second cooldown). You can move at 30% speed while firing the held aimed beam. At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward beam that pulses for 340% within 18 meters. |
+| Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 900% to 1600% damage. At 100% Heat, the impact deals 2050% and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
 ## Build from source
 

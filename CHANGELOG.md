@@ -1,14 +1,22 @@
 # Changelog
 
-## Unreleased
+## Version 0.30.0
 
 Godzilla walks at 4.9 m/s and accelerates at 50. The held aimed beam allows 30% movement while firing. The windup, quick shot, and skyward beam keep his feet planted.
 
-Tap Atomic Breath for a short aimed beam that preserves Heat. Hold to fire the regular Heat-powered beam. Both modes use the same Special stock.
+Tap Atomic Breath for a short aimed beam that preserves Heat. Hold to fire the regular Heat-powered beam. Both modes use the same Special stock. Atomic Blast works the same way: tap it for the quick Heat-saving shot to pick off fliers, or hold it to wind up the blast.
+
+Atomic Breath glows in each skin's film colours, starts in the throat, and grows with the Heat behind it; the 2014 breath is a focused white-hot jet that bursts into a blue cloud. The Atomic Blast has its own wind-up and recoil, and erupts as a glowing fireball and rolling mushroom cloud scaled by Heat. The dorsal fins light up as Heat builds on every skin.
+
+Rending Claws reads as two claw slashes and a bite, Tail Sweep is a full spinning tail whip, Seismic Stomp hits harder and its shockwave rises to catch low fliers, and Flying Dropkick sails a long way feet-first. Claw, tail, and dropkick hits leave swing streaks and hit flashes.
+
+Godzilla has a spawn entrance, rising from a crouch with a roar, which also plays on character select. He has a living idle with an idle roar, flinches when hit, and dies with a last cry before he buckles and topples. Jumps push off, tuck the legs, reach for the ground, and land heavily. Footsteps and landings shake the ground, and sprinting leans into a charge.
+
+Character select has play tips, the logbook has a lore entry, and the survivor, skill, and skin icons are repainted in the base game's style, with portraits facing right like the rest of the cast.
 
 Reactor Heat no longer drains over time. Heat-generating hits award 48% less Heat.
 
-Godzilla's walk is rebuilt around his real leg length. Each foot now lands where the hips will pass over it, so feet stay planted without sliding and legs no longer lock straight reaching for steps they can't make. The heel peels up and the foot rolls over its ball before each step. The hips sway over the supporting foot, twist with the stepping leg, and dip gently as weight lands; the chest counter-rotates and the head stays steady. The arms swing against the legs with trailing elbows, and the tail sways with the hips in a wave that reaches the tip a beat later. Sprinting lengthens the stride and crouches lower.
+Godzilla's walk is rebuilt around his real leg length. Each foot now lands where the hips will pass over it, so feet stay planted without sliding and legs no longer lock straight reaching for steps they can't make. The heel peels up and the foot rolls over its ball before each step. The hips sway over the supporting foot, twist with the stepping leg, and dip gently as weight lands; the chest counter-rotates and the head stays steady. The arms swing against the legs with trailing elbows, and the tail sways with the hips in a wave that reaches the tip a beat later. Sprinting lengthens the stride and crouches lower. On slopes and steps the feet land on the ground instead of hanging above it, a swinging foot clears edges without a high knee, downhill steps shorten so the legs never lock straight, and the uphill leg crouches deeper when walking across a slope.
 
 ## Version 0.29.2
 
