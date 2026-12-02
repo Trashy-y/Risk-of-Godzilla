@@ -43,6 +43,10 @@ public sealed class RiftmawRig : MonoBehaviour
     private float deathTime, deathSide = 1f;
     private Quaternion rootRest = Quaternion.identity;
     private const float FallStart = 1.0f, FallLength = 0.85f;
+    private bool entranceSeen;
+    private float entranceTime = -1f;
+    private EntityStateMachine bodyMachine;
+    private const float EntranceRoar = 1.25f;
     private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
@@ -263,6 +267,16 @@ public sealed class RiftmawRig : MonoBehaviour
         }
         if (dying)
             deathTime += dt;
+        // The first time he stands on his own (out of the drop pod or the teleporter), he makes an entrance.
+        if (!entranceSeen && Body && !dying)
+        {
+            bodyMachine ??= EntityStateMachine.FindByCustomName(Body.gameObject, "Body");
+            if (bodyMachine && bodyMachine.state is EntityStates.GenericCharacterMain && grounded)
+            {
+                entranceSeen = true;
+                entranceTime = 0f;
+            }
+        }
         float motion = 1f - Mathf.Exp(-dt * 11f);
         float response = 1f - Mathf.Exp(-dt * 32f);
         Vector3 position = transform.position;
@@ -779,6 +793,25 @@ public sealed class RiftmawRig : MonoBehaviour
             roarVoiced = false;
             nextRoar = stillTime + UnityEngine.Random.Range(16f, 24f);
         }
+        // The entrance: rise out of a deep crouch as the plates light up, then roar. Moving or attacking cuts it short.
+        if (entranceTime >= 0f)
+        {
+            if (!resting)
+                entranceTime = -1f;
+            else
+            {
+                entranceTime += dt;
+                rest = 1f;
+                if (roarTime < 0f && entranceTime > EntranceRoar && entranceTime < EntranceRoar + 0.5f)
+                {
+                    roarTime = 0f;
+                    roarVoiced = false;
+                    nextRoar = stillTime + UnityEngine.Random.Range(16f, 24f);
+                }
+                if (entranceTime > EntranceRoar + RoarLength)
+                    entranceTime = -1f;
+            }
+        }
         if (Time.time > nextLook)
         {
             nextLook = Time.time + UnityEngine.Random.Range(2.2f, 4.8f);
@@ -815,6 +848,20 @@ public sealed class RiftmawRig : MonoBehaviour
         jaw = Mathf.Max(jaw, Mathf.Lerp(ClosedJaw, 24f, bellow));
         if (bellow > 0f)
             dorsalAfterglow = Mathf.Max(dorsalAfterglow, 0.4f * bellow);
+        if (entranceTime >= 0f)
+        {
+            float e = entranceTime;
+            float crouched = Ease(0f, 0.14f, e) * (1f - Ease(0.3f, EntranceRoar + 0.1f, e));
+            float shudder = Mathf.Sin(Time.time * 23f) * Pulse(e, 0.5f, 1.1f);
+            torso.x += 30f * crouched + 1.4f * shudder;
+            head.x += 14f * crouched;
+            height -= 0.42f * crouched;
+            leftArm += new Vector3(24f * crouched, 0f, 10f * crouched);
+            rightArm += new Vector3(24f * crouched, 0f, -10f * crouched);
+            leftElbow -= 20f * crouched;
+            rightElbow -= 20f * crouched;
+            dorsalAfterglow = Mathf.Max(dorsalAfterglow, 0.55f * Pulse(e, 1.0f, 2.4f));
+        }
 
         // Death: a last cry with the head thrown back, the knees give way, and he topples onto his side,
         // gathering speed until he crashes down, rocks once and lies still as the dorsal glow dies out.
