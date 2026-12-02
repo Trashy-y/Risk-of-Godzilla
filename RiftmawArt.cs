@@ -37,7 +37,7 @@ public sealed class RiftmawRig : MonoBehaviour
     // How far, in leg lengths, a planted foot can sweep back under the hip before it runs out of reach.
     // The walk sits low on bent knees: the extra horizontal reach lets a planted foot cover most of a long stride's
     // sweep, so it barely glides.
-    private const float ReachSweep = 1.25f, WalkCrouch = 0.27f;
+    private const float ReachSweep = 1.25f, WalkCrouch = 0.15f;
     private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
     private const float RoarLength = 3f, FirstRoar = 7.5f;
     private float stillTime, rest, roarTime = -1f, nextRoar = FirstRoar, nextLook;
