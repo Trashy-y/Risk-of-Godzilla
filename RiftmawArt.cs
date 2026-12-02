@@ -35,6 +35,10 @@ public sealed class RiftmawRig : MonoBehaviour
     private float landing;
     private float launch, landSink, landHead;
     private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
+    private const float RoarLength = 3f, FirstRoar = 7.5f;
+    private float stillTime, rest, roarTime = -1f, nextRoar = FirstRoar, nextLook;
+    private bool roarVoiced;
+    private Vector2 look, lookTarget;
     private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
@@ -731,6 +735,72 @@ public sealed class RiftmawRig : MonoBehaviour
         leftElbow -= 22f * flinch;
         rightElbow -= 22f * flinch;
         jaw = Mathf.Max(jaw, Mathf.Lerp(ClosedJaw, 9f, flinchHead));
+
+        // Standing still, he breathes deep and slow, rocks his weight between his feet and looks around.
+        // Left alone long enough, he draws in a breath and roars.
+        bool resting = grounded && action == KaijuAction.Idle && speed < 0.3f && Mathf.Abs(turn) < 0.15f && hurt < 0.2f;
+        stillTime = resting ? stillTime + dt : 0f;
+        rest = Mathf.Lerp(rest, resting ? 1f : 0f, 1f - Mathf.Exp(-dt * (resting ? 1.6f : 7f)));
+        if (!resting)
+        {
+            roarTime = -1f;
+            nextRoar = FirstRoar;
+        }
+        else if (roarTime >= 0f)
+        {
+            roarTime += dt;
+            if (!roarVoiced && roarTime > RoarLength * 0.24f)
+            {
+                roarVoiced = true;
+                Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+                ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.13f, frequency = 6.5f }, 1.5f, 30f, true);
+                tailKick = Mathf.Max(tailKick, 0.8f);
+            }
+            if (roarTime > RoarLength)
+                roarTime = -1f;
+        }
+        else if (stillTime > nextRoar)
+        {
+            roarTime = 0f;
+            roarVoiced = false;
+            nextRoar = stillTime + UnityEngine.Random.Range(16f, 24f);
+        }
+        if (Time.time > nextLook)
+        {
+            nextLook = Time.time + UnityEngine.Random.Range(2.2f, 4.8f);
+            lookTarget = new Vector2(UnityEngine.Random.Range(-7f, 9f), UnityEngine.Random.Range(-26f, 26f));
+        }
+        look = Vector2.Lerp(look, lookTarget, 1f - Mathf.Exp(-dt * 2.4f));
+        float roarT = roarTime >= 0f ? roarTime / RoarLength : 1f;
+        float inhale = Pulse(roarT, 0.2f, 0.34f) * rest;
+        float bellow = Ease(0.24f, 0.36f, roarT) * (1f - Ease(0.78f, 0.98f, roarT)) * rest;
+        float calm = rest * (1f - Mathf.Max(inhale, bellow));
+        float sway = Mathf.Sin(Time.time * 0.41f) * calm;
+        torso.x += -2.6f * breath * calm;
+        torso.y += 0.3f * look.y * calm;
+        torso.z -= 2.4f * sway;
+        pelvisRoll += 2.8f * sway;
+        lateral += 0.05f * sway;
+        head.x += 1.6f * breath * calm + look.x * calm;
+        head.y += 0.6f * look.y * calm;
+        leftArm += new Vector3(3f * breath * calm, 0f, 0f);
+        rightArm += new Vector3(3f * breath * calm, 0f, 0f);
+        leftElbow += 2.5f * breath * calm;
+        rightElbow += 2.5f * breath * calm;
+        // The roar: head drops and the chest fills, then he rears back, throws the head up and bellows with arms spread.
+        float roarShudder = Mathf.Sin(Time.time * 41f) * bellow;
+        torso.x += 7f * inhale - 15f * bellow;
+        torso.z += 1.2f * roarShudder;
+        head.x += 13f * inhale - 30f * bellow + 2f * roarShudder;
+        head.y += 9f * Mathf.Sin(roarT * Mathf.PI * 2.4f) * bellow;
+        height += -0.05f * inhale + 0.05f * bellow;
+        leftArm += new Vector3(-10f * inhale - 22f * bellow, 0f, 8f * inhale - 26f * bellow);
+        rightArm += new Vector3(-10f * inhale - 22f * bellow, 0f, -8f * inhale + 26f * bellow);
+        leftElbow -= 12f * inhale + 26f * bellow;
+        rightElbow -= 12f * inhale + 26f * bellow;
+        jaw = Mathf.Max(jaw, Mathf.Lerp(ClosedJaw, 24f, bellow));
+        if (bellow > 0f)
+            dorsalAfterglow = Mathf.Max(dorsalAfterglow, 0.4f * bellow);
 
         float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 38f), attackBlend);
         torsoOffset = Vector3.Lerp(torsoOffset, new Vector3(lateral, height, travel), bodyResponse);
