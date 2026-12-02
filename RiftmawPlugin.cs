@@ -235,6 +235,18 @@ internal sealed class RiftmawContent : IContentPackProvider
         args.ReportProgress(1f);
     }
 
+    private static Material PaleLobbyMaterial(Material source)
+    {
+        var material = new Material(source) { name = source.name + " (lobby)" };
+        Color shade = new Color(PaleLobbyShade, PaleLobbyShade, PaleLobbyShade, 1f);
+        material.color = source.color * shade;
+        if (material.HasProperty("_EmColor"))
+            material.SetColor("_EmColor", source.GetColor("_EmColor") * shade);
+        return material;
+    }
+
+    private const float PaleLobbyShade = 0.62f;
+
     private static IEnumerator RegisterSkins(GameObject model, RiftmawRig rig, Sprite[] icons)
     {
         var controller = model.AddComponent<ModelSkinController>();
@@ -259,6 +271,9 @@ internal sealed class RiftmawContent : IContentPackProvider
                 var material = RiftmawModel.SkinMaterial(renderer.sharedMaterial, style);
                 if (!rig.Body && (renderer == rig.HideRenderer || renderer == rig.FaceRenderer))
                     material = RiftmawArt.PreviewMaterial(material);
+                // The 2014 hide is the palest of the three and glares in the dim character select room.
+                if (!rig.Body && style == GodzillaSkin.Original)
+                    material = PaleLobbyMaterial(material);
                 return new CharacterModel.RendererInfo
                 {
                     renderer = renderer,
