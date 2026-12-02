@@ -68,7 +68,11 @@ internal sealed class RiftmawContent : IContentPackProvider
     {
         ["NAME"] = "Godzilla",
         ["SUBTITLE"] = "The Fault Below",
-        ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.",
+        ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.<style=cSub>\r\n\r\n"
+            + "< ! > Finish the Rending Claws combo with the bite: it hits hardest and builds the most Heat.\r\n\r\n"
+            + "< ! > Tail Sweep builds more Heat for every enemy it hits. Spin into crowds.\r\n\r\n"
+            + "< ! > Tap Atomic Breath to fire without spending Heat. Hold it to pour your Heat into a piercing beam.\r\n\r\n"
+            + "< ! > Heat never decays. Bank it to 100% for a mushroom-cloud Atomic Blast.</style>\r\n",
         ["SKIN"] = "Godzilla 2014",
         ["SKIN_2019"] = "Godzilla 2019",
         ["SKIN_2024"] = "Godzilla 2024 Evolved",
@@ -83,7 +87,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["STOMP_NAME"] = "Seismic Stomp",
         ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = $"Tap for a quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold for a piercing beam that spends Heat and deals <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. Move at {AtomicBreath.AimedMoveFraction:P0} speed while channeling the held aimed beam. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within 18 meters.",
+        ["BEAM_DESC"] = $"Tap for a quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold for a piercing beam that spends Heat and deals <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. Move at {AtomicBreath.AimedMoveFraction:P0} speed while channeling the held aimed beam. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within {AtomicBreath.SkywardRadius:0} meters.",
         ["BLAST_NAME"] = "Atomic Blast",
         ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
