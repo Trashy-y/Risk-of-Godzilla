@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Godzilla's Heat payoffs and late-game health are trimmed. A full-Heat Atomic Breath peaks at 150% per tick instead of 190%, about 3,100% over the whole beam. A full-Heat Atomic Blast damages enemies within 18 meters instead of 24, and partly charged blasts reach up to 16 meters; the mushroom cloud keeps its size. He gains 48 health per level instead of 54, the same as Loader and Acrid.
+
 ## Version 0.31.0
 
 Picked-up items now sit on Godzilla's own body and move with his animation, instead of hanging off Commando's invisible skeleton. Hats, glasses, and masks fit his head, chest and back gear rests on his hide, and the bear rides on his chest where the dorsal plates can't bury it. About sixty more items were moved out of his plates, arms, skull and belly so every item that has a model now shows: back gear sits beside his spine, arm bands and rings sit outside his thick arms, and belt and hip items rest on his hide.

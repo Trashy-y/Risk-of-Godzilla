@@ -156,7 +156,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         body.baseNameToken = Prefix + "NAME";
         body.subtitleNameToken = Prefix + "SUBTITLE";
         body.baseMaxHealth = 240f;
-        body.levelMaxHealth = 54f;
+        body.levelMaxHealth = 48f;
         body.baseArmor = 15f;
         body.baseMoveSpeed = BaseMoveSpeed;
         body.baseAcceleration = 50f;

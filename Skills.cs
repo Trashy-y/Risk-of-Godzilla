@@ -339,7 +339,7 @@ public sealed class AtomicBreath : RiftmawSkill
 {
     // Damage per tick climbs with the Heat spent, on top of the longer channel.
     internal const float DamagePerTick = 0.95f;
-    internal const float MaxDamagePerTick = 1.90f;
+    internal const float MaxDamagePerTick = 1.50f;
     internal const float SkywardDamage = 3.40f;
     // The skyward beam is drawn far up into the sky; damage still lands in the area around Godzilla.
     private const float SkywardReach = 260f;
@@ -617,6 +617,8 @@ public sealed class AtomicBlast : RiftmawSkill
     internal const float PartialHeatCeiling = 16f;
     internal const float FullHeatDamage = 20.5f;
     internal const float Cooldown = 14f;
+    internal const float FullHeatRadius = 18f;
+    internal const float PartialHeatRadius = 16f;
     // The button is held for the tap window before the wind-up starts, so the blast still fires 1.14 s after the press.
     private const float Charge = 1.14f - AtomicBreathInput.HoldThreshold;
     internal const float FlashDuration = 0.17f;
@@ -663,9 +665,11 @@ public sealed class AtomicBlast : RiftmawSkill
             if (Vector3.Dot(direction, aim.direction) < 0.1f)
                 direction = aim.direction;
             FindImpact(new Ray(origin, direction), out target, out Vector3 normal);
+            // The cloud keeps its size; only the damage reach is tighter than the visual.
             float radius = fullHeat ? 24f : Mathf.Lerp(12.5f, 20f, heat);
+            float reach = fullHeat ? FullHeatRadius : Mathf.Lerp(12.5f, PartialHeatRadius, heat);
             if (isAuthority)
-                Blast(target + normal * 0.38f, radius,
+                Blast(target + normal * 0.38f, reach,
                     fullHeat ? FullHeatDamage : Mathf.Lerp(MinimumDamage, PartialHeatCeiling, heat), 1f,
                     fullHeat ? 350f : 1050f, DamageType.Generic);
             Reactor.Rig.AtomicDetonation(target, normal, radius, heat, fullHeat, GetTeam());
