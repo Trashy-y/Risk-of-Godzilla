@@ -76,6 +76,21 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["SKIN"] = "Godzilla 2014",
         ["SKIN_2019"] = "Godzilla 2019",
         ["SKIN_2024"] = "Godzilla 2024 Evolved",
+        ["LORE"] = "<style=cMono>// SEISMIC SURVEY LOG - UES SAFE TRAVELS, ORBITAL RELAY 4 //</style>\r\n\r\n"
+            + "Day 1. Routine crust scan of the landing zone. Readings stable. One anomaly at 11 kilometers depth: a heat source "
+            + "where there should be cold rock. Flagged as instrument drift.\r\n\r\n"
+            + "Day 3. The anomaly has moved. Four kilometers north and two kilometers up. Instrument drift does not move.\r\n\r\n"
+            + "Day 4. Pulse detected. Regular, roughly forty seconds apart. Thermal output rises with every one. "
+            + "Command asks if it is volcanic. I told them volcanoes do not have a heartbeat.\r\n\r\n"
+            + "Day 6. Ground teams report tremors along the coast and every native creature in the region moving inland at once. "
+            + "Nothing is chasing them. They are getting out of the way.\r\n\r\n"
+            + "Day 7. It surfaced at 03:12 ship time. Relay cameras caught the sea boiling and the cliffs coming apart, "
+            + "then a column of blue light straight up through the cloud layer. The light reached orbit. Relay 3 went dark.\r\n\r\n"
+            + "Day 8. It is walking toward the largest concentration of hostile life on the planet. Our survivors are in its path. "
+            + "Recommend we stop calling it a hazard.\r\n\r\n"
+            + "We do not know what it wants. But I have watched the thermal readout for a week now, and every time something down there "
+            + "gets bigger, so does it.\r\n\r\n"
+            + "<style=cMono>// END LOG //</style>",
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
