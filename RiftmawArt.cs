@@ -1599,7 +1599,7 @@ internal sealed class RiftmawLeg
         if (wasSwinging || !wasGrounded)
             return float.PositiveInfinity;
         float scale = root.lossyScale.y;
-        float shortest = 0.88f * Length * scale;
+        float shortest = 0.8f * Length * scale;
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         float floor = horizontal < shortest ? Mathf.Sqrt(shortest * shortest - horizontal * horizontal) : 0f;
