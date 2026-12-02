@@ -312,6 +312,29 @@ public sealed class AtomicBreathInput : RiftmawSkill
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
 }
 
+// Atomic Blast's slot works the same way: a tap fires Atomic Breath's quick aimed shot, which keeps the Heat
+// and can pick off fliers, while holding winds up the Heat-spending blast.
+public sealed class AtomicBlastInput : RiftmawSkill
+{
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (!isAuthority)
+            return;
+
+        SetMovement(inputBank.moveVector, Facing);
+        bool held = inputBank.skill4.down;
+        if (held && fixedAge < AtomicBreathInput.HoldThreshold)
+            return;
+
+        outer.SetNextState(held
+            ? new AtomicBlast { activatorSkillSlot = activatorSkillSlot }
+            : new AtomicBreath { QuickShot = true, SlotCooldown = AtomicBlast.Cooldown, activatorSkillSlot = activatorSkillSlot });
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
+}
+
 public sealed class AtomicBreath : RiftmawSkill
 {
     // Damage per tick climbs with the Heat spent, on top of the longer channel.
@@ -337,6 +360,8 @@ public sealed class AtomicBreath : RiftmawSkill
     private float heat;
     private bool fullHeat, skyward, receivedMode;
     internal bool QuickShot { get; set; }
+    // The full cooldown of the slot that fired this shot, so a quick shot from either special recharges in the same time.
+    internal float SlotCooldown { get; set; } = RegularCooldown;
     private float Charge => QuickShot ? QuickCharge : RegularCharge;
 
     public override void OnEnter()
@@ -466,7 +491,7 @@ public sealed class AtomicBreath : RiftmawSkill
             activatorSkillSlot.stock < activatorSkillSlot.maxStock)
         {
             float interval = activatorSkillSlot.cooldownRemaining + activatorSkillSlot.rechargeStopwatch;
-            activatorSkillSlot.rechargeStopwatch += interval * (1f - QuickCooldown / RegularCooldown);
+            activatorSkillSlot.rechargeStopwatch += interval * Mathf.Max(0f, 1f - QuickCooldown / SlotCooldown);
         }
         base.OnExit();
     }
@@ -591,7 +616,9 @@ public sealed class AtomicBlast : RiftmawSkill
     internal const float MinimumDamage = 9f;
     internal const float PartialHeatCeiling = 16f;
     internal const float FullHeatDamage = 20.5f;
-    private const float Charge = 1.14f;
+    internal const float Cooldown = 14f;
+    // The button is held for the tap window before the wind-up starts, so the blast still fires 1.14 s after the press.
+    private const float Charge = 1.14f - AtomicBreathInput.HoldThreshold;
     internal const float FlashDuration = 0.17f;
     private const float Recovery = 0.58f;
     private const float Range = 86f;

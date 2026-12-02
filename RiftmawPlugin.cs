@@ -104,7 +104,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["BEAM_NAME"] = "Atomic Breath",
         ["BEAM_DESC"] = $"Tap for a quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold for a piercing beam that spends Heat and deals <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. Move at {AtomicBreath.AimedMoveFraction:P0} speed while channeling the held aimed beam. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within {AtomicBreath.SkywardRadius:0} meters.",
         ["BLAST_NAME"] = "Atomic Blast",
-        ["BLAST_DESC"] = $"Spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
+        ["BLAST_DESC"] = $"Tap for Atomic Breath's quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold to spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. Start at 100% Heat to unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
         ["KICK_NAME"] = "Flying Dropkick",
         ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Leap and <style=cIsUtility>sail feet-first a long distance</style> in your movement direction. Kicking an enemy deals <style=cIsDamage>640% damage</style> and rebounds off them; otherwise, deal the damage on landing. Builds Heat on hit."
     };
@@ -225,12 +225,12 @@ internal sealed class RiftmawContent : IContentPackProvider
         var utility = Equip<SeismicStomp>(skills.utility, "STOMP", 8f);
         Equip<FlyingDropkick>(skills.utility, "KICK", 9f, utility);
         var special = Equip<AtomicBreathInput>(skills.special, "BEAM", AtomicBreath.RegularCooldown);
-        Equip<AtomicBlast>(skills.special, "BLAST", 14f, special);
+        Equip<AtomicBlastInput>(skills.special, "BLAST", AtomicBlast.Cooldown, special);
 
         pack.bodyPrefabs.Add(new[] { prefab });
         pack.survivorDefs.Add(new[] { survivor });
         pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreathInput), typeof(AtomicBreath),
-            typeof(FlyingDropkick), typeof(AtomicBlast) });
+            typeof(FlyingDropkick), typeof(AtomicBlastInput), typeof(AtomicBlast) });
         ApplyLanguage();
         args.ReportProgress(1f);
     }
@@ -301,10 +301,12 @@ internal sealed class RiftmawContent : IContentPackProvider
 
     private SkillFamily Equip<T>(GenericSkill slot, string key, float cooldown, SkillFamily family = null) where T : EntityState
     {
-        SkillDef definition = typeof(T) == typeof(AtomicBreathInput)
+        bool tapOrHold = typeof(T) == typeof(AtomicBreathInput) || typeof(T) == typeof(AtomicBlastInput);
+        SkillDef definition = tapOrHold
             ? ScriptableObject.CreateInstance<AtomicBreathSkillDef>()
             : ScriptableObject.CreateInstance<SkillDef>();
-        string skillName = typeof(T) == typeof(AtomicBreathInput) ? nameof(AtomicBreath) : typeof(T).Name;
+        string skillName = typeof(T) == typeof(AtomicBreathInput) ? nameof(AtomicBreath)
+            : typeof(T) == typeof(AtomicBlastInput) ? nameof(AtomicBlast) : typeof(T).Name;
         string assetName = $"Riftmaw{skillName}";
         ((ScriptableObject)definition).name = assetName;
         definition.skillName = skillName;
