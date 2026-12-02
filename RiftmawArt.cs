@@ -196,6 +196,21 @@ public sealed class RiftmawRig : MonoBehaviour
         }
     }
 
+    private RiftmawTrails trails;
+    private float nextTailDust;
+
+    // A burst of the game's own impact flash where a blow lands, sized to the hit.
+    internal static void ImpactFlash(GameObject effect, Vector3 position, Vector3 facing, float scale)
+    {
+        if (effect)
+            EffectManager.SpawnEffect(effect, new EffectData
+            {
+                origin = position,
+                rotation = Util.QuaternionSafeLookRotation(facing),
+                scale = scale
+            }, false);
+    }
+
     internal void BraceDust(bool right, float scale)
     {
         if (Body && Body.characterMotor && Body.characterMotor.isGrounded)
@@ -994,6 +1009,19 @@ public sealed class RiftmawRig : MonoBehaviour
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
         AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, move, grounded, teleported, position);
+        if (Body)
+        {
+            trails ??= new RiftmawTrails(this);
+            trails.Update(action, phase, mirrored, transform.lossyScale.y);
+            // The tail tip scours the ground as it sweeps round, throwing up a ring of dust.
+            if (action == KaijuAction.Tail && phase > TailSweep.SpinStart + 0.08f && phase < TailSweep.SpinEnd + 0.04f
+                && Time.time >= nextTailDust)
+            {
+                nextTailDust = Time.time + 0.045f;
+                Vector3 tip = Tail[Tail.Length - 1].TransformPoint(TailTipOffset);
+                RiftmawArt.DustAt(new Vector3(tip.x, Mathf.Min(tip.y, position.y + 0.6f), tip.z), RiftmawArt.FootDust, 0.75f, out _);
+            }
+        }
 
         GodzillaSkin skin = Skin;
         bool paleBreath = aimedBreath && skin == GodzillaSkin.Original;
@@ -1614,7 +1642,7 @@ public sealed class StompRing : MonoBehaviour
 
 internal static class RiftmawArt
 {
-    internal static GameObject FootDust, SlamDust;
+    internal static GameObject FootDust, SlamDust, SlashFlash, HeavyFlash, KickBlast;
     private static Material energy;
     private static readonly Color Ice = new(0.38f, 0.87f, 1f);
 
@@ -1855,4 +1883,3 @@ internal static class RiftmawArt
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 }
-

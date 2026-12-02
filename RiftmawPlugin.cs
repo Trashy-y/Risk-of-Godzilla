@@ -117,6 +117,20 @@ internal sealed class RiftmawContent : IContentPackProvider
         yield return slamDust;
         RiftmawArt.FootDust = footDust.Result;
         RiftmawArt.SlamDust = slamDust.Result;
+        // Hit flashes borrowed from the game's own melee survivors. Missing ones are simply skipped.
+        var slashFlash = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(
+            "RoR2/Base/Common/VFX/OmniImpactVFXSlash.prefab");
+        var heavyFlash = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(
+            "RoR2/Base/Common/VFX/OmniImpactVFXLarge.prefab");
+        var kickBlast = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(
+            "RoR2/Base/Loader/LoaderGroundSlam.prefab");
+        yield return slashFlash;
+        yield return heavyFlash;
+        yield return kickBlast;
+        RiftmawArt.SlashFlash = slashFlash.Result;
+        RiftmawArt.HeavyFlash = heavyFlash.Result;
+        RiftmawArt.KickBlast = kickBlast.Result;
+        UnityEngine.Debug.Log($"Riftmaw effects: slash={(bool)RiftmawArt.SlashFlash} heavy={(bool)RiftmawArt.HeavyFlash} kick={(bool)RiftmawArt.KickBlast}");
 
         var prefab = source.InstantiateClone("RiftmawBody");
         var body = prefab.GetComponent<CharacterBody>();

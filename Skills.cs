@@ -10,6 +10,7 @@ public sealed class Reactor : MonoBehaviour
     private const float HeatGainMultiplier = 0.52f;
 
     public float Heat { get; private set; }
+
     public RiftmawRig Rig;
     private float comboExpires;
     private int combo;
@@ -130,11 +131,11 @@ public sealed class RendingClaws : RiftmawSkill
         {
             hit = true;
             int targets = 0;
+            Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
+            if (bite)
+                center += Vector3.up * (1.65f * biteLift);
             if (isAuthority)
             {
-                Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
-                if (bite)
-                    center += Vector3.up * (1.65f * biteLift);
                 targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
                     target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -0.65f);
                 if (targets > 0)
@@ -142,7 +143,10 @@ public sealed class RendingClaws : RiftmawSkill
             }
             Util.PlaySound(bite ? "Play_lemurian_bite_attack" : "Play_bison_headbutt_attack_swing", gameObject);
             if (targets > 0)
+            {
                 Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+                RiftmawRig.ImpactFlash(bite ? RiftmawArt.HeavyFlash : RiftmawArt.SlashFlash, center, Facing, bite ? 3.4f : 2.8f);
+            }
             Reactor.Rig.AttackImpact(bite ? (targets > 0 ? 0.145f : 0.081f) : (targets > 0 ? 0.088f : 0.042f));
             if (bite)
                 Reactor.Rig.BraceDust(false, 0.64f);
@@ -541,6 +545,10 @@ public sealed class FlyingDropkick : RiftmawSkill
                         : -Facing * 5f + Vector3.up * 6f;
                 }
                 Reactor.Rig.Shockwave(center, 6.8f);
+                RiftmawRig.ImpactFlash(RiftmawArt.HeavyFlash, center, Facing, 4.5f);
+                RiftmawRig.ImpactFlash(RiftmawArt.KickBlast, grounded ? characterBody.footPosition + Facing * 1.35f : center,
+                    Facing, 6.8f);
+                Reactor.Rig.AttackImpact(0.22f);
             }
             if (!grounded)
             {
@@ -682,4 +690,3 @@ public sealed class AtomicBlast : RiftmawSkill
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Pain;
 }
-
