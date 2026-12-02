@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Version 0.31.0
 
 Picked-up items now sit on Godzilla's own body and move with his animation, instead of hanging off Commando's invisible skeleton. Hats, glasses, and masks fit his head, chest and back gear rests on his hide, and the bear rides on his chest where the dorsal plates can't bury it. About sixty more items were moved out of his plates, arms, skull and belly so every item that has a model now shows: back gear sits beside his spine, arm bands and rings sit outside his thick arms, and belt and hip items rest on his hide.
 
