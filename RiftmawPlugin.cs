@@ -163,7 +163,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         reactor.Rig = rig;
 
         var display = RiftmawArt.CreateDisplay();
-        var skinIcons = new[] { RiftmawArt.Icon("Portrait"), RiftmawArt.Icon("Portrait 2019"), RiftmawArt.Icon("Portrait 2024") };
+        var skinIcons = new[] { RiftmawArt.Icon("Skin0"), RiftmawArt.Icon("Skin1"), RiftmawArt.Icon("Skin2") };
         yield return RegisterSkins(model.gameObject, rig, skinIcons);
         yield return RegisterSkins(display, display.GetComponentInChildren<RiftmawRig>(true), skinIcons);
 

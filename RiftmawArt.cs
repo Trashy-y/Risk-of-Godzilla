@@ -1775,7 +1775,38 @@ internal static class RiftmawArt
         return node.transform;
     }
 
+    // Painted icons (Icons/*.raw: width, height, then RGBA rows bottom-up), falling back to the procedural ones.
     internal static Sprite Icon(string key)
+    {
+        string file = key switch
+        {
+            "Portrait" => "Portrait0",
+            "Portrait 2019" => "Portrait1",
+            "Portrait 2024" => "Portrait2",
+            _ => key
+        };
+        using (var stream = typeof(RiftmawArt).Assembly.GetManifestResourceStream($"Riftmaw.Icons.{file}.raw"))
+        {
+            if (stream != null)
+            {
+                var bytes = new byte[stream.Length];
+                int read = 0;
+                while (read < bytes.Length)
+                    read += stream.Read(bytes, read, bytes.Length - read);
+                int width = System.BitConverter.ToInt32(bytes, 0), height = System.BitConverter.ToInt32(bytes, 4);
+                var pixels = new Color32[width * height];
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = new Color32(bytes[8 + i * 4], bytes[9 + i * 4], bytes[10 + i * 4], bytes[11 + i * 4]);
+                var painted = new Texture2D(width, height, TextureFormat.RGBA32, true) { name = "Riftmaw " + key, wrapMode = TextureWrapMode.Clamp };
+                painted.SetPixels32(pixels);
+                painted.Apply(true, false);
+                return Sprite.Create(painted, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f));
+            }
+        }
+        return ProceduralIcon(key);
+    }
+
+    private static Sprite ProceduralIcon(string key)
     {
         const int size = 96;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "Riftmaw " + key };
