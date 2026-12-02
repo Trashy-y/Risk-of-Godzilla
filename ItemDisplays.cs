@@ -35,11 +35,11 @@ internal static class RiftmawItemDisplays
 
     internal static readonly Dictionary<string, Part> Parts = new()
     {
-        ["Head"] = new(rig => rig.Head, null, 0.8f, 1.15f, 0f, new Vector3(0f, -0.07f, 0.2f)),
-        ["HeadCenter"] = new(rig => rig.Head, null, 0.8f, 1.15f, 0f, new Vector3(0f, 0.11f, 0.2f)),
+        ["Head"] = new(rig => rig.Head, null, 0.8f, 1.15f, 0f, new Vector3(0f, 0.06f, 0.2f)),
+        ["HeadCenter"] = new(rig => rig.Head, null, 0.8f, 1.15f, 0f, new Vector3(0f, 0.2f, 0.2f)),
         ["Chest"] = new(rig => rig.Chest, rig => rig.Head.position),
-        ["Stomach"] = new(rig => rig.Torso, rig => rig.Chest.position),
-        ["Pelvis"] = new(rig => rig.Torso, rig => rig.Chest.position),
+        ["Stomach"] = new(rig => rig.Torso, rig => rig.Chest.position, 2.4f, 1.8f, 0f),
+        ["Pelvis"] = new(rig => rig.Torso, rig => rig.Chest.position, 2.4f, 1.8f, 0f),
         ["UpperArmL"] = new(rig => rig.LeftArm, rig => rig.LeftElbow.position),
         ["UpperArmR"] = new(rig => rig.RightArm, rig => rig.RightElbow.position),
         ["LowerArmL"] = new(rig => rig.LeftElbow, rig => Hand(rig, rig.LeftElbow)),
@@ -103,6 +103,72 @@ internal static class RiftmawItemDisplays
         ["Bear"] = new[] { new Placement("Chest", new Vector3(-0.22f, 0.12f, 0.37f), Vector3.zero, 0.45f) },
         ["BearVoid"] = new[] { new Placement("Chest", new Vector3(-0.22f, 0.12f, 0.37f), Vector3.zero, 0.45f) },
         ["Syringe"] = new[] { new Placement("ThighR", new Vector3(0.12f, -0.12f, 0.077f), new Vector3(271f, 144f, 95f), 0.19f) },
+        // Commando's spine and belt spots sit inside Godzilla's dorsal plates, thick arms, or long skull, so these
+        // are moved out onto his hide, and a few tiny or oversized ones are resized.
+        ["ArmorReductionOnHit"] = new[] { new Placement("Chest", new Vector3(-0.22f, 0.38f, -0.25f), new Vector3(272f, 2f, 359f), 0.35f) },
+        ["ArtifactKey"] = new[] { new Placement("UpperArmL", new Vector3(-0.19f, -0.13f, 0.05f), new Vector3(350f, 82f, 25f), 0.4f) },
+        ["BarrierOnOverHeal"] = new[] { new Placement("LowerArmL", new Vector3(-0.1f, -0.05f, 0f), new Vector3(359f, 91f, 122f), 0.2f) },
+        ["BleedOnHit"] = new[] { new Placement("Chest", new Vector3(-0.286f, 0.471f, -0.197f), new Vector3(32f, 55f, 307f), 0.9f) },
+        ["Blindness"] = new[]
+        {
+            new Placement("Head", new Vector3(0.16f, 0.19f, 0.43f), new Vector3(2f, 194f, 1f), 0.15f),
+            new Placement("Head", new Vector3(-0.02f, 0.19f, 0.43f), new Vector3(2f, 178f, 0f), 0.15f),
+        },
+        ["BonusGoldPackOnKill"] = new[] { new Placement("Chest", new Vector3(0.25f, 0.3f, -0.3f), new Vector3(350f, 180f, 0f), 0.2f) },
+        ["BoostAllStats"] = new[] { new Placement("Head", new Vector3(-0.007f, 0.361f, 0.183f), new Vector3(358f, 360f, 360f), 0.809f) },
+        ["BossDamageBonus"] = new[] { new Placement("ThighR", new Vector3(0.139f, -0.25f, -0.029f), new Vector3(271f, 285f, 136f), 1.464f) },
+        ["ChainLightning"] = new[] { new Placement("Chest", new Vector3(0.2f, 0.22f, -0.33f), new Vector3(14f, 177f, 31f), 1.03f) },
+        ["ChainLightningVoid"] = new[] { new Placement("Chest", new Vector3(0.2f, 0.22f, -0.33f), new Vector3(14f, 177f, 31f), 1.03f) },
+        ["CookedSteak"] = new[] { new Placement("Chest", new Vector3(0.24f, -0.02f, -0.33f), new Vector3(18f, 191f, 188f), 0.2f) },
+        ["CooldownOnCrit"] = new[] { new Placement("Chest", new Vector3(0.22f, 0.3f, 0.44f), Vector3.zero, 0.45f) },
+        ["CritAtLowerElevation"] = new[] { new Placement("Pelvis", new Vector3(0.25f, 0.05f, -0.3f), new Vector3(344f, 178f, 357f), 0.3f) },
+        ["CritGlassesVoid"] = new[] { new Placement("Head", new Vector3(0.07f, 0.19f, 0.42f), Vector3.zero, 0.4f) },
+        ["Crowbar"] = new[] { new Placement("Chest", new Vector3(0.25f, 0.15f, -0.33f), new Vector3(337f, 0f, 359f), 0.7f) },
+        ["DroneBackup"] = new[] { new Placement("Stomach", new Vector3(0.557f, 0.073f, -0.337f), new Vector3(357f, 125f, 46f), 0.813f) },
+        ["ElementalRingVoid"] = new[] { new Placement("HandR", new Vector3(0.002f, -0.217f, 0.05f), new Vector3(16f, 64f, 122f), 0.5f) },
+        ["ExecuteLowHealthElite"] = new[] { new Placement("Chest", new Vector3(-0.24f, 0.5f, -0.27f), new Vector3(304f, 0f, 360f), 0.35f) },
+        ["ExtraLife"] = new[] { new Placement("Chest", new Vector3(-0.2f, 0.18f, -0.34f), new Vector3(351f, 179f, 1f), 0.6f) },
+        ["ExtraLifeVoid"] = new[] { new Placement("Chest", new Vector3(-0.2f, 0.18f, -0.34f), new Vector3(351f, 179f, 1f), 0.6f) },
+        ["ExtraShrineItem"] = new[] { new Placement("Pelvis", new Vector3(0.2f, -0.05f, 0.33f), new Vector3(352f, 153f, 354f), 0.3f) },
+        ["ExtraStatsOnLevelUp"] = new[] { new Placement("Chest", new Vector3(0f, 0.47f, 0.2f), new Vector3(345f, 0f, 0f), 2.6f) },
+        ["Gateway"] = new[] { new Placement("Chest", new Vector3(0.27f, -0.15f, -0.3f), new Vector3(293f, 4f, 2f), 0.55f) },
+        ["GoldOnHurt"] = new[] { new Placement("UpperArmL", new Vector3(-0.13f, -0.1f, 0.03f), new Vector3(19f, 3f, 86f), 0.77f) },
+        ["GummyClone"] = new[] { new Placement("Head", new Vector3(-0.155f, 0.379f, 0.157f), new Vector3(33f, 54f, 358f), 0.094f) },
+        ["HexCurse"] = new[] { new Placement("Chest", new Vector3(-0.25f, 0.3f, 0.4f), new Vector3(8f, 166f, 359f), 0.25f) },
+        ["HexMountain"] = new[]
+        {
+            new Placement("UpperArmL", new Vector3(-0.15f, -0.08f, 0.02f), new Vector3(22f, 357f, 347f), 0.3f),
+            new Placement("UpperArmR", new Vector3(0.15f, -0.08f, 0.02f), new Vector3(17f, 4f, 2f), new Vector3(-0.3f, 0.3f, 0.3f)),
+        },
+        ["IncreaseDamageOnMultiKill"] = new[] { new Placement("Pelvis", new Vector3(0.345f, -0.017f, -0.724f), new Vector3(275f, 299f, 224f), 0.261f) },
+        ["Infusion"] = new[] { new Placement("Stomach", new Vector3(0.383f, 0.081f, -0.666f), new Vector3(358f, 332f, 9f), 1.127f) },
+        ["Jetpack"] = new[] { new Placement("Chest", new Vector3(-0.001f, 0.6f, -0.2f), new Vector3(338f, 0f, 0f), 0.264f) },
+        ["KnockBackHitEnemies"] = new[] { new Placement("Chest", new Vector3(0.22f, 0.42f, -0.2f), new Vector3(7f, 0f, 359f), 0.78f) },
+        ["LowerHealing"] = new[] { new Placement("Chest", new Vector3(-0.3f, 0.05f, -0.22f), new Vector3(359f, 0f, 0f), 0.6f) },
+        ["LunarBadLuck"] = new[] { new Placement("Chest", new Vector3(0f, 0.85f, -0.5f), new Vector3(90f, 0f, 0f), 0.2f) },
+        ["LunarPrimaryReplacement"] = new[] { new Placement("Head", new Vector3(0.16f, 0.2f, 0.42f), new Vector3(272f, 173f, 187f), 0.6f) },
+        ["Missile"] = new[] { new Placement("Chest", new Vector3(-0.157f, 0.706f, -0.125f), new Vector3(349f, 357f, 10f), 0.25f) },
+        ["MissileVoid"] = new[] { new Placement("Chest", new Vector3(-0.157f, 0.706f, -0.125f), new Vector3(349f, 357f, 10f), 0.25f) },
+        ["MoveSpeedOnKill"] = new[] { new Placement("Chest", new Vector3(-0.3f, -0.25f, -0.3f), new Vector3(20f, 286f, 348f), 0.9f) },
+        ["OnLevelUpFreeUnlock"] = new[]
+        {
+            new Placement("Chest", new Vector3(0.22f, 0.08f, -0.33f), new Vector3(20f, 185f, 301f), 1.769f),
+            new Placement("Pelvis", new Vector3(-0.42f, 0.1f, 0.05f), Vector3.zero, 1.769f),
+        },
+        ["OutOfTPRadius"] = new[] { new Placement("Head", new Vector3(0.132f, 0.318f, 0.075f), new Vector3(14f, 320f, 16f), 0.189f) },
+        ["Pearl"] = new[] { new Placement("LowerArmL", new Vector3(-0.1f, -0.1f, 0f), new Vector3(1f, 267f, 60f), 0.16f) },
+        ["PhysicsProjectile"] = new[] { new Placement("Head", new Vector3(0.001f, 0.232f, 0.007f), new Vector3(1f, 185f, 6f), 0.189f) },
+        ["PrimarySkillShuriken"] = new[] { new Placement("HandR", new Vector3(0.09f, -0.17f, 0.04f), new Vector3(324f, 180f, 91f), 0.5f) },
+        ["Recycle"] = new[] { new Placement("Chest", new Vector3(-0.22f, -0.05f, -0.34f), new Vector3(0f, 90f, 344f), 0.2f) },
+        ["RoboBallBuddy"] = new[] { new Placement("Chest", new Vector3(0.35f, 0.129f, -0.173f), new Vector3(45f, 202f, 217f), 0.3f) },
+        ["SharedSuffering"] = new[] { new Placement("Chest", new Vector3(0.26f, 0.5f, -0.24f), new Vector3(59f, 180f, 0f), 0.35f) },
+        ["ShinyPearl"] = new[] { new Placement("LowerArmR", new Vector3(0.1f, -0.1f, 0f), new Vector3(359f, 93f, 308f), 0.16f) },
+        ["SlowOnHit"] = new[] { new Placement("ThighR", new Vector3(0.142f, -0.47f, -0.003f), new Vector3(351f, 326f, 324f), 0.627f) },
+        ["SlowOnHitVoid"] = new[] { new Placement("ThighR", new Vector3(0.142f, -0.47f, -0.003f), new Vector3(351f, 326f, 324f), 0.627f) },
+        ["TriggerEnemyDebuffs"] = new[] { new Placement("UpperArmR", new Vector3(0.17f, -0.05f, 0f), new Vector3(6f, 91f, 309f), new Vector3(0.786f, 0.591f, 0.786f)) },
+        ["VengefulSpirit"] = new[] { new Placement("Head", new Vector3(-0.22f, 0.35f, 0.05f), new Vector3(325f, 0f, 360f), 0.45f) },
+        ["WardOnLevel"] = new[] { new Placement("Chest", new Vector3(0.27f, 0.1f, -0.5f), new Vector3(0f, 180f, 0f), 0.9f) },
+        ["WyrmOnHit"] = new[] { new Placement("Chest", new Vector3(-0.009f, 0f, -0.147f), new Vector3(358f, 360f, 360f), 0.16f) },
         ["Tooth"] = new[]
         {
             new Placement("Chest", new Vector3(0f, 0.49f, 0.18f), new Vector3(320f, 180f, 0f), new Vector3(1.25f, 0.17f, 1.25f)),
@@ -207,16 +273,22 @@ internal static class RiftmawItemDisplays
             for (int i = 0; i < vertices.Length; i++)
                 skinPoints[i] = root.TransformPoint(vertices[i]);
         }
-        float reach = float.MaxValue;
-        float radius = 0.03f * RestRig.transform.lossyScale.y;
-        foreach (var point in skinPoints)
+        // Where the hide's vertices are sparse a thin ray can slip between them, so widen it until it meets one.
+        for (float width = 0.03f; width <= 0.25f; width *= 2f)
         {
-            Vector3 toPoint = point - from;
-            float along = Vector3.Dot(toPoint, direction);
-            if (along > 0f && along < reach && (toPoint - direction * along).sqrMagnitude < radius * radius)
-                reach = along;
+            float reach = float.MaxValue;
+            float radius = width * RestRig.transform.lossyScale.y;
+            foreach (var point in skinPoints)
+            {
+                Vector3 toPoint = point - from;
+                float along = Vector3.Dot(toPoint, direction);
+                if (along > 0f && along < reach && (toPoint - direction * along).sqrMagnitude < radius * radius)
+                    reach = along;
+            }
+            if (reach != float.MaxValue)
+                return reach;
         }
-        return reach == float.MaxValue ? 0f : reach;
+        return 0f;
     }
 
     // Places every carried-over item on the rest pose of the body prefab's rig.
