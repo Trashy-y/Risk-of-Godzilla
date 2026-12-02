@@ -1372,6 +1372,7 @@ internal sealed class RiftmawLeg
     private Quaternion anchorRotation, footRotation, swingRotation, touchdownRotation, goalRotation;
     private Vector3 attackOffset;
     private float attackToe, swingFrom, heelRoll, swingLift, swingFloor;
+    private Vector3 trailDirection;
     private bool wasGrounded, wasSwinging;
     private float bearing;
 
@@ -1410,7 +1411,7 @@ internal sealed class RiftmawLeg
         // A trailing foot the hip can no longer reach, as on a slope, peels off early instead of being dragged.
         Vector3 fromHip = goal - hip.position;
         bool outOfReach = wasGrounded && !wasSwinging && !reset && phase > 0.5f * duty
-            && fromHip.magnitude > 0.995f * Length * scale && Vector3.Dot(fromHip, strideVector) < 0f;
+            && fromHip.magnitude > 0.97f * Length * scale && Vector3.Dot(fromHip, strideVector) < 0f;
         // A planted foot the body has turned across its centre line steps out before the legs tangle.
         float side = Mathf.Sign(restFoot.x);
         bool crossing = wasGrounded && !wasSwinging && !reset
@@ -1484,6 +1485,7 @@ internal sealed class RiftmawLeg
                 // the ground it is passing over, so it clears an edge without floating high above a long slope.
                 swingFloor = FindGround(target, root.rotation, body, out _).y;
                 target.y = Mathf.Max(target.y, swingFloor + 0.6f * lift);
+                trailDirection = strideVector;
                 // A foot that lifts off from under the body swings round the outside of the planted leg.
                 Vector3 path = root.InverseTransformPoint(target);
                 float inside = 0.6f * Mathf.Abs(restFoot.x) - path.x * side;
@@ -1570,11 +1572,17 @@ internal sealed class RiftmawLeg
     }
 
     // A swinging foot passing under lowered hips skims lower instead of folding the knee up tight.
+    // A foot lifting off far behind, as going downhill, folds in toward the hip instead of trailing on a
+    // locked-straight leg while the body walks away from it.
     internal void Unfold()
     {
+        float scale = root.lossyScale.y;
+        Vector3 trail = goal - hip.position;
+        float trailReach = 0.94f * Length * scale;
+        if (wasSwinging && wasGrounded && Vector3.Dot(trail, trailDirection) < 0f && trail.magnitude > trailReach)
+            goal = hip.position + trail.normalized * trailReach;
         if (swingLift <= 0f)
             return;
-        float scale = root.lossyScale.y;
         float shortest = 0.94f * Length * scale;
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
