@@ -453,9 +453,10 @@ public sealed class RiftmawRig : MonoBehaviour
         float pelvisYaw = 7f * hips * body;
         float pelvisRoll = -6f * support;
         float chestSway = Mathf.Cos(cycle - 0.35f) * gaitWeight * body;
-        var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * impactDip,
+        // A sprint is a charge: the chest drives forward over the feet and the head comes down level with it.
+        var torso = new Vector3((6f + 13f * run) * stride + 4f * compression + 5f * impactDip,
             -7.5f * chestSway - turn * 9f, -5f * support * body - turn * 6f);
-        var head = new Vector3(-(5f + 4f * run) * stride + breath * 1.2f - 2.4f * compression
+        var head = new Vector3(-(5f + 8f * run) * stride + breath * 1.2f - 2.4f * compression
                 + 1.6f * vault - 2.6f * impactDip + 4.6f * neckSettle + 2.2f * Pulse(loadStep - 0.08f, 0.22f, 0.6f) * body,
             6f * chestSway + turn * 8f, 3.6f * support * body);
 
@@ -513,7 +514,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float hipTwist = 0.22f;
         float pelvisPitch = 0.36f;
         float planted = 1f - Ease(0.55f, 3.2f, speed);
-        float tailCounter = 0f, tailLift = 0f;
+        float tailCounter = 0f, tailLift = 8f * run * stride;
         float heat = reactor ? reactor.Heat / 100f : 0f;
         float ignition = 0f;
 
