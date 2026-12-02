@@ -489,8 +489,11 @@ public sealed class RiftmawRig : MonoBehaviour
         leftElbow -= 14f * air + 12f * push - 10f * falling;
         rightElbow -= 14f * air + 12f * push - 10f * falling;
         // A running leap splits the legs, one reaching ahead and one trailing behind.
-        Vector3 leftAirFoot = new(0f, 0.10f * rising - 0.06f * push - 0.08f * falling, 0.22f * airMove - 0.14f * push);
-        Vector3 rightAirFoot = new(0f, 0.02f * rising - 0.06f * push - 0.08f * falling, -0.16f * airMove - 0.16f * push);
+        // Standing jumps tuck both knees up on the rise; on the way down the feet drop and reach to meet the ground.
+        Vector3 leftAirFoot = new(0f, 0.20f * rising - 0.10f * push - 0.12f * falling,
+            0.22f * airMove - 0.18f * push + 0.08f * falling);
+        Vector3 rightAirFoot = new(0f, 0.13f * rising - 0.10f * push - 0.12f * falling,
+            -0.16f * airMove - 0.20f * push + 0.05f * falling);
         // Landing: drop the hips into bent knees, pitch forward and throw the arms down, then haul back up.
         float landResponse = action == KaijuAction.Stomp ? 0.3f * landSink : landSink;
         float headLag = action == KaijuAction.Stomp ? 0.3f * landHead : landHead;
