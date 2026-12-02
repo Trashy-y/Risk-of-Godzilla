@@ -1371,7 +1371,7 @@ internal sealed class RiftmawLeg
     private Vector3 anchor, target, swingStart, touchdown, goal, smoothTarget, targetSpeed;
     private Quaternion anchorRotation, footRotation, swingRotation, touchdownRotation, goalRotation;
     private Vector3 attackOffset;
-    private float attackToe, swingFrom, heelRoll, swingLift;
+    private float attackToe, swingFrom, heelRoll, swingLift, swingFloor;
     private bool wasGrounded, wasSwinging;
     private float bearing;
 
@@ -1456,6 +1456,19 @@ internal sealed class RiftmawLeg
                     Vector3 landing = root.InverseTransformPoint(neutral + underHip * stride + turnLead * root.lossyScale.x + lead);
                     landing.x = side * Mathf.Max(landing.x * side, 0.75f * Mathf.Abs(restFoot.x));
                     touchdown = FindGround(root.TransformPoint(landing), rotation, body, out touchdownRotation);
+                    // Downhill the landing sits below the body as well as ahead of it, and a full stride there is
+                    // out of reach, so the leg locked straight and the foot hung above the slope. Shorten the step
+                    // the further down it lands, the way a walker takes shorter steps going downhill.
+                    float sink = (body ? body.footPosition.y + restFoot.y * scale : neutral.y) - touchdown.y;
+                    float shorten = Mathf.Clamp(1f - 0.7f * sink / (Length * scale), 0.75f, 1f);
+                    if (shorten < 1f)
+                    {
+                        Vector3 near = root.TransformPoint(landing) - neutral;
+                        near = neutral + new Vector3(near.x * shorten, near.y, near.z * shorten);
+                        Vector3 local = root.InverseTransformPoint(near);
+                        local.x = landing.x;
+                        touchdown = FindGround(root.TransformPoint(local), rotation, body, out touchdownRotation);
+                    }
                 }
 
                 // Lift the foot quickly off the ground, carry it forward, then reach and lower it for the landing.
@@ -1467,6 +1480,10 @@ internal sealed class RiftmawLeg
                 float lift = rise * (1f - lower) * Mathf.Lerp(0.03f, 0.085f, stride) * scale;
                 swingLift = lift;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
+                // On a slope or over a step the foot follows the line between its footprints but never dips under
+                // the ground it is passing over, so it clears an edge without floating high above a long slope.
+                swingFloor = FindGround(target, root.rotation, body, out _).y;
+                target.y = Mathf.Max(target.y, swingFloor + 0.6f * lift);
                 // A foot that lifts off from under the body swings round the outside of the planted leg.
                 Vector3 path = root.InverseTransformPoint(target);
                 float inside = 0.6f * Mathf.Abs(restFoot.x) - path.x * side;
@@ -1564,7 +1581,8 @@ internal sealed class RiftmawLeg
         if (horizontal >= shortest)
             return;
         float floor = Mathf.Sqrt(shortest * shortest - horizontal * horizontal);
-        goal.y -= Mathf.Clamp(floor + reach.y, 0f, swingLift);
+        // Never down through the ground it is passing over, which a slope rising under the foot would allow.
+        goal.y = Mathf.Max(goal.y - Mathf.Clamp(floor + reach.y, 0f, swingLift), Mathf.Min(goal.y, swingFloor));
     }
 
     // How far the hip can drop before this supporting leg folds past a heavy, open-kneed crouch.
@@ -1589,8 +1607,11 @@ internal sealed class RiftmawLeg
             return position;
 
         float ankleHeight = restFoot.y * root.lossyScale.y;
-        Vector3 origin = new(position.x, body.footPosition.y + 0.55f, position.z);
-        if (!Physics.Raycast(origin, Vector3.down, out var hit, 1.20f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)
+        // Search about a leg length above and below the body's feet: a full stride up or down a steep slope lands
+        // well outside a tight window, which left the foot hanging in the air or buried in the ground.
+        float window = 1.4f * Length * root.lossyScale.y;
+        Vector3 origin = new(position.x, body.footPosition.y + window, position.z);
+        if (!Physics.Raycast(origin, Vector3.down, out var hit, 2f * window, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)
             || hit.normal.y < 0.54f)
             return position;
 
