@@ -239,6 +239,16 @@ public sealed class RiftmawRig : MonoBehaviour
             fullHeat ? 0.78f : Mathf.Lerp(0.3f, 0.55f, heat), radius * 2.8f, true);
     }
 
+    // The character select display has no body: he makes his entrance, crouch to roar, every time he is picked.
+    private void OnEnable()
+    {
+        if (Body)
+            return;
+        entranceSeen = true;
+        entranceTime = 0f;
+        roarTime = -1f;
+    }
+
     private void Start()
     {
         headRestPosition = Head.localPosition;
