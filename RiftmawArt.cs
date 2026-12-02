@@ -34,6 +34,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private float turn;
     private float landing;
     private float launch, landSink, landHead;
+    private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
     private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
@@ -275,6 +276,32 @@ public sealed class RiftmawRig : MonoBehaviour
         // The body sinks into a landing over a few frames, and the head dips a beat after it.
         landSink = Mathf.Lerp(landSink, landing, 1f - Mathf.Exp(-dt * 26f));
         landHead = Mathf.Lerp(landHead, landSink, 1f - Mathf.Exp(-dt * 8f));
+        // Health and shield lost since last frame (barrier decays on its own, so it is left out).
+        var healthComponent = Body ? Body.healthComponent : null;
+        float vitality = healthComponent ? healthComponent.health + healthComponent.shield : 0f;
+        if (healthComponent && healthComponent.alive && lastVitality > 0f && !teleported)
+        {
+            float lost = (lastVitality - vitality) / Mathf.Max(1f, healthComponent.fullCombinedHealth);
+            // Chip damage and damage over time barely register; a tenth of the health bar is a full flinch.
+            float strength = lost > 0.004f ? Mathf.Clamp01(0.2f + lost * 8f) : 0f;
+            if (strength > 0f && strength > hurt * 0.6f)
+            {
+                GameObject attacker = healthComponent.lastHitAttacker;
+                Vector3 from = attacker && attacker != Body.gameObject
+                    ? Vector3.ProjectOnPlane(attacker.transform.position - position, Vector3.up) : Vector3.zero;
+                Vector3 local = from.sqrMagnitude > 0.01f ? transform.InverseTransformDirection(from.normalized) : Vector3.forward;
+                hurtFront = local.z;
+                hurtSide = local.x;
+                hurt = Mathf.Max(hurt, strength);
+                tailKick = Mathf.Max(tailKick, 0.6f * strength);
+                if (lost > 0.06f)
+                    AttackImpact(Mathf.Min(0.2f, 0.05f + 0.6f * lost));
+            }
+        }
+        lastVitality = vitality;
+        hurt *= Mathf.Exp(-dt * 5.5f);
+        hurtSnap = Mathf.Lerp(hurtSnap, hurt, 1f - Mathf.Exp(-dt * 34f));
+        hurtLag = Mathf.Lerp(hurtLag, hurtSnap, 1f - Mathf.Exp(-dt * 10f));
         footImpact *= Mathf.Exp(-dt * 10f);
         // The body sinks into each footfall over a few frames instead of snapping down in one.
         impactDip = Mathf.Lerp(impactDip, footImpact, 1f - Mathf.Exp(-dt * 16f));
@@ -685,6 +712,25 @@ public sealed class RiftmawRig : MonoBehaviour
                 break;
             }
         }
+
+        // Taking a hit: the body jolts away from the attacker and the knees give, the arms pull in and the
+        // head whips back a beat later with the jaw cracking open. Attacks keep most of their pose through it.
+        float flinch = hurtSnap * (1f - 0.55f * attackBlend);
+        float flinchHead = hurtLag * (1f - 0.55f * attackBlend);
+        torso.x += -15f * flinch * hurtFront + 4f * flinch;
+        torso.y += -10f * flinch * hurtSide;
+        torso.z += 9f * flinch * hurtSide;
+        head.x += -16f * flinchHead * hurtFront + 6f * flinch;
+        head.y += -14f * flinchHead * hurtSide;
+        head.z += 6f * flinchHead * hurtSide;
+        height -= 0.13f * flinch;
+        travel -= 0.07f * flinch * hurtFront;
+        lateral -= 0.06f * flinch * hurtSide;
+        leftArm += new Vector3(-16f * flinch, 0f, 10f * flinch);
+        rightArm += new Vector3(-16f * flinch, 0f, -10f * flinch);
+        leftElbow -= 22f * flinch;
+        rightElbow -= 22f * flinch;
+        jaw = Mathf.Max(jaw, Mathf.Lerp(ClosedJaw, 9f, flinchHead));
 
         float bodyResponse = Mathf.Lerp(response, 1f - Mathf.Exp(-dt * 38f), attackBlend);
         torsoOffset = Vector3.Lerp(torsoOffset, new Vector3(lateral, height, travel), bodyResponse);
