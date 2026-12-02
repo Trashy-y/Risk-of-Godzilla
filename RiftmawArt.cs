@@ -35,7 +35,9 @@ public sealed class RiftmawRig : MonoBehaviour
     private float landing;
     private float launch, landSink, landHead;
     // How far, in leg lengths, a planted foot can sweep back under the hip before it runs out of reach.
-    private const float ReachSweep = 0.85f, WalkCrouch = 0.15f;
+    // The walk sits low on bent knees: the extra horizontal reach lets a planted foot cover most of a long stride's
+    // sweep, so it barely glides.
+    private const float ReachSweep = 1.25f, WalkCrouch = 0.27f;
     private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
     private const float RoarLength = 3f, FirstRoar = 7.5f;
     private float stillTime, rest, roarTime = -1f, nextRoar = FirstRoar, nextLook;
@@ -367,7 +369,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float sideways = speed > 0.05f ? Mathf.Abs(Vector3.Dot(move / speed, transform.right)) : 0f;
         sidestep = Mathf.Lerp(sidestep, sideways, motion);
         // Long, unhurried strides: fewer steps for the same ground speed reads as size and weight.
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 3.2f, stride) * Mathf.Lerp(1f, 1.08f, run)
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.9f, stride) * Mathf.Lerp(1f, 1.08f, run)
             * Mathf.Lerp(1f, 0.45f, sidestep);
         float duty = Mathf.Lerp(0.5f, 0.44f, run);
         // A stride this long sweeps further than the legs can reach, so a planted foot glides forward with
