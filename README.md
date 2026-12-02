@@ -6,7 +6,7 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 
 ## Install and play
 
-1. Download the [Godzilla 0.31.0 mod ZIP](https://github.com/Trashy-y/Risk-of-Godzilla/raw/refs/heads/main/builds/Godzilla-0.31.0.zip).
+1. Download the [Godzilla 0.32.0 mod ZIP](https://github.com/Trashy-y/Risk-of-Godzilla/raw/refs/heads/main/builds/Godzilla-0.32.0.zip).
 2. Open your Risk of Rain 2 profile in Thunderstore Mod Manager. Install **BepInExPack**, **RoR2BepInExPack**, and **R2API_Prefab** with their dependencies.
 3. Choose **Settings → Import local mod** and select the ZIP. If you previously installed Riftmaw, disable that copy.
 4. Choose **Start modded → Singleplayer → Godzilla**. Open **Loadout** to switch skins or equip Flying Dropkick and Atomic Blast.

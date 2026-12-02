@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Version 0.32.0
 
 Godzilla's Heat payoffs and late-game health are trimmed. A full-Heat Atomic Breath peaks at 150% per tick instead of 190%, about 3,100% over the whole beam. A full-Heat Atomic Blast damages enemies within 18 meters instead of 24, and partly charged blasts reach up to 16 meters; the mushroom cloud keeps its size. He gains 48 health per level instead of 54, the same as Loader and Acrid.
 
