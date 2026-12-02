@@ -154,7 +154,7 @@ public sealed class RiftmawRig : MonoBehaviour
             Mathf.Lerp(0.14f, 0.25f, strength / 0.22f), 24f, true);
     }
 
-    internal void Shockwave(Vector3 position, float radius)
+    internal void Shockwave(Vector3 position, float radius, float rise = 0f)
     {
         var impact = new GameObject("Riftmaw Stomp");
         Quaternion orientation = RiftmawArt.DustAt(position, RiftmawArt.SlamDust, 1.28f, out Vector3 surface);
@@ -163,6 +163,13 @@ public sealed class RiftmawRig : MonoBehaviour
         wave.Main = MakeRing("Pressure front", new Color(0.87f, 0.95f, 0.77f), 0.29f);
         wave.Echo = MakeRing("Ground tremor", new Color(0.67f, 0.69f, 0.47f), 0.17f);
         wave.Radius = radius;
+        if (rise > 0f)
+        {
+            // Pressure rings climb off the ground and narrow as they rise: the blow travelling up as well as out.
+            wave.Rise = MakeRing("Rising front", new Color(0.92f, 1f, 0.82f), 0.26f);
+            wave.RiseEcho = MakeRing("Rising echo", new Color(0.72f, 0.8f, 0.55f), 0.18f);
+            wave.Height = rise;
+        }
         Util.PlaySound("Play_parent_attack1_slam", gameObject);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
         // A hard jolt on contact, then a long low rumble rolling out with the ring.
@@ -357,9 +364,10 @@ public sealed class RiftmawRig : MonoBehaviour
         // the other side and tangle the legs.
         float sideways = speed > 0.05f ? Mathf.Abs(Vector3.Dot(move / speed, transform.right)) : 0f;
         sidestep = Mathf.Lerp(sidestep, sideways, motion);
-        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.0f, stride) * Mathf.Lerp(1f, 1.1f, run)
+        // Long, unhurried strides: fewer steps for the same ground speed reads as size and weight.
+        float strideDistance = legLength * Mathf.Lerp(0.95f, 2.5f, stride) * Mathf.Lerp(1f, 1.08f, run)
             * Mathf.Lerp(1f, 0.45f, sidestep);
-        float duty = Mathf.Lerp(0.52f, 0.44f, run);
+        float duty = Mathf.Lerp(0.5f, 0.44f, run);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -390,7 +398,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float compression = Pulse(loadStep, 0.18f, 0.66f) * gaitWeight;
         float vault = Pulse(loadStep - 0.35f, 0.3f, 0.65f) * gaitWeight;
         float legScale = leftLeg.Length;
-        float height = legScale * (-0.04f * run * gaitWeight - 0.06f * compression + 0.03f * vault)
+        float height = legScale * (-0.04f * run * gaitWeight - 0.085f * compression + 0.03f * vault)
             + breath * 0.014f - 0.045f * impactDip;
         float travel = (0.03f + 0.03f * run) * gaitWeight - 0.02f * compression;
         // The whole mass rolls from one foot to the other.
@@ -398,7 +406,7 @@ public sealed class RiftmawRig : MonoBehaviour
         // The whole body joins the walk: the pelvis swings with each leg, the chest twists back against it,
         // and the head counters the chest so the gaze stays steady while the shoulders roll underneath.
         float body = 1f - 0.8f * attackBlend;
-        float pelvisYaw = 10f * hips * body;
+        float pelvisYaw = 7f * hips * body;
         float pelvisRoll = -6f * support;
         float chestSway = Mathf.Cos(cycle - 0.35f) * gaitWeight * body;
         var torso = new Vector3((6f + 5f * run) * stride + 4f * compression + 5f * impactDip,
@@ -412,9 +420,9 @@ public sealed class RiftmawRig : MonoBehaviour
         float armSwing = Mathf.Cos(cycle - 0.6f) * gaitWeight * body;
         float elbowSwing = Mathf.Cos(cycle - 1.2f) * gaitWeight * body;
         float armBounce = Pulse(loadStep - 0.1f, 0.25f, 0.6f) * gaitWeight * body;
-        var leftArm = new Vector3(7f * stride + 17f * armSwing + 4f * armBounce, 5f * armSwing,
+        var leftArm = new Vector3(7f * stride + 9f * armSwing + 4f * armBounce, 3f * armSwing,
             -4f * stride - 3f * compression + 5f * support * body);
-        var rightArm = new Vector3(7f * stride - 17f * armSwing + 4f * armBounce, 5f * armSwing,
+        var rightArm = new Vector3(7f * stride - 9f * armSwing + 4f * armBounce, 3f * armSwing,
             4f * stride + 3f * compression + 5f * support * body);
         Vector3 load = transform.InverseTransformDirection(tailAcceleration) * ((1f - attackBlend) / 22f);
         torso.x += load.z * 7f;
@@ -1372,7 +1380,7 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.6f, 1f, swingTime);
                 float lower = drop * drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.03f, 0.065f, stride) * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.03f, 0.085f, stride) * scale;
                 swingLift = lift;
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift;
                 // A foot that lifts off from under the body swings round the outside of the planted leg.
@@ -1527,25 +1535,47 @@ internal sealed class RiftmawLeg
 
 public sealed class StompRing : MonoBehaviour
 {
-    public LineRenderer Main, Echo;
-    public float Radius;
-    private float age;
+    public LineRenderer Main, Echo, Rise, RiseEcho;
+    public float Radius, Height;
+    private float time;
 
     private void Update()
     {
-        age += Time.deltaTime / 0.46f;
-        if (age >= 1f)
+        time += Time.deltaTime;
+        float age = time / 0.46f;
+        if (age >= 1f && (!Rise || time >= 0.7f))
         {
             Destroy(gameObject);
             return;
         }
-        Draw(Main, age, Radius, 0.32f, 0.085f);
+        Draw(Main, Mathf.Clamp01(age), Radius, 0.32f, 0.085f);
         Draw(Echo, Mathf.Clamp01((age - 0.13f) / 0.87f), Radius * 0.78f, 0.20f, 0.12f);
+        if (Rise)
+        {
+            DrawRise(Rise, Mathf.Clamp01(time / 0.62f), 1f);
+            DrawRise(RiseEcho, Mathf.Clamp01((time - 0.08f) / 0.6f), 0.72f);
+        }
+    }
+
+    // Starts as a wide ring at the feet, then shoots up while drawing in and fading.
+    private void DrawRise(LineRenderer ring, float phase, float scale)
+    {
+        ring.enabled = phase > 0f && phase < 1f;
+        if (!ring.enabled) return;
+        float climb = 1f - Mathf.Pow(1f - phase, 2.4f);
+        float radius = Radius * scale * Mathf.Lerp(0.42f, 0.24f, climb);
+        float height = 0.3f + Height * scale * climb;
+        for (int i = 0; i < ring.positionCount; i++)
+        {
+            float angle = i * (2f * Mathf.PI / ring.positionCount);
+            ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius));
+        }
+        ring.widthMultiplier = 0.3f * scale * Mathf.Sin(Mathf.PI * Mathf.Min(1f, phase * 1.6f)) * (1f - phase);
     }
 
     private static void Draw(LineRenderer ring, float phase, float range, float width, float height)
     {
-        ring.enabled = phase > 0f;
+        ring.enabled = phase > 0f && phase < 1f;
         if (!ring.enabled) return;
         float radius = range * (1f - Mathf.Pow(1f - phase, 3f));
         for (int i = 0; i < ring.positionCount; i++)

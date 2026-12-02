@@ -217,6 +217,8 @@ public sealed class SeismicStomp : RiftmawSkill
     internal const float Contact = 0.5f;
     private const float LungeDuration = 0.46f;
     private const float RecoveryDuration = 0.66f;
+    // The blast sphere sits this high over the feet; with its radius it reaches ~15 m straight up.
+    private const float ColumnLift = 3.5f, ColumnRadius = 12f;
     private Vector3 travel;
     private bool landed;
     private float landedAt;
@@ -256,11 +258,23 @@ public sealed class SeismicStomp : RiftmawSkill
             landedAt = fixedAge;
             if (isAuthority)
             {
-                int targets = Blast(characterBody.footPosition + Vector3.up * 0.4f, 9.5f, 5.6f, 1f, 1475f, DamageType.Stun1s);
+                // The shock also rolls straight up as a column over the footprint, so low fliers above the
+                // ring are caught too. One taller blast, trimmed back to the ground ring's reach plus the column,
+                // so nothing is hit twice.
+                Vector3 foot = characterBody.footPosition;
+                Vector3 ground = foot + Vector3.up * 0.4f;
+                int targets = Blast(foot + Vector3.up * ColumnLift, ColumnRadius, 5.6f, 1f, 1475f, DamageType.Stun1s,
+                    target =>
+                    {
+                        Vector3 core = target.healthComponent.body.corePosition;
+                        Vector3 rel = core - foot;
+                        float across = new Vector2(rel.x, rel.z).magnitude;
+                        return (core - ground).magnitude <= 10.5f || (rel.y > 0f && across <= 9.5f);
+                    });
                 if (targets > 0)
                     Reactor.AddHeat(18f + 4f * Mathf.Min(4, targets));
             }
-            Reactor.Rig.Shockwave(characterBody.footPosition + Vector3.up * 0.15f, 9.5f);
+            Reactor.Rig.Shockwave(characterBody.footPosition + Vector3.up * 0.15f, 9.5f, ColumnLift + 9f);
         }
 
         SetMovement(Vector3.zero, travel);
