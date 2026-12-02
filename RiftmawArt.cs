@@ -33,6 +33,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private float air;
     private float turn;
     private float landing;
+    private float launch, landSink, landHead;
     private float footImpact, impactDip;
     private float neckSettle;
     private float lastFootfall = -1f;
@@ -262,7 +263,18 @@ public sealed class RiftmawRig : MonoBehaviour
             if (Body && landing > 0.32f && action != KaijuAction.Stomp)
                 Footfall(Body.footPosition, landing * 1.25f);
         }
-        landing *= Mathf.Exp(-dt * 5.8f);
+        // Leaving the ground going up (or a mid-air jump) pushes off; it fades over the first part of the leap.
+        bool jumped = !teleported && velocity.y > 4f
+            && ((!grounded && previouslyGrounded) || (!grounded && velocity.y - previousVerticalSpeed > 6f));
+        if (jumped)
+            launch = 1f;
+        launch *= Mathf.Exp(-dt * 4.2f);
+        if (grounded && !previouslyGrounded && !teleported && landing > 0.45f && Body && action != KaijuAction.Stomp)
+            AttackImpact(0.06f + 0.12f * landing);
+        landing *= Mathf.Exp(-dt * 4.4f);
+        // The body sinks into a landing over a few frames, and the head dips a beat after it.
+        landSink = Mathf.Lerp(landSink, landing, 1f - Mathf.Exp(-dt * 26f));
+        landHead = Mathf.Lerp(landHead, landSink, 1f - Mathf.Exp(-dt * 8f));
         footImpact *= Mathf.Exp(-dt * 10f);
         // The body sinks into each footfall over a few frames instead of snapping down in one.
         impactDip = Mathf.Lerp(impactDip, footImpact, 1f - Mathf.Exp(-dt * 16f));
@@ -352,15 +364,36 @@ public sealed class RiftmawRig : MonoBehaviour
         float leftElbow = -11f - 3f * stride + 11f * elbowSwing - 6f * armBounce;
         float rightElbow = -11f - 3f * stride - 11f * elbowSwing - 6f * armBounce;
         float leftForearmTurn = 0f, rightForearmTurn = 0f;
-        float landResponse = action == KaijuAction.Stomp ? 0.3f * landing : landing;
-        torso.x += -8f * air + 13f * landResponse;
-        head.x += 5f * air - 9f * landResponse;
-        height += 0.08f * air - 0.22f * landResponse;
-        leftArm.x -= 11f * air;
-        rightArm.x -= 11f * air;
+        // In the air: arms fling up and legs trail on the push-off, the body rides upright on the way up,
+        // and on the way down it pitches forward with arms out and legs reaching to brace for the ground.
+        float rising = air * Mathf.InverseLerp(0f, 12f, velocity.y);
+        float falling = air * Mathf.InverseLerp(0f, -16f, velocity.y);
+        float push = launch * air;
+        float airMove = air * Mathf.Clamp01(speed / RiftmawContent.BaseMoveSpeed);
+        torso.x += -10f * rising + 9f * falling - 6f * push - 4f * air;
+        head.x += -6f * rising + 9f * falling + 4f * push;
+        height += 0.06f * air + 0.05f * push;
+        leftArm += new Vector3(-12f * air - 30f * push + 14f * falling, -6f * push, -22f * push - 20f * falling);
+        rightArm += new Vector3(-12f * air - 30f * push + 14f * falling, 6f * push, 22f * push + 20f * falling);
+        leftElbow -= 14f * air + 12f * push - 10f * falling;
+        rightElbow -= 14f * air + 12f * push - 10f * falling;
+        // A running leap splits the legs, one reaching ahead and one trailing behind.
+        Vector3 leftAirFoot = new(0f, 0.10f * rising - 0.06f * push - 0.08f * falling, 0.22f * airMove - 0.14f * push);
+        Vector3 rightAirFoot = new(0f, 0.02f * rising - 0.06f * push - 0.08f * falling, -0.16f * airMove - 0.16f * push);
+        // Landing: drop the hips into bent knees, pitch forward and throw the arms down, then haul back up.
+        float landResponse = action == KaijuAction.Stomp ? 0.3f * landSink : landSink;
+        float headLag = action == KaijuAction.Stomp ? 0.3f * landHead : landHead;
+        torso.x += 17f * landResponse;
+        head.x += -10f * landResponse + 12f * headLag;
+        height -= 0.34f * landResponse;
+        travel -= 0.06f * landResponse;
+        leftArm += new Vector3(26f * landResponse, 0f, -12f * landResponse);
+        rightArm += new Vector3(26f * landResponse, 0f, 12f * landResponse);
+        leftElbow -= 18f * landResponse;
+        rightElbow -= 18f * landResponse;
         float jaw = ClosedJaw;
         float headReach = 0f;
-        Vector3 leftFoot = Vector3.zero, rightFoot = Vector3.zero;
+        Vector3 leftFoot = leftAirFoot, rightFoot = rightAirFoot;
         float leftToe = 0f, rightToe = 0f;
         float kickSoles = 0f;
         float hipTwist = 0.22f;
