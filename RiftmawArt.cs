@@ -28,7 +28,7 @@ public sealed class RiftmawRig : MonoBehaviour
     private float run;
     private float reachDrop, reachDropSpeed, dropTarget;
     private Vector3 strideVector;
-    private float sidestep;
+    private float sidestep, incline;
     private Vector3 torsoOffset;
     private float air;
     private float turn;
@@ -420,7 +420,16 @@ public sealed class RiftmawRig : MonoBehaviour
         // share the load for 6% of the cycle, split between the two landings.
         float duty = Mathf.Lerp(0.53f, 0.46f, run);
         float sweepLength = Mathf.Lerp(0.48f, 1.30f, stride) * Mathf.Lerp(1f, 1.05f, run);
-        float strideDistance = legLength * sweepLength / duty * Mathf.Lerp(1f, 0.45f, sidestep);
+        // The slope along travel determines how much height a stride must cover.
+        // Traversing across a hillside should keep the ordinary walking cadence.
+        float grade = 0f;
+        if (walking && speed > 0.28f && Physics.Raycast(Body.footPosition + Vector3.up * legLength,
+            Vector3.down, out var surface, 2f * legLength, LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
+            grade = -Vector3.Dot(surface.normal, move / speed) / Mathf.Max(0.5f, surface.normal.y);
+        incline = Mathf.Lerp(incline, grade, 1f - Mathf.Exp(-dt * 16f));
+        float hill = Ease(0.12f, 0.62f, Mathf.Abs(incline));
+        float strideDistance = legLength * sweepLength / duty * Mathf.Lerp(1f, 0.45f, sidestep)
+            * (1f - 0.24f * hill);
         if (stepping && !teleported)
         {
             float stepDistance = Mathf.Max(delta.magnitude, Mathf.Abs(yaw) * 0.010f);
@@ -1044,8 +1053,8 @@ public sealed class RiftmawRig : MonoBehaviour
         // taken the load. Check the leading thigh as well as the knee angle.
         if (grounded && stepping && !fallen && action == KaijuAction.Idle && landSink < 0.05f)
         {
-            leftLeg.LimitLead();
-            rightLeg.LimitLead();
+            leftLeg.LimitLead(hill, Body);
+            rightLeg.LimitLead(hill, Body);
             float room = Mathf.Min(leftLeg.WalkRoom(), rightLeg.WalkRoom());
             if (reachDrop > room)
             {
@@ -1487,19 +1496,8 @@ internal sealed class RiftmawLeg
                     Vector3 landing = root.InverseTransformPoint(neutral + underHip * stride + turnLead * root.lossyScale.x + lead);
                     landing.x = side * Mathf.Max(landing.x * side, 0.75f * Mathf.Abs(restFoot.x));
                     touchdown = FindGround(root.TransformPoint(landing), rotation, body, out touchdownRotation);
-                    // Downhill the landing sits below the body as well as ahead of it, and a full stride there is
-                    // out of reach, so the leg locked straight and the foot hung above the slope. Shorten the step
-                    // the further down it lands, the way a walker takes shorter steps going downhill.
-                    float sink = (body ? body.footPosition.y + restFoot.y * scale : neutral.y) - touchdown.y;
-                    float shorten = Mathf.Clamp(1f - 0.7f * sink / (Length * scale), 0.75f, 1f);
-                    if (shorten < 1f)
-                    {
-                        Vector3 near = root.TransformPoint(landing) - neutral;
-                        near = neutral + new Vector3(near.x * shorten, near.y, near.z * shorten);
-                        Vector3 local = root.InverseTransformPoint(near);
-                        local.x = landing.x;
-                        touchdown = FindGround(root.TransformPoint(local), rotation, body, out touchdownRotation);
-                    }
+                    // Slope shortening is already included in strideVector. Shortening
+                    // the entire prediction again leaves the foot behind on descent.
                 }
 
                 // Lift the foot quickly off the ground, carry it forward, then reach and lower it for the landing.
@@ -1637,8 +1635,23 @@ internal sealed class RiftmawLeg
 
     // Limit the ankle relative to its own moving hip. A late change of
     // direction or a high step can otherwise put the thigh almost horizontal.
-    internal void LimitLead()
+    internal void LimitLead(float hill, CharacterBody body)
     {
+        // An uphill foot left behind on descent can end up almost level with
+        // the hip. Bring it under the body and sample the new ground height.
+        if (hill > 0f)
+        {
+            var socket = root.TransformPoint(restHip);
+            var offset = Vector3.ProjectOnPlane(goal - socket, Vector3.up);
+            float limit = Length * root.lossyScale.y * Mathf.Lerp(1.1f, 0.36f, hill);
+            if (offset.sqrMagnitude > limit * limit)
+            {
+                Vector3 near = goal + offset.normalized * (limit - offset.magnitude);
+                Vector3 ground = FindGround(near, root.rotation, body, out _);
+                near.y = ground.y + swingLift;
+                goal = near;
+            }
+        }
         float length = root.lossyScale.y * Length;
         float lead = Vector3.Dot(goal - hip.position, root.forward) / length;
         if (lead > 0.40f)
