@@ -147,6 +147,8 @@ public sealed class RendingClaws : RiftmawSkill
                 Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
                 RiftmawRig.ImpactFlash(bite ? RiftmawArt.HeavyFlash : RiftmawArt.SlashFlash, center, Facing, bite ? 3.4f : 2.8f);
             }
+            if (targets > 0)
+                Reactor.Rig.BraceOnContact(bite ? 0.95f : 0.62f);
             Reactor.Rig.AttackImpact(bite ? (targets > 0 ? 0.145f : 0.081f) : (targets > 0 ? 0.088f : 0.042f));
             if (bite)
                 Reactor.Rig.BraceDust(false, 0.64f);
@@ -208,6 +210,8 @@ public sealed class TailSweep : RiftmawSkill
             Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
             if (targets > 0)
                 Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+            if (targets > 0)
+                Reactor.Rig.BraceOnContact(0.85f);
             Reactor.Rig.AttackImpact(targets > 0 ? 0.205f : 0.11f);
             Reactor.Rig.BraceDust(false, 0.93f);
         }
@@ -401,6 +405,7 @@ public sealed class AtomicBreath : RiftmawSkill
                 heat = 1f;
             channel = QuickShot ? QuickChannel : 1.2f + 2.6f * heat;
             Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+            Reactor.Rig.BraceOnContact(skyward ? 1f : Mathf.Lerp(0.45f, 0.8f, heat));
             Reactor.Rig.AttackImpact(skyward ? 0.27f : Mathf.Lerp(0.10f, 0.21f, heat));
         }
 
