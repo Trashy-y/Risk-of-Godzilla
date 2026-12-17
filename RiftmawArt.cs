@@ -1017,9 +1017,9 @@ public sealed class RiftmawRig : MonoBehaviour
             Vector3 direction = new Vector3(walk.y, 0f, walk.x);
             float weight = gaitWeight * (1f - air);
             leftLeg.Animate(gait, direction, weight, hill, turn, grounded,
-                air, tuck, leftFoot, leftToe, Body, kickSoles, dt);
+                air, tuck, leftFoot, leftToe, Body, kickSoles, attackBlend, dt);
             rightLeg.Animate(Mathf.Repeat(gait + 0.5f, 1f), direction, weight, hill, turn, grounded,
-                air, tuck * 0.8f, rightFoot, rightToe, Body, kickSoles, dt);
+                air, tuck * 0.8f, rightFoot, rightToe, Body, kickSoles, attackBlend, dt);
         }
         if (!fallen && Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
@@ -1354,6 +1354,7 @@ internal sealed class RiftmawLeg
     private readonly float thigh, shin, kneeSign, kneeSplay;
     private Vector3 attackOffset;
     private float attackToe, groundDelta;
+    private float lastFlexion = -1f;
     private Vector3 groundUp = Vector3.up;
 
     internal float Length => thigh + shin;
@@ -1385,7 +1386,7 @@ internal sealed class RiftmawLeg
     // Both sides follow this same curve, offset by exactly half a cycle.
     internal void Animate(float phase, Vector3 direction, float weight, float hill,
         float turn, bool grounded, float air, float tuck, Vector3 strikeOffset, float toe,
-        CharacterBody body, float kickSoles, float dt)
+        CharacterBody body, float kickSoles, float attackBlend, float dt)
     {
         float angle = phase * (2f * Mathf.PI);
         float side = Mathf.Sign(restFoot.x);
@@ -1438,16 +1439,33 @@ internal sealed class RiftmawLeg
         sole = Quaternion.AngleAxis(attackToe, normal) * sole;
         if (!grounded && kickSoles > 0f)
             sole = Quaternion.Slerp(sole, root.rotation * Quaternion.Euler(-90f, 0f, 0f), kickSoles);
-        Solve(point, sole);
+        // Keep the limiter through brief losses of ground contact and landing.
+        Solve(point, sole, attackBlend < 0.05f, air, dt);
     }
 
-    private void Solve(Vector3 foot, Quaternion rotation)
+    private void Solve(Vector3 foot, Quaternion rotation, bool locomotion, float air, float dt)
     {
         Vector3 reach = hip.parent.InverseTransformPoint(foot) - hip.localPosition;
         Vector3 axis = reach.normalized;
         if (axis.sqrMagnitude < 0.5f)
             axis = Vector3.down;
         float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(thigh - shin) + 0.002f, thigh + shin - 0.004f);
+        // A turn can briefly remove the stride weight. Near full extension a tiny
+        // change in ankle distance then moves the knee through a large angle.
+        // Limit flexion after terrain correction, preserving the target direction.
+        float squaredLengths = thigh * thigh + shin * shin;
+        float twiceProduct = 2f * thigh * shin;
+        float cosine = (distance * distance - squaredLengths) / twiceProduct;
+        float flexion = Mathf.Acos(Mathf.Clamp(cosine, -1f, 1f));
+        if (locomotion)
+        {
+            float maxFlexion = Mathf.Lerp(58f, 80f, air);
+            flexion = Mathf.Clamp(flexion, 23f * Mathf.Deg2Rad, maxFlexion * Mathf.Deg2Rad);
+            if (lastFlexion >= 0f)
+                flexion = Mathf.MoveTowards(lastFlexion, flexion, 185f * Mathf.Deg2Rad * dt);
+            distance = Mathf.Sqrt(squaredLengths + twiceProduct * Mathf.Cos(flexion));
+        }
+        lastFlexion = flexion;
         float along = (thigh * thigh + distance * distance - shin * shin) / (2f * distance);
         float bend = Mathf.Sqrt(Mathf.Max(0f, thigh * thigh - along * along));
         Vector3 right = hip.parent.InverseTransformDirection(root.right).normalized;

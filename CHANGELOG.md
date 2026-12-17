@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla keeps a slight bend in his knees when reversing direction or stepping over rocks. The legs now ease through changes in ground height, including short drops and landings.
+
 Godzilla now uses the game's survivor movement smoothing. Both legs, the hips and the footstep sounds follow a single walk cycle. The feet alternate half a cycle apart, and the stride shortens on slopes. This reduces sudden knee bends when walking, stopping and turning.
 
 The mesh bends more gradually at the knees. The chest, neck and arms follow each footfall with a slight delay. Melee hits, landings and atomic attacks carry through the knees and upper body. Damage, movement speed and attack timing are unchanged.
