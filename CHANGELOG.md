@@ -2,13 +2,9 @@
 
 ## Unreleased
 
-Godzilla takes shorter steps on steep slopes. The trailing foot now stays closer to the hip on descents, and the walk no longer shortens downhill foot placement twice.
+Godzilla now uses the game's survivor movement smoothing. Both legs, the hips and the footstep sounds follow a single walk cycle. The feet alternate half a cycle apart, and the stride shortens on slopes. This reduces sudden knee bends when walking, stopping and turning.
 
-Shortened the forward step and reduced foot lift. The leading leg now straightens before landing, and the mesh bends gradually across the knee to keep the thigh from pinching into the shin.
-
-A Blender-authored walk cycle lifts the hips as each foot passes and delays the chest, neck, and arms after each footfall. The terrain adjustment now checks both knees again after smoothing to prevent a previous step from forcing the next one into a deep crouch.
-
-Godzilla plants each foot through the weight transfer, swings the next foot outward, and turns his hips into each step. The shoulders and head settle after impact. Melee hits, landings, and atomic attacks now carry through the knees and upper body. Damage, movement speed, and attack timing are unchanged.
+The mesh bends more gradually at the knees. The chest, neck and arms follow each footfall with a slight delay. Melee hits, landings and atomic attacks carry through the knees and upper body. Damage, movement speed and attack timing are unchanged.
 
 ## Version 0.32.0
 
