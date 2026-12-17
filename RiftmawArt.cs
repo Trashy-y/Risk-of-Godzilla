@@ -1020,6 +1020,19 @@ public sealed class RiftmawRig : MonoBehaviour
                 air, tuck, leftFoot, leftToe, Body, kickSoles, attackBlend, dt);
             rightLeg.Animate(Mathf.Repeat(gait + 0.5f, 1f), direction, weight, hill, turn, grounded,
                 air, tuck * 0.8f, rightFoot, rightToe, Body, kickSoles, attackBlend, dt);
+            bool checkSoles = Body && grounded && !dying && attackBlend < 0.05f;
+            leftLeg.ClearTerrain(checkSoles, teleported, dt);
+            rightLeg.ClearTerrain(checkSoles, teleported, dt);
+            // Distribute a tall step across both hip joints. Keep the feet
+            // where the clearance pass put them as the torso follows the rise.
+            float rise = (leftLeg.Lift + rightLeg.Lift) * 0.5f;
+            if (rise > 0f)
+            {
+                Vector3 left = LeftHip.position, right = RightHip.position;
+                Torso.position += Vector3.up * (rise * transform.lossyScale.y);
+                LeftHip.position = left;
+                RightHip.position = right;
+            }
         }
         if (!fallen && Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
@@ -1355,9 +1368,15 @@ internal sealed class RiftmawLeg
     private Vector3 attackOffset;
     private float attackToe, groundDelta;
     private float lastFlexion = -1f;
+    private readonly Vector3 hipAnchor;
+    private readonly float heel, toeTip, soleDepth;
+    private float hipLift, solePitch;
+    private Vector3 previousToe;
+    private bool trackingToe;
     private Vector3 groundUp = Vector3.up;
 
     internal float Length => thigh + shin;
+    internal float Lift => hipLift;
 
     internal RiftmawLeg(Transform root, Transform hip, Transform knee, Transform ankle, Transform otherAnkle)
     {
@@ -1365,6 +1384,12 @@ internal sealed class RiftmawLeg
         this.hip = hip;
         this.knee = knee;
         this.ankle = ankle;
+        hipAnchor = hip.localPosition;
+        // The sculpt's ankles sit at different points along the feet.
+        bool left = root.InverseTransformPoint(ankle.position).x < 0f;
+        heel = left ? -0.10f : -0.15f;
+        toeTip = left ? 0.36f : 0.28f;
+        soleDepth = left ? 0.183f : 0.190f;
         // The sculpt stands mid-stride, so both feet share one neutral depth to keep the steps even.
         restHip = root.InverseTransformPoint(hip.position);
         restFoot = root.InverseTransformPoint(ankle.position);
@@ -1388,6 +1413,7 @@ internal sealed class RiftmawLeg
         float turn, bool grounded, float air, float tuck, Vector3 strikeOffset, float toe,
         CharacterBody body, float kickSoles, float attackBlend, float dt)
     {
+        hip.localPosition = hipAnchor;
         float angle = phase * (2f * Mathf.PI);
         float side = Mathf.Sign(restFoot.x);
         float sweep = Mathf.Cos(angle);
@@ -1441,6 +1467,69 @@ internal sealed class RiftmawLeg
             sole = Quaternion.Slerp(sole, root.rotation * Quaternion.Euler(-90f, 0f, 0f), kickSoles);
         // Keep the limiter through brief losses of ground contact and landing.
         Solve(point, sole, attackBlend < 0.05f, air, dt);
+    }
+
+    // Sample the final pose. The reach and bend limits can move the ankle away
+    // from its original target, especially on a ledge or during a reversal.
+    internal void ClearTerrain(bool enabled, bool teleported, float dt)
+    {
+        float scale = root.lossyScale.y;
+        Vector3 origin = ankle.position;
+        Quaternion sole = ankle.rotation;
+        Vector3 toe = origin + sole * (Vector3.forward * toeTip * scale);
+        float pitch = 0f, lift = 0f;
+        if (teleported)
+            hipLift = solePitch = 0f;
+        if (enabled)
+        {
+            float back = Mathf.Max(Probe(-0.07f, heel), Probe(0.07f, heel));
+            float front = Mathf.Max(Probe(-0.07f, toeTip), Probe(0.07f, toeTip));
+            // Look ahead only while the uncorrected toe advances. A planted
+            // foot or a teleport should not anticipate the next ledge.
+            if (trackingToe && !teleported)
+            {
+                float advance = Vector3.Dot(toe - previousToe, root.forward) / (dt * scale);
+                float ahead = Mathf.Clamp(advance * 0.055f, 0f, 0.24f);
+                if (ahead > 0.025f)
+                {
+                    float next = Mathf.Max(Probe(-0.07f, toeTip + ahead), Probe(0.07f, toeTip + ahead));
+                    front = Mathf.Max(front, next - 0.35f * ahead);
+                }
+            }
+            float middle = Mathf.Max(Probe(0f, 0f), Mathf.Max(Probe(-0.145f, 0.04f), Probe(0.145f, 0.04f)));
+            float ball = Mathf.Max(Probe(-0.115f, toeTip * 0.7f), Probe(0.115f, toeTip * 0.7f));
+            float depth = Mathf.Max(Mathf.Max(back, front), Mathf.Max(middle, ball));
+            if (depth > 0f)
+            {
+                pitch = Mathf.Clamp(Mathf.Atan2(back - front, toeTip - heel) * Mathf.Rad2Deg, -20f, 16f)
+                    * Mathf.Clamp01(depth / 0.055f);
+            }
+            solePitch = Mathf.MoveTowards(solePitch, pitch, 210f * dt);
+            float slope = Mathf.Sin(solePitch * Mathf.Deg2Rad);
+            lift = Mathf.Max(Mathf.Max(back + heel * slope, front + toeTip * slope),
+                Mathf.Max(middle, ball + toeTip * 0.7f * slope));
+            lift = Mathf.Clamp(lift + 0.008f, 0f, Length * 0.52f);
+        }
+        else
+            solePitch = Mathf.MoveTowards(solePitch, 0f, 210f * dt);
+        previousToe = toe;
+        trackingToe = enabled;
+
+        // Hike this side of the pelvis for the remaining clearance. Translating
+        // the whole chain preserves both bone lengths and the solved knee angle.
+        hipLift = Mathf.MoveTowards(hipLift, lift, (lift > hipLift ? 4.8f : 1.8f) * dt);
+        hip.position += Vector3.up * (hipLift * scale);
+        ankle.rotation = sole * Quaternion.Euler(solePitch, 0f, 0f);
+
+        float Probe(float x, float z)
+        {
+            Vector3 sample = origin + sole * (new Vector3(x, -soleDepth, z) * scale);
+            float range = Length * scale * 0.85f;
+            if (Physics.Raycast(sample + Vector3.up * range, Vector3.down, out var hit,
+                range * 2f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.42f)
+                return (hit.point.y - sample.y) / scale;
+            return 0f;
+        }
     }
 
     private void Solve(Vector3 foot, Quaternion rotation, bool locomotion, float air, float dt)

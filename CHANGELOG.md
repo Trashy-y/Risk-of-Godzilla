@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla checks the ground under each heel, sole and toe after the knees settle. His feet tilt and his hips rise over uneven rocks to reduce clipping while keeping the same limits on knee movement.
+
 Godzilla keeps a slight bend in his knees when reversing direction or stepping over rocks. The legs now ease through changes in ground height, including short drops and landings.
 
 Godzilla now uses the game's survivor movement smoothing. Both legs, the hips and the footstep sounds follow a single walk cycle. The feet alternate half a cycle apart, and the stride shortens on slopes. This reduces sudden knee bends when walking, stopping and turning.
