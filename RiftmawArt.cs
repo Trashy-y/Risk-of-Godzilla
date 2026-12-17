@@ -35,7 +35,6 @@ public sealed class RiftmawRig : MonoBehaviour
     private float landing;
     private float launch, landSink, landHead;
     internal const float WalkLead = 0.03f;
-    private const float WalkCrouch = 0.16f;
     private float contactAge = 1f, contactForce;
     private float hurt, hurtSnap, hurtLag, hurtFront, hurtSide, lastVitality = -1f;
     private const float RoarLength = 3f, FirstRoar = 7.5f;
@@ -420,7 +419,7 @@ public sealed class RiftmawRig : MonoBehaviour
         // Limit the stance sweep to the leg's reach. At walk speed the feet
         // share the load for 6% of the cycle, split between the two landings.
         float duty = Mathf.Lerp(0.53f, 0.46f, run);
-        float sweepLength = Mathf.Lerp(0.48f, 1.45f, stride) * Mathf.Lerp(1f, 1.05f, run);
+        float sweepLength = Mathf.Lerp(0.48f, 1.40f, stride) * Mathf.Lerp(1f, 1.05f, run);
         float strideDistance = legLength * sweepLength / duty * Mathf.Lerp(1f, 0.45f, sidestep);
         if (stepping && !teleported)
         {
@@ -442,46 +441,35 @@ public sealed class RiftmawRig : MonoBehaviour
         float idle = Time.time * 1.18f;
         float breath = Mathf.Sin(idle);
 
-        // The left foot lands at gait 0 and the right at gait 0.5. `support` peaks while the body passes
-        // over the left foot (+1) and the right foot (-1), and `hips` peaks as each leg reaches forward to land.
-        // Shift onto the incoming leg before the trailing toes release.
-        float weightShift = Mathf.Cos(cycle - Mathf.PI * duty + 0.26f);
-        float support = weightShift * (1.32f - 0.32f * weightShift * weightShift) * gaitWeight;
-        float hips = Mathf.Cos(cycle) * gaitWeight;
+        // Blender supplies the weight transfer. Distance advances the curves
+        // so the shoulders keep their timing relative to the planted foot.
+        var pose = WalkPose.Sample(gait);
+        float support = pose.Shift * gaitWeight;
         float loadStep = Mathf.Repeat(gait * 2f, 1f);
-        // Weight drops onto each landing foot and is slowly hauled back up over it. The drop takes a few frames
-        // even at full pace so it reads as weight rather than a hitch.
         float compression = Pulse(loadStep, 0.21f, 0.83f) * gaitWeight;
-        // The body rides highest over the planted foot at mid-stance and is back down before the trailing
-        // foot is stretched furthest behind, so that foot stays in reach until its turn to lift.
-        float vault = Pulse(loadStep - 0.1f, 0.3f, 0.6f) * gaitWeight * 0.6f;
         float legScale = leftLeg.Length;
-        // The legs stand nearly straight at rest, which leaves almost no reach in front of or behind the
-        // hip. Walking sinks into bent knees: a heavier stance, and room for the long stride.
-        float height = legScale * (-WalkCrouch * gaitWeight - 0.04f * run * gaitWeight - 0.076f * compression + 0.018f * vault)
-            + breath * 0.014f - 0.045f * impactDip;
-        float travel = (WalkLead + 0.03f * run) * gaitWeight - 0.02f * compression;
-        // The whole mass rolls from one foot to the other.
-        float lateral = -0.115f * support * (1f - 0.35f * run);
-        // The whole body joins the walk: the pelvis swings with each leg, the chest twists back against it,
-        // and the head counters the chest so the gaze stays steady while the shoulders roll underneath.
+        // The keyed sink already includes the footfall. Keep the extra dip for landings.
+        float height = -legScale * (pose.Sink + 0.035f * run) * gaitWeight
+            + breath * 0.014f - 0.045f * impactDip * (1f - gaitWeight);
+        float travel = (WalkLead + 0.03f * run) * gaitWeight;
+        float lateral = -0.09f * support * (1f - 0.35f * run);
         float body = 1f - 0.8f * attackBlend;
-        // Advance the leading socket with its foot. Reverse the twist for backpedalling.
         float forwardTravel = speed > 0.05f ? Vector3.Dot(move / speed, transform.forward) : 0f;
-        float pelvisYaw = 18f * hips * body * forwardTravel;
-        float pelvisRoll = -3.5f * support;
-        float chestSway = Mathf.Cos(cycle - 0.48f) * gaitWeight * body;
-        // A sprint is a charge: the chest drives forward over the feet and the head comes down level with it.
-        var torso = new Vector3((4f + 13f * run) * stride + 2.5f * compression + 3.5f * impactDip,
-            -7.5f * chestSway - turn * 9f, -5f * support * body - turn * 6f);
-        var head = new Vector3(-(5f + 8f * run) * stride + breath * 1.2f - 2.4f * compression
-                + 1.6f * vault - 2.6f * impactDip + 4.6f * neckSettle + 1.4f * Pulse(loadStep - 0.10f, 0.26f, 0.72f) * gaitWeight * body,
-            6f * chestSway + turn * 8f, 3.6f * support * body);
+        float pelvisYaw = pose.Yaw * gaitWeight * body * forwardTravel;
+        float pelvisRoll = -0.6f * support;
+        float chestYaw = pose.Chest * gaitWeight * body;
+        // Let the shoulders carry through contact while the head steadies the gaze.
+        float shoulderRoll = Mathf.Sin(cycle - 0.42f) * gaitWeight * body;
+        var torso = new Vector3((4f + 13f * run) * stride + pose.Pitch * gaitWeight + 2f * impactDip,
+            chestYaw - turn * 9f, -5f * shoulderRoll - turn * 6f);
+        var head = new Vector3(-(4f + 8f * run) * stride + breath * 1.2f
+                + (pose.Neck - 0.78f * pose.Pitch) * gaitWeight - 2f * impactDip + 3f * neckSettle,
+            -0.8f * chestYaw + turn * 8f, 3.6f * shoulderRoll);
 
         // The small arms swing against the legs and trail the shoulders, with the elbows trailing further
         // and the forearms bouncing a beat after each footfall.
-        float armSwing = Mathf.Cos(cycle - 0.6f) * gaitWeight * body;
-        float elbowSwing = Mathf.Cos(cycle - 1.2f) * gaitWeight * body;
+        float armSwing = Mathf.Cos(cycle - 0.94f) * gaitWeight * body;
+        float elbowSwing = Mathf.Cos(cycle - 1.42f) * gaitWeight * body;
         float armBounce = Pulse(loadStep - 0.1f, 0.25f, 0.6f) * gaitWeight * body;
         var leftArm = new Vector3(7f * stride + 6f * armSwing + 4f * armBounce, 3f * armSwing,
             -4f * stride - 3f * compression + 5f * support * body);
@@ -1049,8 +1037,23 @@ public sealed class RiftmawRig : MonoBehaviour
             // Sink quickly but rise slowly: on a slope the downhill foot needs the drop every step, so the hips
             // settle into a steady lower stance instead of plunging and springing back with each stride.
             dropTarget = Mathf.MoveTowards(dropTarget, overreach,
-                (overreach > dropTarget ? 3.5f : stepping ? 0.45f : 2f) * legLength * dt);
+                (overreach > dropTarget ? 3.5f : stepping ? 1.2f : 2f) * legLength * dt);
             reachDrop = Mathf.SmoothDamp(reachDrop, dropTarget, ref reachDropSpeed, 0.07f, Mathf.Infinity, dt);
+        }
+        // The spring remembers a downhill step even after the other leg has
+        // taken the load. Recheck both current goals after smoothing. Keep the
+        // supporting knee above ~105 degrees and leave more room for swing.
+        if (grounded && stepping && !fallen && action == KaijuAction.Idle && landSink < 0.05f)
+        {
+            float room = Mathf.Min(leftLeg.WalkRoom(), rightLeg.WalkRoom());
+            if (reachDrop > room)
+            {
+                reachDrop = Mathf.Max(0f, room);
+                reachDropSpeed = Mathf.Min(reachDropSpeed, 0f);
+                dropTarget = Mathf.Min(dropTarget, reachDrop);
+                // On a high step the keyed pelvis itself may be too low.
+                Torso.position += Vector3.up * Mathf.Clamp(-room, 0f, 0.16f * legLength);
+            }
         }
         // Once he is going over, the legs stop planting and ride along with the falling body.
         Torso.position += (fallen ? -transform.up : Vector3.down) * reachDrop;
@@ -1504,7 +1507,7 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.52f, 1f, swingTime);
                 float lower = drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.035f, 0.145f, stride) * Length * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.035f, 0.108f, stride) * Length * scale;
                 swingLift = lift;
                 float arc = 4f * sweep * (1f - sweep);
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift
@@ -1605,12 +1608,12 @@ internal sealed class RiftmawLeg
     {
         float scale = root.lossyScale.y;
         Vector3 trail = goal - hip.position;
-        float trailReach = 0.94f * Length * scale;
+        float trailReach = 0.98f * Length * scale;
         if (wasSwinging && wasGrounded && Vector3.Dot(trail, trailDirection) < 0f && trail.magnitude > trailReach)
             goal = hip.position + trail.normalized * trailReach;
         if (swingLift <= 0f)
             return;
-        float shortest = 0.78f * Length * scale;
+        float shortest = 0.81f * Length * scale;
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         if (horizontal >= shortest)
@@ -1618,7 +1621,7 @@ internal sealed class RiftmawLeg
         float floor = Mathf.Sqrt(shortest * shortest - horizontal * horizontal);
         // Never down through the ground it is passing over, which a slope rising under the foot would allow.
         // Preserve clearance even when the hips dip on the opposite step.
-        float clearance = 0.65f * swingLift;
+        float clearance = 0.50f * swingLift;
         goal.y = Mathf.Max(goal.y - Mathf.Clamp(floor + reach.y, 0f, swingLift - clearance),
             Mathf.Min(goal.y, swingFloor + clearance));
     }
@@ -1628,12 +1631,18 @@ internal sealed class RiftmawLeg
     {
         if (wasSwinging || !wasGrounded)
             return float.PositiveInfinity;
-        float scale = root.lossyScale.y;
-        float shortest = 0.8f * Length * scale;
+        return Mathf.Max(0f, DropRoom(0.84f));
+    }
+
+    internal float WalkRoom() => DropRoom(wasSwinging ? 0.765f : 0.8f);
+
+    private float DropRoom(float fraction)
+    {
+        float shortest = fraction * Length * root.lossyScale.y;
         Vector3 reach = goal - hip.position;
         float horizontal = new Vector2(reach.x, reach.z).magnitude;
         float floor = horizontal < shortest ? Mathf.Sqrt(shortest * shortest - horizontal * horizontal) : 0f;
-        return Mathf.Max(0f, -reach.y - floor);
+        return -reach.y - floor;
     }
 
     internal void Solve() => Solve(goal, goalRotation);

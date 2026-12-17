@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A Blender-authored walk cycle lifts the hips as each foot passes and delays the chest, neck, and arms after each footfall. The terrain adjustment now checks both knees again after smoothing to prevent a previous step from forcing the next one into a deep crouch.
+
 Godzilla plants each foot through the weight transfer, swings the next foot outward, and turns his hips into each step. The shoulders and head settle after impact. Melee hits, landings, and atomic attacks now carry through the knees and upper body. Damage, movement speed, and attack timing are unchanged.
 
 ## Version 0.32.0
