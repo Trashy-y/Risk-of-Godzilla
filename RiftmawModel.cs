@@ -181,6 +181,49 @@ internal static class RiftmawModel
         jointParents = parents;
     }
 
+    // Spread the hinge across the thick knee. Preserve the total leg
+    // influence at the belly and ankle, and leave unrelated vertices untouched.
+    private static void SoftenKnees(Vector3[] source, BoneWeight[] weights)
+    {
+        var indices = new int[4];
+        var values = new float[4];
+        for (int i = 0; i < source.Length; i++)
+        {
+            float z = source[i].z;
+            if (z <= -43f || z >= -27f) continue;
+            var w = weights[i];
+            int thigh = source[i].x < 0.3f ? 6 : 7;
+            int shin = thigh + 6;
+            indices[0] = w.boneIndex0; indices[1] = w.boneIndex1;
+            indices[2] = w.boneIndex2; indices[3] = w.boneIndex3;
+            values[0] = w.weight0; values[1] = w.weight1;
+            values[2] = w.weight2; values[3] = w.weight3;
+            int upper = -1, lower = -1, free = -1;
+            for (int j = 0; j < 4; j++)
+            {
+                if (values[j] == 0f) free = j;
+                else if (indices[j] == thigh) upper = j;
+                else if (indices[j] == shin) lower = j;
+            }
+            if (upper < 0 && lower < 0) continue;
+            if (upper < 0) upper = free;
+            if (lower < 0) lower = free;
+            if (upper < 0 || lower < 0) continue;
+            float total = values[upper] + values[lower];
+            float bend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-27f, -43f, z));
+            indices[upper] = thigh; indices[lower] = shin;
+            values[upper] = total * (1f - bend);
+            values[lower] = total * bend;
+            System.Array.Sort(values, indices);
+            weights[i] = new BoneWeight
+            {
+                boneIndex0 = indices[3], boneIndex1 = indices[2],
+                boneIndex2 = indices[1], boneIndex3 = indices[0],
+                weight0 = values[3], weight1 = values[2], weight2 = values[1], weight3 = values[0]
+            };
+        }
+    }
+
     private static void BuildAssets(Transform[] bones, Transform root)
     {
         using var reader = OpenModel();
@@ -210,6 +253,7 @@ internal static class RiftmawModel
             reader.BaseStream.Seek(3, SeekOrigin.Current);
         }
 
+        SoftenKnees(source, weights);
         var body = ReadIndices(header.hideIndices);
         var fins = ReadIndices(header.plateIndices);
         var bindPoses = new Matrix4x4[bones.Length];

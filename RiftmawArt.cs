@@ -419,7 +419,7 @@ public sealed class RiftmawRig : MonoBehaviour
         // Limit the stance sweep to the leg's reach. At walk speed the feet
         // share the load for 6% of the cycle, split between the two landings.
         float duty = Mathf.Lerp(0.53f, 0.46f, run);
-        float sweepLength = Mathf.Lerp(0.48f, 1.40f, stride) * Mathf.Lerp(1f, 1.05f, run);
+        float sweepLength = Mathf.Lerp(0.48f, 1.30f, stride) * Mathf.Lerp(1f, 1.05f, run);
         float strideDistance = legLength * sweepLength / duty * Mathf.Lerp(1f, 0.45f, sidestep);
         if (stepping && !teleported)
         {
@@ -1041,10 +1041,11 @@ public sealed class RiftmawRig : MonoBehaviour
             reachDrop = Mathf.SmoothDamp(reachDrop, dropTarget, ref reachDropSpeed, 0.07f, Mathf.Infinity, dt);
         }
         // The spring remembers a downhill step even after the other leg has
-        // taken the load. Recheck both current goals after smoothing. Keep the
-        // supporting knee above ~105 degrees and leave more room for swing.
+        // taken the load. Check the leading thigh as well as the knee angle.
         if (grounded && stepping && !fallen && action == KaijuAction.Idle && landSink < 0.05f)
         {
+            leftLeg.LimitLead();
+            rightLeg.LimitLead();
             float room = Mathf.Min(leftLeg.WalkRoom(), rightLeg.WalkRoom());
             if (reachDrop > room)
             {
@@ -1052,7 +1053,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 reachDropSpeed = Mathf.Min(reachDropSpeed, 0f);
                 dropTarget = Mathf.Min(dropTarget, reachDrop);
                 // On a high step the keyed pelvis itself may be too low.
-                Torso.position += Vector3.up * Mathf.Clamp(-room, 0f, 0.16f * legLength);
+                Torso.position += Vector3.up * Mathf.Clamp(-room, 0f, 0.24f * legLength);
             }
         }
         // Once he is going over, the legs stop planting and ride along with the falling body.
@@ -1478,7 +1479,7 @@ internal sealed class RiftmawLeg
                     Vector3 turnLead = Vector3.ProjectOnPlane(rotation * restFoot - root.rotation * restFoot, Vector3.up);
                     // Land well ahead of where the hip will be at touchdown, so most of the stance is spent
                     // reaching forward under the body instead of trailing a straight leg behind it.
-                    Vector3 lead = strideVector * ((1f - phase) + 0.5f * duty);
+                    Vector3 lead = strideVector * ((1f - phase) + 0.46f * duty);
                     // Sideways steps keep each foot on its own side of the body.
                     // The rest pose stands the foot a little behind the hip; centre the stride on the hip itself
                     // so the sweep is split evenly in front and behind instead of running out of reach behind.
@@ -1507,7 +1508,7 @@ internal sealed class RiftmawLeg
                 // Hold the foot high, then drop it with accelerating weight into the stomp.
                 float drop = Mathf.InverseLerp(0.52f, 1f, swingTime);
                 float lower = drop * drop;
-                float lift = rise * (1f - lower) * Mathf.Lerp(0.035f, 0.108f, stride) * Length * scale;
+                float lift = rise * (1f - lower) * Mathf.Lerp(0.035f, 0.082f, stride) * Length * scale;
                 swingLift = lift;
                 float arc = 4f * sweep * (1f - sweep);
                 target = Vector3.Lerp(swingStart, touchdown, sweep) + Vector3.up * lift
@@ -1634,7 +1635,28 @@ internal sealed class RiftmawLeg
         return Mathf.Max(0f, DropRoom(0.84f));
     }
 
-    internal float WalkRoom() => DropRoom(wasSwinging ? 0.765f : 0.8f);
+    // Limit the ankle relative to its own moving hip. A late change of
+    // direction or a high step can otherwise put the thigh almost horizontal.
+    internal void LimitLead()
+    {
+        float length = root.lossyScale.y * Length;
+        float lead = Vector3.Dot(goal - hip.position, root.forward) / length;
+        if (lead > 0.40f)
+        {
+            float excess = lead - 0.40f;
+            float limited = 0.40f + 0.08f * excess / (0.08f + excess);
+            goal -= root.forward * ((lead - limited) * length);
+        }
+    }
+
+    internal float WalkRoom()
+    {
+        float lead = Vector3.Dot(goal - hip.position, root.forward) / (Length * root.lossyScale.y);
+        // Near extension at heel strike, more flex as the ankle passes underneath.
+        float straightening = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.04f, 0.44f, lead));
+        float minimum = Mathf.Lerp(0.89f, 0.91f, bearing);
+        return DropRoom(Mathf.Lerp(minimum, 0.963f, straightening));
+    }
 
     private float DropRoom(float fraction)
     {

@@ -88,19 +88,41 @@ for frame in range(1,26):
         return Quaternion(axis, math.radians(angle))
     twist = rotation((0,0,1), yaw)
     upper = rotation((0,0,1), chest) @ rotation((1,0,0), -4-pitch)
-    spine = pelvis+twist @ (joints[18]-joints[0])
-    head = spine+upper @ (joints[1]-joints[18])
-    for obj, pos in zip(markers,(pelvis,spine,head)):
-        place(obj,frame,pos)
+    # Check the two ankle targets together before placing the pelvis.
+    targets = []
+    raise_by = 0.0
     for side, i in enumerate([6,7]):
         phase = ((frame-1)/24+side*.5)%1
         hip = pelvis+twist @ (joints[i]-joints[0])
         ankle = joints[i+8].copy()
         u = max(0,(phase-.53)/.47)
         sweep = u*u*(3-2*u)
-        ankle.y = joints[i].y-.03+leg*1.40/.53*(phase-.265-sweep)
-        ankle.z += leg*.108*math.sin(math.pi*u)
+        ankle.y = joints[i].y-.03+leg*1.30/.53*(phase-.46*.53-sweep)
+        ankle.z += lengths[side]*.082*math.sin(math.pi*u)
+        lead = (hip.y-ankle.y)/lengths[side]
+        if lead > .40:
+            lead = .40+.08*(lead-.40)/(.08+lead-.40)
+            ankle.y = hip.y-lead*lengths[side]
+        t = min(1,max(0,(lead-.04)/.4))
+        minimum = .89 if u > 0 else .91
+        radius = lengths[side]*(minimum+(.963-minimum)*t*t*(3-2*t))
+        offset = ankle-hip
+        rise = math.sqrt(max(0,radius**2-offset.x**2-offset.y**2))+offset.z
+        raise_by = max(raise_by, rise)
+        targets.append(ankle)
+    pelvis.z += min(raise_by, .24*leg)
+    spine = pelvis+twist @ (joints[18]-joints[0])
+    head = spine+upper @ (joints[1]-joints[18])
+    for obj, pos in zip(markers,(pelvis,spine,head)):
+        place(obj,frame,pos)
+    for side, i in enumerate([6,7]):
+        hip = pelvis+twist @ (joints[i]-joints[0])
+        ankle = targets[side]
         axis = ankle-hip
+        # Match the runtime two-bone limit on the trailing foot.
+        if axis.length > lengths[side]-.004:
+            axis.length = lengths[side]-.004
+            ankle = hip+axis
         reach.append(axis.length/lengths[side])
         a = (joints[i+6]-joints[i]).length
         b = lengths[side]-a
