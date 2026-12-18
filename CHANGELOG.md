@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla’s tail follows the slope behind him and drapes over ledges. The thick base carries the weight while the tip trails through turns. Tail Sweep lifts the tail away from the terrain before it settles again.
+
 Godzilla takes slower, longer steps on level ground at the same movement speed. His hips settle after each foot lands, his arms follow the impact, and his shoulders sway less as he leans into the next step.
 
 Godzilla shortens his step when a tall rock blocks his foot. His toes adjust to the surface after the ankle tilts, and his supporting foot settles into small gaps at the crest. These adjustments preserve the knee bend.

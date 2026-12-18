@@ -1044,7 +1044,7 @@ public sealed class RiftmawRig : MonoBehaviour
         if (!fallen && Body && action != KaijuAction.Stomp && stride > 0.28f && (leftContact || rightContact))
             Footfall(leftContact ? LeftAnkle.position : RightAnkle.position, stride);
 
-        AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, move, grounded, teleported, position);
+        AnimateTail(dt, phase, cycle, ignition, tailCounter, tailLift, move, grounded, teleported, position, yaw);
         if (Body)
         {
             trails ??= new RiftmawTrails(this);
@@ -1184,7 +1184,7 @@ public sealed class RiftmawRig : MonoBehaviour
     }
 
     private void AnimateTail(float dt, float phase, float cycle, float ignition, float counter, float lift,
-        Vector3 movement, bool grounded, bool teleported, Vector3 position)
+        Vector3 movement, bool grounded, bool teleported, Vector3 position, float yawDelta)
     {
         if (action == KaijuAction.Tail)
         {
@@ -1208,6 +1208,7 @@ public sealed class RiftmawRig : MonoBehaviour
         float step = dt / substeps;
         float swayLead = 0f;
         float kick = reset ? 0f : tailKick;
+        float turnAhead = Mathf.Clamp(yawDelta * 0.105f / dt, -55f, 55f);
         tailKick = 0f;
         for (int i = 0; i < Tail.Length; i++)
         {
@@ -1271,29 +1272,77 @@ public sealed class RiftmawRig : MonoBehaviour
             Vector3 strikeDirection = Quaternion.AngleAxis(tailYaw[i], Vector3.up) * back;
             Vector3 direction = Vector3.Slerp(trail, strikeDirection, sweepWeight);
             float length = tailLengths[i] * scale;
-            Vector3 next = pivot + direction * length;
-            // The tail curves down from the hips and lies flat along the ground for the rest of its length;
-            // only the raised base bobs with the steps, so nothing humps up in the middle.
+            // Taper from the heavy base to the tip. Measure support relative to
+            // this link, so a ledge never substitutes the player's floor height.
             float onGround = Ease(0f, 0.62f, distance);
             float clearance = Mathf.Lerp(0.43f, 0.04f, onGround);
+            float radius = Mathf.Lerp(0.26f, 0.031f, onGround) * scale;
             clearance += Mathf.Lerp(0.10f, 0.62f, distance) * fling * sweepWeight;
             clearance += (0.013f * lift - 0.045f * ignition) * distance + 0.03f * bob * (1f - onGround);
-            float ground = position.y;
-            if (grounded && Body && distance >= 0.12f &&
-                Physics.Raycast(next + Vector3.up * 1.65f, Vector3.down, out var hit, 3.4f,
-                    LayerIndex.world.mask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.5f)
+            float oldPitch = tailPitch[i];
+            float previous = i == 0 ? -16f : tailPitch[i - 1];
+            float hang = Mathf.Max(-72f, previous - Mathf.Lerp(14f, 24f, distance));
+            float freePitch = Mathf.Asin(Mathf.Clamp((position.y + clearance * scale - pivot.y) / length,
+                -0.54f, 0.52f)) * Mathf.Rad2Deg;
+            float pitch = freePitch;
+            float floorPitch = -80f;
+            bool follow = grounded && Body;
+            float probeHeight = length + radius + 0.25f * scale;
+            bool Support(float reach, out RaycastHit hit) =>
+                Physics.Raycast(pivot + direction * reach + Vector3.up * probeHeight, Vector3.down,
+                    out hit, probeHeight + 1.5f * length + scale * (1f - onGround), LayerIndex.world.mask,
+                    QueryTriggerInteraction.Ignore) && hit.normal.y > 0.38f;
+            // Intersect the link's arc with the local tangent plane. Using the
+            // height directly makes the tip oscillate as its reach shortens.
+            float SurfaceAngle(RaycastHit h, float reach, float offset)
             {
-                ground = hit.point.y;
-                if (i == Tail.Length - 1)
-                    tipGround = ground;
+                float grade = -Vector3.Dot(direction, h.normal) / h.normal.y;
+                float slope = Mathf.Atan(grade);
+                float rise = h.point.y - pivot.y - grade * reach + offset;
+                float angle = slope + Mathf.Asin(Mathf.Clamp(rise * Mathf.Cos(slope) / length, -1f, 1f));
+                return Mathf.Clamp(angle * Mathf.Rad2Deg, -72f, 70f);
             }
-            float elevation = ground + clearance * scale - pivot.y;
-            float pitch = Mathf.Asin(Mathf.Clamp(elevation / length, -0.54f, 0.52f)) * Mathf.Rad2Deg;
+            if (follow)
+            {
+                float reach = length * Mathf.Cos((reset ? previous : tailPitch[i]) * Mathf.Deg2Rad);
+                float drag = hang;
+                if (Support(reach, out var hit))
+                {
+                    float slopePadding = radius * (1f / Mathf.Max(0.7f, hit.normal.y) - 1f);
+                    drag = SurfaceAngle(hit, reach, clearance * scale + slopePadding);
+                    floorPitch = SurfaceAngle(hit, reach, radius + slopePadding);
+                    // Let the thick base descend gradually along the slope.
+                    // The last links are free to drape over a sharp drop.
+                    float slope = Mathf.Atan(-Vector3.Dot(direction, hit.normal) / hit.normal.y) * Mathf.Rad2Deg;
+                    drag = Mathf.Max(drag, Mathf.Lerp(slope - 27f, -72f, onGround));
+                }
+                // Spread bends over adjacent links. A swipe releases the
+                // downward pull, but still respects the surface underneath.
+                float bend = Mathf.Lerp(31f, 19f, distance);
+                drag = Mathf.Clamp(drag, previous - bend, previous + bend);
+                // During a fast reversal the base sweeps uphill before the
+                // spring can respond. Check the approaching arc and lift the
+                // heavy links early so the tip needn't whip out of the rock.
+                if (!reset && distance < 0.5f && Mathf.Abs(turnAhead) > 8f && sweepWeight < 0.05f)
+                {
+                    Vector3 arm = Vector3.ProjectOnPlane(pivot + direction * reach - position, Vector3.up);
+                    Vector3 ahead = position + Quaternion.AngleAxis(turnAhead, Vector3.up) * arm;
+                    ahead.y = pivot.y + probeHeight + length;
+                    if (Physics.Raycast(ahead, Vector3.down, out var upcoming, probeHeight + 3f * length,
+                        LayerIndex.world.mask, QueryTriggerInteraction.Ignore) && upcoming.normal.y > 0.45f)
+                    {
+                        float rise = upcoming.point.y + radius - pivot.y;
+                        float lead = Mathf.Asin(Mathf.Clamp(rise / length, -1f, 1f)) * Mathf.Rad2Deg;
+                        float anticipation = Ease(8f, 34f, Mathf.Abs(turnAhead)) * (1f - onGround);
+                        floorPitch = Mathf.Max(floorPitch, Mathf.Lerp(drag,
+                            Mathf.Clamp(lead, drag, Mathf.Max(drag, previous + bend)), anticipation));
+                    }
+                }
+                pitch = Mathf.Lerp(drag, Mathf.Max(freePitch, drag), sweepWeight);
+            }
             pitch = Mathf.Lerp(pitch, -18f * (1f - distance) + 4f * wave, air);
             // The pitch settles on a heavy, critically damped spring so the tail never bounces off the ground;
             // a landing just slaps it down. The ground stops it from sinking in.
-            float floorPitch = Mathf.Asin(Mathf.Clamp((ground + 0.02f * scale - pivot.y) / length, -0.9f, 0.9f))
-                * Mathf.Rad2Deg;
             if (reset)
             {
                 tailPitch[i] = pitch;
@@ -1302,7 +1351,7 @@ public sealed class RiftmawRig : MonoBehaviour
             else
             {
                 tailPitchVelocity[i] += kick * -90f * (1f - air);
-                float pitchFrequency = Mathf.Lerp(16f, 10f, distance);
+                float pitchFrequency = Mathf.Lerp(21f, 13f, distance);
                 const float pitchDamping = 1f;
                 for (int s = 0; s < substeps; s++)
                 {
@@ -1310,11 +1359,30 @@ public sealed class RiftmawRig : MonoBehaviour
                         - 2f * pitchDamping * pitchFrequency * tailPitchVelocity[i]) * step;
                     tailPitch[i] += tailPitchVelocity[i] * step;
                 }
-                if (grounded && tailPitch[i] < floorPitch)
+            }
+            if (follow)
+            {
+                // Pitch shortens the horizontal reach, especially on a descent.
+                // Recheck at that footprint before committing the fixed-length link.
+                float reach = length * Mathf.Cos(tailPitch[i] * Mathf.Deg2Rad);
+                if (Support(reach, out var contact))
+                {
+                    floorPitch = Mathf.Max(floorPitch, SurfaceAngle(contact, reach, radius / Mathf.Max(0.7f, contact.normal.y)));
+                    if (i == Tail.Length - 1) tipGround = contact.point.y;
+                }
+                if (tailPitch[i] < floorPitch)
                 {
                     tailPitch[i] = floorPitch;
                     tailPitchVelocity[i] = Mathf.Max(tailPitchVelocity[i], 0f);
                 }
+                // A rock crossing the chain during a turn can otherwise flip
+                // a single joint from hanging down to pointing straight up.
+                float limit = Mathf.Lerp(37f, 26f, distance);
+                float target = Mathf.Clamp(tailPitch[i], previous - limit, previous + limit);
+                if (!reset)
+                    target = Mathf.MoveTowards(oldPitch, target, Mathf.Lerp(275f, 390f, distance) * dt);
+                if (target != tailPitch[i]) tailPitchVelocity[i] = 0f;
+                tailPitch[i] = target;
             }
             direction = Quaternion.AngleAxis(tailPitch[i], Vector3.Cross(direction, Vector3.up)) * direction;
             tailPivots[i] = pivot;
