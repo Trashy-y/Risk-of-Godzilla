@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The shorter dorsal fins where the back meets the tail now carry the surrounding plate color and glow on all three skins.
+Six short dorsal spikes now stand out where the back meets the tail. Their tips taper toward the tail and carry the surrounding plate color and glow on all three skins.
 
 Godzilla’s tail follows the slope behind him and drapes over ledges. The thick base carries the weight while the tip trails through turns. Tail Sweep lifts the tail away from the terrain before it settles again.
 

@@ -260,6 +260,31 @@ internal static class RiftmawModel
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
 
+        var weldedToHide = new bool[positions.Length];
+        foreach (int vertex in body)
+            weldedToHide[vertex] = true;
+        // Raise the existing points before computing normals and skin variants.
+        // Keep the original sculpt coordinates for paint, joint weights and seams.
+        for (int i = 0; i < positions.Length; i++)
+        {
+            Vector3 p = source[i];
+            if (weldedToHide[i] || p.y < 29f || p.y > 49f || p.z < -38f || p.z > -14f)
+                continue;
+
+            // Project onto the diagonal where the back turns into the tail.
+            float along = 0.545f * (p.y - 40f) - 0.839f * (p.z + 30f);
+            float height = 0.839f * (p.y - 40f) + 0.545f * (p.z + 30f);
+            float midline = 0.9f + 0.2f * Mathf.Max(0f, p.y - 40f);
+            float taper = Smooth(-3.8f, 3f, height) * (1f - Smooth(0.35f, 2.8f, Mathf.Abs(p.x - midline)));
+            // Follow individual peaks, leaving the notches between plates intact.
+            float lift = Peak(along, -10.6f, 2.9f) * 2.7f + Peak(along, -5f, 2.9f) * 3.6f
+                + Peak(along, -1.4f, 2f) * 2.5f + Peak(along, 2.35f, 2.1f) * 2.2f
+                + Peak(along, 6f, 1.7f) * 1.45f + Peak(along, 7.6f, 1.4f) * 0.85f;
+            positions[i] += new Vector3(0f, 0.545f, -0.839f) * (lift * taper * Scale);
+        }
+        static float Peak(float along, float center, float radius) =>
+            1f - Smooth(0f, radius, Mathf.Abs(along - center));
+
         Vector3[] normals = ConnectedNormals(positions);
         Vector2[] paint = RiftmawSculpt.PaintCoordinates(source, positions, normals, body, fins, pigments);
         var hideIndices = new List<int>(body.Count);
@@ -299,9 +324,6 @@ internal static class RiftmawModel
         evolvedPlates = new Mesh[DorsalBands];
         var largePlates = (Vector3[])positions.Clone();
         var evolvedPositions = (Vector3[])positions.Clone();
-        var weldedToHide = new bool[positions.Length];
-        foreach (int vertex in body)
-            weldedToHide[vertex] = true;
         for (int i = 0; i < largePlates.Length; i++)
         {
             Vector3 point = source[i];
