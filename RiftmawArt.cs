@@ -607,7 +607,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 float shakeWeight = Pulse(phase - contact, 0.05f, 0.26f);
                 float shake = Mathf.Sin((phase - contact) * 58f) * shakeWeight;
                 float mouthOpen = Ease(0.10f, 0.33f, phase) * (1f - Ease(contact - 0.04f, contact, phase));
-                torso += new Vector3(-14f * rear + 27f * lunge - 9f * tear, 7f * shake, -3f * rear + 4f * shake);
+                torso += new Vector3(8f * rear + 27f * lunge - 9f * tear, 7f * shake, -3f * rear + 4f * shake);
                 head += new Vector3(-13f * rear - 9f * lunge - 7f * tear, -0.85f * torso.y + 15f * shake,
                     -0.6f * torso.z + 7f * shake);
                 head.x -= biteLift * Mathf.Max(10f * rear, 33f * lunge);
@@ -707,7 +707,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 kickSoles = sail;
                 pelvisPitch = 0.36f + 0.58f * sail + 0.4f * flop;
                 height += -0.22f * crouch + 0.10f * sail - 0.42f * flop;
-                travel += 0.10f * crouch - 0.30f * sail - 0.22f * flop + 0.12f * sitUp;
+                travel += -0.12f * crouch - 0.30f * sail - 0.22f * flop + 0.12f * sitUp;
                 torso += new Vector3(19f * crouch - 88f * sail - 46f * flop + 30f * sitUp + 4f * flail,
                     0f, 7f * flail + 5f * flop * wobble * (1f - Ease(hit + 0.05f, 0.82f, phase)));
                 // The head stays craned forward at the target however far back the body tips.
@@ -803,8 +803,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 rightArm += new Vector3(22f * brace - 34f * gather + 13f * kick, 8f * brace, 14f * brace);
                 leftElbow -= 25f * brace + 23f * gather;
                 rightElbow -= 25f * brace + 23f * gather;
-                leftFoot = new Vector3(-0.08f * brace, 0f, 0.09f * brace);
-                rightFoot = new Vector3(0.08f * brace, 0f, -0.13f * brace);
+                leftFoot = new Vector3((skywardBreath ? -0.15f : -0.08f) * brace, 0f, 0.09f * brace);
+                rightFoot = new Vector3((skywardBreath ? 0.15f : 0.08f) * brace, 0f, -0.13f * brace);
                 leftToe = -12f * brace;
                 rightToe = 14f * brace;
                 tailLift = 2f * gather - 5f * kick;
@@ -1262,7 +1262,7 @@ public sealed class RiftmawRig : MonoBehaviour
 
             // Through the spin the tail is flung out behind the turn, dragging further back toward the tip, and
             // lifts off the ground to sweep at body height. When the body stops it keeps going and wraps round.
-            float localPhase = sweepPhase - distance * 0.06f;
+                float localPhase = sweepPhase - distance * 0.10f;
             float turnPoint = Mathf.InverseLerp(TailSweep.SpinStart, TailSweep.SpinEnd, localPhase);
             float spinSpeed = turnPoint > 0f && turnPoint < 1f ? 4f * turnPoint * (1f - turnPoint) : 0f;
             float coil = Pulse(localPhase, TailSweep.SpinStart - 0.01f, TailSweep.SpinStart + 0.14f);
