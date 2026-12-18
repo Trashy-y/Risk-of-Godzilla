@@ -270,8 +270,8 @@ public sealed class SeismicStomp : RiftmawSkill
     internal const float Contact = 0.5f;
     private const float LungeDuration = 0.46f;
     private const float RecoveryDuration = 0.66f;
-    // The blast sphere sits this high over the feet; with its radius it reaches ~15 m straight up.
-    private const float ColumnLift = 3.5f, ColumnRadius = 12f;
+    // The top of the blast sphere reaches 14.5 m above the feet.
+    private const float ColumnLift = 2.5f, ColumnRadius = 12f;
     private Vector3 travel;
     private bool landed;
     private float landedAt;
@@ -388,7 +388,7 @@ public sealed class AtomicBreath : RiftmawSkill
 {
     // Damage per tick climbs with the Heat spent, on top of the longer channel.
     internal const float DamagePerTick = 0.95f;
-    internal const float MaxDamagePerTick = 1.50f;
+    internal const float MaxDamagePerTick = 1.25f;
     internal const float SkywardDamage = 3.40f;
     // The skyward beam is drawn far up into the sky; damage still lands in the area around Godzilla.
     private const float SkywardReach = 260f;
