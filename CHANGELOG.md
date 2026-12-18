@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-All three skins now carry fin color and charge glow continuously from the tail to the neck, including shorter side plates and recessed spines.
+The small spines behind the head now use the fin material on all three skins. Three additional charge stages carry the glow from the neck to the crown.
 
 Claws plant before each swipe and the bite pulls back after contact. Tail Sweep now checks three parts of the moving tail and hits each enemy once per turn. Seismic Stomp throws up debris and sends cracks and dust across the ground. Flying Dropkick trails its tail and slides on landing.
 

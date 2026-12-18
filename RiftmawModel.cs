@@ -29,7 +29,7 @@ internal static class RiftmawModel
     // Valleys between rows of spines, measured along the curled bind-pose ridge.
     private static readonly float[] PlateCuts =
     {
-        8, 12, 17, 22, 26, 32, 36, 43, 49, 55, 60, 66, 71, 74, 77, 80, 82, 86, 91, 96, 101, 105, 113, 120, 129
+        8, 12, 17, 22, 26, 32, 36, 43, 49, 55, 60, 66, 71, 74, 77, 80, 82, 86, 91, 96, 101, 105, 113, 120, 129, 133, 136, 139
     };
     private static int DorsalBands => PlateCuts.Length + 1;
     internal static readonly int[] FirstLift = new int[DorsalBands];
@@ -272,6 +272,31 @@ internal static class RiftmawModel
         SoftenKnees(source, weights);
         var body = ReadIndices(header.hideIndices);
         var fins = ReadIndices(header.plateIndices);
+        // The sculpt stores the short spines from the nape to the crown in
+        // the hide. Follow the narrow, offset ridge above the skull. Move whole
+        // triangles before computing seams so skinning and normals stay shared.
+        int kept = 0;
+        for (int i = 0; i < body.Count; i += 3)
+        {
+            int a = body[i], b = body[i + 1], c = body[i + 2];
+            Vector3 p = (source[a] + source[b] + source[c]) / 3f;
+            bool ridge = p.y > -3.45f && p.y < 13.6f && p.z > NeckRoot(p.y)
+                && Mathf.Abs(p.x - Mathf.Max(0f, 0.64f - 0.115f * p.y)) < Mathf.Min(1.45f, 0.8f + 0.08f * p.y);
+            if (ridge || CrownTip(source[a]) || CrownTip(source[b]) || CrownTip(source[c]))
+            {
+                fins.Add(a);
+                fins.Add(b);
+                fins.Add(c);
+                continue;
+            }
+            body[kept++] = a;
+            body[kept++] = b;
+            body[kept++] = c;
+        }
+        body.RemoveRange(kept, body.Count - kept);
+        static bool CrownTip(Vector3 p) => p.y > -3.5f && p.y < -2.6f && p.z > 22f;
+        static float NeckRoot(float y) => Mathf.Max(15.65f, 20.12f - (y < 0f ? 0.48f : 0.64f) * y);
+
         var bindPoses = new Matrix4x4[bones.Length];
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
@@ -394,6 +419,10 @@ internal static class RiftmawModel
         {
             if (!paintedCrest[i]) continue;
             float coverage = weldedToHide[i] ? 0.18f : nearHide[i] ? 0.46f : 0.72f;
+            // The tiny crown fins can be only one triangle across. Their
+            // boundary vertices still need color, even where lift is pinned.
+            if (source[i].y < 13.6f && source[i].z > 14f)
+                coverage = Mathf.Max(coverage, 0.52f + 0.4f * Smooth(-0.2f, 1.2f, source[i].z - NeckRoot(source[i].y)));
             finColor[i] = new Vector2(Mathf.Lerp(coverage, 1f, crestPaint[i].x), crestPaint[i].y);
         }
         Vector3[] largePlateNormals = ConnectedNormals(largePlates);
