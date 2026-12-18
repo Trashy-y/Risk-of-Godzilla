@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla shortens his step when a tall rock blocks his foot. His toes adjust to the surface after the ankle tilts, and his supporting foot settles into small gaps at the crest. These adjustments preserve the knee bend.
+
 Godzilla checks the ground under each heel, sole and toe after the knees settle. His feet tilt and his hips rise over uneven rocks to reduce clipping while keeping the same limits on knee movement.
 
 Godzilla keeps a slight bend in his knees when reversing direction or stepping over rocks. The legs now ease through changes in ground height, including short drops and landings.

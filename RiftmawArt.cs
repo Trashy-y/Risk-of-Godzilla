@@ -1021,12 +1021,12 @@ public sealed class RiftmawRig : MonoBehaviour
             rightLeg.Animate(Mathf.Repeat(gait + 0.5f, 1f), direction, weight, hill, turn, grounded,
                 air, tuck * 0.8f, rightFoot, rightToe, Body, kickSoles, attackBlend, dt);
             bool checkSoles = Body && grounded && !dying && attackBlend < 0.05f;
-            leftLeg.ClearTerrain(checkSoles, teleported, dt);
-            rightLeg.ClearTerrain(checkSoles, teleported, dt);
+            leftLeg.ClearTerrain(checkSoles, teleported, gait, weight, dt);
+            rightLeg.ClearTerrain(checkSoles, teleported, Mathf.Repeat(gait + 0.5f, 1f), weight, dt);
             // Distribute a tall step across both hip joints. Keep the feet
             // where the clearance pass put them as the torso follows the rise.
             float rise = (leftLeg.Lift + rightLeg.Lift) * 0.5f;
-            if (rise > 0f)
+            if (Mathf.Abs(rise) > 0.0001f)
             {
                 Vector3 left = LeftHip.position, right = RightHip.position;
                 Torso.position += Vector3.up * (rise * transform.lossyScale.y);
@@ -1372,6 +1372,7 @@ internal sealed class RiftmawLeg
     private readonly float heel, toeTip, soleDepth;
     private float hipLift, solePitch;
     private Vector3 previousToe;
+    private Vector3 ledgeOffset;
     private bool trackingToe;
     private Vector3 groundUp = Vector3.up;
 
@@ -1471,12 +1472,54 @@ internal sealed class RiftmawLeg
 
     // Sample the final pose. The reach and bend limits can move the ankle away
     // from its original target, especially on a ledge or during a reversal.
-    internal void ClearTerrain(bool enabled, bool teleported, float dt)
+    internal void ClearTerrain(bool enabled, bool teleported, float phase, float weight, float dt)
     {
         float scale = root.lossyScale.y;
         Vector3 origin = ankle.position;
         Quaternion sole = ankle.rotation;
         Vector3 toe = origin + sole * (Vector3.forward * toeTip * scale);
+        // A vertical probe cannot see the face of a rock taller than its origin.
+        // Sweep out from inside the body at a reachable step height instead.
+        float span = Length * scale;
+        Vector3 retreat = Vector3.zero;
+        if (enabled)
+        {
+            Vector3 from = root.position;
+            from.y = origin.y - soleDepth * scale + span * 0.34f;
+            CheckFace(heel, 0.09f);
+            CheckFace(0.05f, 0.15f);
+            CheckFace(toeTip, 0.10f);
+
+            void CheckFace(float z, float width)
+            {
+                Vector3 end = origin + sole * (new Vector3(0f, -soleDepth, z) * scale);
+                Vector3 path = Vector3.ProjectOnPlane(end - from, Vector3.up);
+                float length = path.magnitude;
+                if (length < 0.001f) return;
+                Vector3 direction = path / length;
+                float radius = width * scale;
+                if (!Physics.SphereCast(from, radius, direction, out var wall, length + 0.10f * span,
+                    LayerIndex.world.mask, QueryTriggerInteraction.Ignore) || wall.normal.y > 0.73f) return;
+                Vector3 away = Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized;
+                float overlap = (length + 0.045f * span - wall.distance) * Vector3.Dot(-direction, away);
+                if (overlap > retreat.magnitude)
+                    retreat = away * Mathf.Min(overlap, span * 0.42f);
+            }
+        }
+        if (teleported) ledgeOffset = Vector3.zero;
+        ledgeOffset = Vector3.MoveTowards(ledgeOffset, retreat,
+            span * dt * (retreat.sqrMagnitude > ledgeOffset.sqrMagnitude ? 5f : 2.8f));
+        if (ledgeOffset.sqrMagnitude > 0.000001f)
+        {
+            // Rotate the entire solved chain. The relative knee rotation stays
+            // intact, and the ankle gets its original world orientation below.
+            Vector3 leg = origin - hip.position;
+            Vector3 target = Vector3.ProjectOnPlane(leg, Vector3.up) + ledgeOffset;
+            target.y = -Mathf.Sqrt(Mathf.Max(0f, leg.sqrMagnitude - target.sqrMagnitude));
+            Vector3 safe = Vector3.RotateTowards(leg, target, 0.46f, 0f);
+            hip.rotation = Quaternion.FromToRotation(leg, safe) * hip.rotation;
+            origin = ankle.position;
+        }
         float pitch = 0f, lift = 0f;
         if (teleported)
             hipLift = solePitch = 0f;
@@ -1486,10 +1529,13 @@ internal sealed class RiftmawLeg
             float front = Mathf.Max(Probe(-0.07f, toeTip), Probe(0.07f, toeTip));
             // Look ahead only while the uncorrected toe advances. A planted
             // foot or a teleport should not anticipate the next ledge.
-            if (trackingToe && !teleported)
+            float ahead = 0f;
+            float swing = Mathf.Max(0f, -Mathf.Sin(phase * 2f * Mathf.PI));
+            float airborneFoot = Mathf.Clamp01(weight * swing * 3f);
+            if (trackingToe && !teleported && airborneFoot > 0f)
             {
                 float advance = Vector3.Dot(toe - previousToe, root.forward) / (dt * scale);
-                float ahead = Mathf.Clamp(advance * 0.055f, 0f, 0.24f);
+                ahead = Mathf.Clamp(advance * 0.055f, 0f, 0.24f) * airborneFoot;
                 if (ahead > 0.025f)
                 {
                     float next = Mathf.Max(Probe(-0.07f, toeTip + ahead), Probe(0.07f, toeTip + ahead));
@@ -1505,10 +1551,28 @@ internal sealed class RiftmawLeg
                     * Mathf.Clamp01(depth / 0.055f);
             }
             solePitch = Mathf.MoveTowards(solePitch, pitch, 210f * dt);
-            float slope = Mathf.Sin(solePitch * Mathf.Deg2Rad);
-            lift = Mathf.Max(Mathf.Max(back + heel * slope, front + toeTip * slope),
-                Mathf.Max(middle, ball + toeTip * 0.7f * slope));
-            lift = Mathf.Clamp(lift + 0.008f, 0f, Length * 0.52f);
+            // Pitch changes the horizontal toe position too. At a sharp edge
+            // that can put the sole over an entirely different surface.
+            if (Mathf.Abs(solePitch) > 0.5f || depth > 0.04f)
+            {
+                Quaternion flat = sole;
+                sole *= Quaternion.Euler(solePitch, 0f, 0f);
+                depth = Mathf.Max(Probe(-0.07f, heel), Probe(0.07f, heel));
+                depth = Mathf.Max(depth, Mathf.Max(Probe(-0.07f, toeTip), Probe(0.07f, toeTip)));
+                depth = Mathf.Max(depth, Mathf.Max(Probe(-0.14f, 0.04f), Probe(0.14f, 0.04f)));
+                depth = Mathf.Max(depth, Mathf.Max(Probe(-0.13f, toeTip * 0.7f), Probe(0.13f, toeTip * 0.7f)));
+                depth = Mathf.Max(depth, Probe(0f, 0f));
+                if (ahead > 0.025f)
+                {
+                    float next = Mathf.Max(Probe(-0.07f, toeTip + ahead), Probe(0.07f, toeTip + ahead));
+                    depth = Mathf.Max(depth, Mathf.Min(next - 0.35f * ahead, depth + 0.12f));
+                }
+                sole = flat;
+            }
+            // Let the supporting leg settle into small gaps after cresting a
+            // rock. Leave the swinging foot free and never chase a drop-off.
+            float support = (1f - airborneFoot) * Mathf.InverseLerp(-0.42f, -0.18f, depth);
+            lift = Mathf.Clamp(depth + 0.012f, -Length * 0.135f * support, Length * 0.55f);
         }
         else
             solePitch = Mathf.MoveTowards(solePitch, 0f, 210f * dt);
@@ -1517,14 +1581,15 @@ internal sealed class RiftmawLeg
 
         // Hike this side of the pelvis for the remaining clearance. Translating
         // the whole chain preserves both bone lengths and the solved knee angle.
-        hipLift = Mathf.MoveTowards(hipLift, lift, (lift > hipLift ? 4.8f : 1.8f) * dt);
+        float settle = Mathf.Lerp(1.8f, 3.8f, Mathf.InverseLerp(0.035f, 0.17f, hipLift - lift));
+        hipLift = Mathf.MoveTowards(hipLift, lift, (lift > hipLift ? 4.8f : settle) * dt);
         hip.position += Vector3.up * (hipLift * scale);
         ankle.rotation = sole * Quaternion.Euler(solePitch, 0f, 0f);
 
         float Probe(float x, float z)
         {
             Vector3 sample = origin + sole * (new Vector3(x, -soleDepth, z) * scale);
-            float range = Length * scale * 0.85f;
+            float range = span * 1.1f;
             if (Physics.Raycast(sample + Vector3.up * range, Vector3.down, out var hit,
                 range * 2f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.42f)
                 return (hit.point.y - sample.y) / scale;
