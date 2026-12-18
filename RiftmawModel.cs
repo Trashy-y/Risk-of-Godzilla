@@ -276,6 +276,7 @@ internal static class RiftmawModel
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
 
+        var crestPaint = new Vector2[positions.Length];
         var rows = new int[positions.Length];
         var weldedToHide = new bool[positions.Length];
         foreach (int vertex in body)
@@ -321,7 +322,6 @@ internal static class RiftmawModel
         faceMesh = BuildPart("Godzilla 2014 facial detail", faceIndices, faceUv);
 
         var bands = new List<int>[DorsalBands];
-        var crestPaint = new Vector2[positions.Length];
         var paintedCrest = new bool[positions.Length];
         for (int i = 0; i < bands.Length; i++)
             bands[i] = new List<int>();
@@ -378,16 +378,34 @@ internal static class RiftmawModel
                 crestPaint[i].x = Mathf.Max(crestPaint[i].x, coverage);
             }
         }
+        // Keep the original height mask for shaping and lifting the plates.
+        // Color follows the fin surface, including low tips and side lobes.
+        // Fade only across the first two edges next to the hide, before the
+        // mesh is split into charge rows so shared edges have identical UVs.
+        var nearHide = new bool[positions.Length];
+        for (int i = 0; i < fins.Count; i += 3)
+        {
+            int a = fins[i], b = fins[i + 1], c = fins[i + 2];
+            if (weldedToHide[a] || weldedToHide[b] || weldedToHide[c])
+                nearHide[a] = nearHide[b] = nearHide[c] = true;
+        }
+        var finColor = new Vector2[positions.Length];
+        for (int i = 0; i < positions.Length; i++)
+        {
+            if (!paintedCrest[i]) continue;
+            float coverage = weldedToHide[i] ? 0.18f : nearHide[i] ? 0.46f : 0.72f;
+            finColor[i] = new Vector2(Mathf.Lerp(coverage, 1f, crestPaint[i].x), crestPaint[i].y);
+        }
         Vector3[] largePlateNormals = ConnectedNormals(largePlates);
         Vector3[] evolvedNormals = ConnectedNormals(evolvedPositions);
         RiftmawSculpt.AddScaleRelief(source, evolvedNormals);
         evolvedBody = BuildPart("Godzilla Evolved hide", hideIndices, partGeometry: evolvedPositions, partLighting: evolvedNormals);
         for (int i = 0; i < bands.Length; i++)
         {
-            dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], row: i, vertexUv: crestPaint);
-            dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], row: i, vertexUv: crestPaint,
+            dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], row: i, vertexUv: finColor);
+            dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], row: i, vertexUv: finColor,
                 partGeometry: largePlates, partLighting: largePlateNormals);
-            evolvedPlates[i] = BuildPart($"Godzilla Evolved dorsal spines {i + 1}", bands[i], row: i, vertexUv: crestPaint,
+            evolvedPlates[i] = BuildPart($"Godzilla Evolved dorsal spines {i + 1}", bands[i], row: i, vertexUv: finColor,
                 partGeometry: evolvedPositions, partLighting: evolvedNormals);
         }
 
@@ -528,7 +546,7 @@ internal static class RiftmawModel
                     {
                         int v = pair.Key;
                         if (rows[v] != slot || weldedToHide[v]) continue;
-                        float rise = Smooth(0.05f, 0.95f, vertexUv[v].x);
+                        float rise = Smooth(0.05f, 0.95f, crestPaint[v].x);
                         float spine = Smooth(10f, 20f, slot);
                         float length = Mathf.Lerp(0.09f, 0.32f, Smooth(0f, 22f, slot));
                         Vector3 axis = Vector3.Lerp(Vector3.up, new Vector3(0f, 0.42f, -0.91f), spine);

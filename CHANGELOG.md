@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+All three skins now carry fin color and charge glow continuously from the tail to the neck, including shorter side plates and recessed spines.
+
 Claws plant before each swipe and the bite pulls back after contact. Tail Sweep now checks three parts of the moving tail and hits each enemy once per turn. Seismic Stomp throws up debris and sends cracks and dust across the ground. Flying Dropkick trails its tail and slides on landing.
 
 Quick shots use a short head snap. The 2014 breath has a steadier white core. Skyward breath now takes 0.94 seconds to charge after the hold window, pulses through the body with each damage wave and ends with an exhale.

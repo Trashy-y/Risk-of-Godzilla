@@ -245,7 +245,7 @@ internal static class RiftmawSculpt
             for (int x = 0; x < PaintSize; x++)
             {
                 float crest = Fade(0.07f, 0.90f, x / (PaintSize - 1f));
-                byte intensity = (byte)Mathf.RoundToInt(255f * crest * Mathf.Lerp(0.08f, 1f, exposed));
+                byte intensity = (byte)Mathf.RoundToInt(255f * crest * Mathf.Lerp(0.48f, 1f, exposed));
                 pixels[y * PaintSize + x] = new Color32(intensity, intensity, intensity, 255);
             }
         }
@@ -262,7 +262,7 @@ internal static class RiftmawSculpt
             float exposed = Mathf.Lerp(0.55f, 1f, Fade(0.15f, 0.7f, y / (PaintSize - 1f)));
             for (int x = 0; x < PaintSize; x++)
             {
-                float crest = Fade(0.02f, 0.45f, x / (PaintSize - 1f));
+                float crest = Fade(0.10f, 0.82f, x / (PaintSize - 1f));
                 byte intensity = (byte)Mathf.RoundToInt(255f * crest * exposed);
                 pixels[y * PaintSize + x] = new Color32(intensity, intensity, intensity, 255);
             }
@@ -276,9 +276,8 @@ internal static class RiftmawSculpt
         for (int y = 0; y < PaintSize; y++)
         for (int x = 0; x < PaintSize; x++)
         {
-            // The shorter fins between the shoulders carry little crest paint, so the crystal starts low on every
-            // fin; otherwise they read as dark rock and break the pink line down the back.
-            float crest = Fade(0.02f, 0.42f, x / (PaintSize - 1f));
+            // Preserve the dark root and the pink gradient up to the tallest tips.
+            float crest = Fade(0.07f, 0.86f, x / (PaintSize - 1f));
             float light = Mathf.Lerp(0.38f, 1f, y / (PaintSize - 1f));
             Color rock = Color.Lerp(new Color32(31, 25, 30, 255), new Color32(117, 87, 101, 255), light);
             Color crystal = Color.Lerp(new Color32(89, 21, 61, 255), new Color32(255, 131, 190, 255), light);
