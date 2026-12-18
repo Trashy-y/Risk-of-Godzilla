@@ -326,6 +326,18 @@ internal static class RiftmawModel
             float rake = 0.8f + 2.7f * shoulder;
             evolvedPositions[i] += new Vector3(point.x * 0.15f * shoulder,
                 1.8f + shoulder * (3.6f + 1.5f * lobe), -rake - 1.9f * shoulder * lobe) * (tip * Scale);
+
+            // The small plates at the hip project diagonally out of the sculpt.
+            // Height above the spine alone loses their tips where the tail bends.
+            // Blend the shared paint and glow here, after skin-specific shaping.
+            if (point.y > 32f && point.y < 48f)
+            {
+                float ridge = point.y + 0.65f * (point.z + 30f);
+                float center = 0.8f + 0.22f * Mathf.Max(0f, point.y - 40f);
+                float coverage = Smooth(35f, 40f, ridge) * (1f - Smooth(1.7f, 4f, Mathf.Abs(point.x - center)))
+                    * Smooth(32f, 38f, point.y) * (1f - Smooth(45f, 48f, point.y));
+                crestPaint[i].x = Mathf.Max(crestPaint[i].x, coverage);
+            }
         }
         Vector3[] largePlateNormals = ConnectedNormals(largePlates);
         Vector3[] evolvedNormals = ConnectedNormals(evolvedPositions);

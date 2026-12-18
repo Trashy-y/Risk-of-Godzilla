@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The shorter dorsal fins where the back meets the tail now carry the surrounding plate color and glow on all three skins.
+
 Godzilla’s tail follows the slope behind him and drapes over ledges. The thick base carries the weight while the tip trails through turns. Tail Sweep lifts the tail away from the terrain before it settles again.
 
 Godzilla takes slower, longer steps on level ground at the same movement speed. His hips settle after each foot lands, his arms follow the impact, and his shoulders sway less as he leans into the next step.
