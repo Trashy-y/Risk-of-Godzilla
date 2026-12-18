@@ -150,8 +150,7 @@ public sealed class RendingClaws : RiftmawSkill
             if (targets > 0)
                 Reactor.Rig.BraceOnContact(bite ? 0.95f : 0.62f);
             Reactor.Rig.AttackImpact(bite ? (targets > 0 ? 0.145f : 0.081f) : (targets > 0 ? 0.088f : 0.042f));
-            if (bite)
-                Reactor.Rig.BraceDust(false, 0.64f);
+            Reactor.Rig.BraceDust(!bite && strike == 1, bite ? 0.64f : 0.48f);
         }
         if (isAuthority && progress >= 1f)
             outer.SetNextStateToMain();

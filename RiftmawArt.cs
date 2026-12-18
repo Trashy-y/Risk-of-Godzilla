@@ -620,7 +620,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 rightArm += new Vector3(-48f * rear - 62f * lunge + 24f * tear, 0f, 26f * rear - 20f * lunge);
                 leftElbow -= 38f * rear + 50f * lunge + 10f * tear;
                 rightElbow -= 38f * rear + 50f * lunge + 10f * tear;
-                tailCounter = -14f * shake;
+                tailCounter = -14f * shake + 10f * rear - 14f * lunge + 9f * tear;
                 float footDown = contact - 0.055f;
                 float placement = Ease(0.14f, footDown, phase) * (1f - Ease(0.73f, 1f, phase));
                 float lift = 0.10f * Pulse(phase - 0.10f, 0.20f, footDown - 0.10f)
@@ -702,7 +702,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 float flop = Ease(hit - 0.01f, hit + 0.05f, phase) * (1f - Ease(0.80f, 0.98f, phase));
                 float sitUp = Pulse(phase - 0.78f, 0.10f, 0.22f);
                 float wobble = Mathf.Sin(Time.time * 21f);
-                float flail = wobble * sail;
+                float flail = wobble * sail * 0.42f;
                 float pump = 0.5f + 0.5f * Mathf.Sin(Time.time * 11f);
                 kickSoles = sail;
                 pelvisPitch = 0.36f + 0.58f * sail + 0.4f * flop;
@@ -719,7 +719,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 leftElbow -= 18f * crouch + 16f * sail + 20f * flop;
                 rightElbow -= 18f * crouch + 16f * sail + 20f * flop;
                 // Both feet together, locked straight out in front and pumping as if kicking the air.
-                float reach = 1.02f + 0.14f * pump * sail;
+                float reach = 1.02f + 0.05f * pump * sail;
                 leftFoot = new Vector3(0.10f * sail, 0.92f * sail + 0.18f * crouch + 0.10f * flop, reach * sail + 0.55f * flop);
                 rightFoot = new Vector3(-0.10f * sail, 0.92f * sail + 0.22f * crouch + 0.10f * flop, reach * sail + 0.55f * flop);
                 leftToe = -6f * crouch;
@@ -791,6 +791,9 @@ public sealed class RiftmawRig : MonoBehaviour
                     aimUp = Mathf.Lerp(aimUp, 88f, charging ? Ease(0.17f, 0.92f, phase) : 1f - unload);
                 torso.x += (skywardBreath ? -25f : -9f) * brace + 11f * gather - 16f * kick;
                 head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + (skywardBreath ? 7f : 19f) * gather - 7f * kick;
+                float pressure = charging ? 0f : (1f - unload) * Mathf.Sin(Time.time * 16f);
+                torso.x += 1.1f * pressure;
+                head.x -= 0.7f * pressure;
                 head.y -= torso.y * 0.62f * brace;
                 head.z -= torso.z * 0.72f * brace;
                 jaw = Mathf.Lerp(ClosedJaw, 10f + 3f * kick, charging ? Ease(0.34f, 0.95f, phase) : 1f - unload);
