@@ -327,7 +327,7 @@ public sealed class SeismicStomp : RiftmawSkill
                 if (targets > 0)
                     Reactor.AddHeat(18f + 4f * Mathf.Min(4, targets));
             }
-            Reactor.Rig.Shockwave(Reactor.Rig.RightAnkle.position, 9.5f, ColumnLift + 9f);
+            Reactor.Rig.Shockwave(Reactor.Rig.RightAnkle.position, 9.5f, stomp: true);
         }
 
         SetMovement(Vector3.zero, travel);
@@ -679,7 +679,7 @@ public sealed class AtomicBlast : RiftmawSkill
     internal const float FullHeatRadius = 18f;
     internal const float PartialHeatRadius = 16f;
     // The button is held for the tap window before the wind-up starts, including it in the total cast time.
-    private const float Charge = 4.8f - AtomicBreathInput.HoldThreshold;
+    private const float Charge = 3.3f - AtomicBreathInput.HoldThreshold;
     internal const float FlashDuration = 0.17f;
     private const float Recovery = 0.58f;
     private const float Range = 86f;

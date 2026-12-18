@@ -3,25 +3,17 @@ using UnityEngine.Rendering;
 
 namespace Riftmaw;
 
-// Motion streaks for the melee attacks: three raking lines off each hand's claws, a broad arc off the tail tip,
-// and short streaks off the feet in a dropkick. Each is a TrailRenderer that only emits during the strike itself.
+// Motion streaks for claws and dropkick feet.
 internal sealed class RiftmawTrails
 {
     private static Material material;
-    private readonly TrailRenderer[] leftClaws, rightClaws, tail, feet;
+    private readonly TrailRenderer[] leftClaws, rightClaws, feet;
 
     internal RiftmawTrails(RiftmawRig rig)
     {
         material ??= RiftmawArt.Glow("Swing streak", RiftmawArt.BeamTexture());
         leftClaws = Claws(rig, rig.LeftElbow, 16);
         rightClaws = Claws(rig, rig.RightElbow, 17);
-        Transform tip = rig.Tail[rig.Tail.Length - 1];
-        Transform mid = rig.Tail[rig.Tail.Length / 2];
-        tail = new[]
-        {
-            Trail(Point(tip, rig.TailTipOffset), 0.34f, 1.3f, new Color(0.86f, 0.93f, 1f, 0.6f)),
-            Trail(Point(mid, Vector3.zero), 0.26f, 0.9f, new Color(0.8f, 0.88f, 1f, 0.32f))
-        };
         feet = new[]
         {
             Trail(Point(rig.LeftAnkle, Vector3.zero), 0.3f, 0.85f, new Color(0.9f, 0.95f, 1f, 0.5f)),
@@ -35,7 +27,6 @@ internal sealed class RiftmawTrails
         bool seize = action == KaijuAction.Bite && phase > 0.34f && phase < RendingClaws.BiteContact + 0.03f;
         Emit(leftClaws, (rake && !mirrored) || seize, scale);
         Emit(rightClaws, (rake && mirrored) || seize, scale);
-        Emit(tail, action == KaijuAction.Tail && phase > TailSweep.SpinStart + 0.06f && phase < TailSweep.SpinEnd + 0.04f, scale);
         Emit(feet, action == KaijuAction.Dropkick && phase > FlyingDropkick.LaunchPose + 0.02f
             && phase < FlyingDropkick.ImpactPose - 0.01f, scale);
     }

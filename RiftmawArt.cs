@@ -177,23 +177,20 @@ public sealed class RiftmawRig : MonoBehaviour
             Mathf.Lerp(0.14f, 0.25f, strength / 0.22f), 24f, true);
     }
 
-    internal void Shockwave(Vector3 position, float radius, float rise = 0f)
+    internal void Shockwave(Vector3 position, float radius, bool stomp = false)
     {
         BraceOnContact(1f);
         var impact = new GameObject("Riftmaw Stomp");
         Quaternion orientation = RiftmawArt.DustAt(position, RiftmawArt.SlamDust, 1.28f, out Vector3 surface);
         impact.transform.SetPositionAndRotation(surface, orientation);
         var wave = impact.AddComponent<StompRing>();
-        wave.Main = MakeRing("Pressure front", new Color(0.87f, 0.95f, 0.77f), 0.29f);
-        wave.Echo = MakeRing("Ground tremor", new Color(0.67f, 0.69f, 0.47f), 0.17f);
-        wave.Radius = radius;
-        if (rise > 0f)
-        {
-            // Pressure rings climb off the ground and narrow as they rise: the blow travelling up as well as out.
-            wave.Rise = MakeRing("Rising front", new Color(0.92f, 1f, 0.82f), 0.26f);
-            wave.RiseEcho = MakeRing("Rising echo", new Color(0.72f, 0.8f, 0.55f), 0.18f);
-            wave.Height = rise;
+        if (stomp)
             wave.Fracture();
+        else
+        {
+            wave.Main = MakeRing("Pressure front", new Color(0.87f, 0.95f, 0.77f), 0.29f);
+            wave.Echo = MakeRing("Ground tremor", new Color(0.67f, 0.69f, 0.47f), 0.17f);
+            wave.Radius = radius;
         }
         Util.PlaySound("Play_parent_attack1_slam", gameObject);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
@@ -707,20 +704,23 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float launch = FlyingDropkick.LaunchPose;
                 const float hit = FlyingDropkick.ImpactPose;
                 float crouch = Pulse(phase, launch - 0.08f, launch + 0.06f);
-                float sail = Ease(launch - 0.08f, launch + 0.025f, phase) * (1f - Ease(hit, hit + 0.12f, phase));
-                float flop = Ease(hit - 0.01f, hit + 0.05f, phase) * (1f - Ease(0.80f, 0.98f, phase));
+                // Transfer weight from flight into landing without adding the two
+                // backward rotations together, which folds the spine into the tail.
+                float land = Ease(hit, hit + 0.115f, phase);
+                float sail = Ease(launch - 0.08f, launch + 0.025f, phase) * (1f - land);
+                float flop = land * (1f - Ease(0.80f, 0.98f, phase));
                 float sitUp = Pulse(phase - 0.78f, 0.10f, 0.22f);
                 float wobble = Mathf.Sin(Time.time * 21f);
                 float flail = wobble * sail * 0.42f;
                 float pump = 0.5f + 0.5f * Mathf.Sin(Time.time * 11f);
                 kickSoles = sail;
-                pelvisPitch = 0.36f + 0.58f * sail + 0.4f * flop;
+                pelvisPitch = 0.36f + 0.25f * sail + 0.18f * flop;
                 height += -0.22f * crouch + 0.10f * sail - 0.42f * flop;
                 travel += -0.12f * crouch - 0.30f * sail - 0.22f * flop + 0.12f * sitUp;
-                torso += new Vector3(11f * crouch - 88f * sail - 46f * flop + 30f * sitUp + 4f * flail,
+                torso += new Vector3(11f * crouch - 65f * sail - 36f * flop + 30f * sitUp + 4f * flail,
                     0f, 7f * flail + 5f * flop * wobble * (1f - Ease(hit + 0.05f, 0.82f, phase)));
                 // The head stays craned forward at the target however far back the body tips.
-                head += new Vector3(-12f * crouch + 50f * sail + 30f * flop - 12f * sitUp, -4f * flail, -6f * flail);
+                head += new Vector3(-12f * crouch + 35f * sail + 23f * flop - 12f * sitUp, -4f * flail, -6f * flail);
                 jaw = Mathf.Lerp(ClosedJaw, 16f, Mathf.Max(0.8f * sail, 0.5f * flop));
                 // Stubby arms flung out wide and windmilling out of step with each other.
                 leftArm += new Vector3(28f * crouch - 52f * sail + 38f * flail - 30f * flop, 0f, -58f * sail - 24f * flop);
@@ -1283,6 +1283,8 @@ public sealed class RiftmawRig : MonoBehaviour
         else
             sweepPhase = Mathf.Min(2f, sweepPhase + dt * sweepRate);
 
+        float kickTrail = action == KaijuAction.Dropkick
+            ? Ease(0.10f, FlyingDropkick.LaunchPose, phase) * (1f - Ease(0.73f, 0.94f, phase)) : 0f;
         float scale = transform.lossyScale.y;
         Vector3 inertia = transform.InverseTransformDirection(tailAcceleration) / 22f;
         Vector3 back = -transform.forward;
@@ -1360,8 +1362,12 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             Vector3 strikeDirection = Quaternion.AngleAxis(tailYaw[i], Vector3.up) * back;
             Vector3 direction = Vector3.Slerp(trail, strikeDirection, sweepWeight);
-            if (action == KaijuAction.Dropkick)
-                direction = Vector3.Slerp(direction, back, Ease(0.13f, 0.30f, phase) * (1f - Ease(0.61f, 0.89f, phase)));
+            if (kickTrail > 0f)
+            {
+                // Route the thick base beside the swept-back plates and let the tip stream aft.
+                Vector3 outside = Quaternion.AngleAxis(32f * (1f - Ease(0f, 0.55f, distance)), Vector3.up) * back;
+                direction = Vector3.Slerp(direction, outside, kickTrail);
+            }
             float length = tailLengths[i] * scale;
             // Taper from the heavy base to the tip. Measure support relative to
             // this link, so a ledge never substitutes the player's floor height.
@@ -1432,6 +1438,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 pitch = Mathf.Lerp(drag, Mathf.Max(freePitch, drag), sweepWeight);
             }
             pitch = Mathf.Lerp(pitch, -18f * (1f - distance) + 4f * wave, air);
+            if (!grounded && kickTrail > 0f)
+                pitch = Mathf.Lerp(pitch, Mathf.Lerp(-39f, -3f, Ease(0f, 0.52f, distance)), kickTrail);
             // The pitch settles on a heavy, critically damped spring so the tail never bounces off the ground;
             // a landing just slaps it down. The ground stops it from sinking in.
             if (reset)
@@ -1809,8 +1817,8 @@ internal sealed class RiftmawLeg
 
 public sealed class StompRing : MonoBehaviour
 {
-    public LineRenderer Main, Echo, Rise, RiseEcho;
-    public float Radius, Height;
+    public LineRenderer Main, Echo;
+    public float Radius;
     private LineRenderer[] cracks, chips;
     private int dustStep;
 
@@ -1874,35 +1882,19 @@ public sealed class StompRing : MonoBehaviour
     {
         time += Time.deltaTime;
         float age = time / 0.46f;
-        if (cracks != null) DrawFracture(Mathf.Clamp01(time / 0.67f));
-        if (age >= 1f && (!Rise || time >= 0.7f))
+        if (cracks != null)
+        {
+            DrawFracture(Mathf.Clamp01(time / 0.67f));
+            if (time >= 0.7f) Destroy(gameObject);
+            return;
+        }
+        if (age >= 1f)
         {
             Destroy(gameObject);
             return;
         }
         Draw(Main, Mathf.Clamp01(age), Radius, 0.32f, 0.085f);
         Draw(Echo, Mathf.Clamp01((age - 0.13f) / 0.87f), Radius * 0.78f, 0.20f, 0.12f);
-        if (Rise)
-        {
-            DrawRise(Rise, Mathf.Clamp01(time / 0.62f), 1f);
-            DrawRise(RiseEcho, Mathf.Clamp01((time - 0.08f) / 0.6f), 0.72f);
-        }
-    }
-
-    // Starts as a wide ring at the feet, then shoots up while drawing in and fading.
-    private void DrawRise(LineRenderer ring, float phase, float scale)
-    {
-        ring.enabled = phase > 0f && phase < 1f;
-        if (!ring.enabled) return;
-        float climb = 1f - Mathf.Pow(1f - phase, 2.4f);
-        float radius = Radius * scale * Mathf.Lerp(0.42f, 0.24f, climb);
-        float height = 0.3f + Height * scale * climb;
-        for (int i = 0; i < ring.positionCount; i++)
-        {
-            float angle = i * (2f * Mathf.PI / ring.positionCount);
-            ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius));
-        }
-        ring.widthMultiplier = 0.3f * scale * Mathf.Sin(Mathf.PI * Mathf.Min(1f, phase * 1.6f)) * (1f - phase);
     }
 
     private static void Draw(LineRenderer ring, float phase, float range, float width, float height)

@@ -6,7 +6,9 @@ Claws plant before each swipe and the bite pulls back after contact. Tail Sweep 
 
 Quick shots use a short head snap. The 2014 breath has a steadier white core. Skyward breath now takes 0.94 seconds to charge after the hold window, pulses through the body with each damage wave and ends with an exhale.
 
-Held Atomic Blast fires 4.8 seconds after pressing the button. The dorsal plates lift and click into place from tail to neck, accelerating before the jaws light up. The plates snap down on release. Quick shots and regular Atomic Breath keep their timing.
+Tail Sweep and Seismic Stomp now use dust and debris instead of white arcs. Flying Dropkick blends into landing with less backward lean and more clearance for the tail.
+
+Held Atomic Blast fires 3.3 seconds after pressing the button. The dorsal plates lift and click into place from tail to neck, accelerating before the jaws light up. The plates snap down on release. Quick shots and regular Atomic Breath keep their timing.
 
 Godzilla braces, draws his head back, then drives forward to fire Atomic Blast. His shoulders recoil while his jaws stay on target, followed by a slower recovery through the arms and tail. The blast has a thicker, steadier core and a denser fireball.
 
