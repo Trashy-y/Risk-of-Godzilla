@@ -318,7 +318,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Vector3 position = Vector3.up * (capHeight * slice * 0.92f) + sway;
             // Broaden the column where it feeds the cap and where it pulls dust off the ground.
             float flare = Mathf.Pow(Mathf.Abs(2f * slice - 1f), 3f);
-            float size = radius * (0.39f + 0.12f * seed + 0.35f * flare) * Mathf.Lerp(0.45f, 1f, grow);
+            float size = radius * (0.46f + 0.12f * seed + 0.43f * flare) * Mathf.Lerp(0.45f, 1f, grow);
             float cool = Smooth(0.28f + slice * 0.55f, 1.55f + slice * 0.5f, age);
             Draw(cloud[index], position, size, facing, 30f * seed + age * 8f, SmokeTint(cool, 0.2f + 0.38f * slice, seed),
                 fade * grow * 0.94f);
@@ -386,9 +386,9 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float cool = Smooth(0.13f, 0.84f, burst + seed * 0.28f - y * 0.22f);
             Color tint = Color.Lerp(flashColor, Color.Lerp(energy, ember, seed), Smooth(0.02f, 0.42f, burst));
             tint = Color.Lerp(tint, Color.Lerp(smokeShadow, smokeHighlight, y), cool);
-            float opacity = Smooth(0.03f, 0.19f, burst) * (1f - Smooth(0.48f, 1f, burst));
-            Draw(dome[i], position, radius * (0.22f + 0.58f * swell) * (0.72f + 0.35f * seed),
-                facing, 64f * seed - 32f + burst * 36f, tint, opacity * 0.91f);
+            float opacity = Smooth(0.015f, 0.13f, burst) * (1f - Smooth(0.57f, 1f, burst));
+            Draw(dome[i], position, radius * (0.25f + 0.65f * swell) * (0.76f + 0.31f * seed),
+                facing, 64f * seed - 32f + burst * 36f, tint, opacity);
         }
         for (int i = 0; i < rays.Length; i++)
         {
