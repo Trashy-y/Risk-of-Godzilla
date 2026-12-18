@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Held Atomic Blast fires 4.8 seconds after pressing the button. The dorsal plates lift and click into place from tail to neck, accelerating before the jaws light up. The plates snap down on release. Quick shots and regular Atomic Breath keep their timing.
+
 Godzilla braces, draws his head back, then drives forward to fire Atomic Blast. His shoulders recoil while his jaws stay on target, followed by a slower recovery through the arms and tail. The blast has a thicker, steadier core and a denser fireball.
 
 Atomic Blast now opens with a shorter flash and a dense fireball that cools into smoke. Hot debris arcs back down. At full Heat, a rolling mushroom cloud rises above a dust front that follows the knockback wave. Damage, timing, and knockback are unchanged.

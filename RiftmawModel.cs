@@ -26,7 +26,23 @@ internal static class RiftmawModel
     private static Material hide, faceMaterial, dorsal;
     private static Material hide2019, face2019, dorsal2019;
     private static Material evolvedHide, evolvedFace, evolvedDorsal;
-    private const int DorsalBands = 9;
+    // Valleys between rows of spines, measured along the curled bind-pose ridge.
+    private static readonly float[] PlateCuts =
+    {
+        8, 12, 17, 22, 26, 32, 36, 43, 49, 55, 60, 66, 71, 74, 77, 80, 82, 86, 91, 96, 101, 105, 113, 120, 129
+    };
+    private static int DorsalBands => PlateCuts.Length + 1;
+    internal static readonly int[] FirstLift = new int[DorsalBands];
+
+    private static int PlateRow(Vector3 p)
+    {
+        float tail = 32f - 28f * Mathf.Atan2(p.x - 28f, p.y - 40f);
+        float back = 78f + 0.84f * (p.z + 30f) - 0.545f * (p.y - 40f);
+        float distance = Mathf.Lerp(back, tail, Mathf.InverseLerp(44f, 53f, Mathf.Max(p.y, p.x + 10f)));
+        int row = 0;
+        while (row < PlateCuts.Length && distance >= PlateCuts[row]) row++;
+        return row;
+    }
     private static float floor;
 
     private static Vector3 GamePosition(Vector3 point) => new Vector3(point.x - 0.3f, point.z - floor, 8.2f - point.y) * Scale;
@@ -260,6 +276,7 @@ internal static class RiftmawModel
         for (int i = 0; i < bones.Length; i++)
             bindPoses[i] = bones[i].worldToLocalMatrix * root.localToWorldMatrix;
 
+        var rows = new int[positions.Length];
         var weldedToHide = new bool[positions.Length];
         foreach (int vertex in body)
             weldedToHide[vertex] = true;
@@ -311,7 +328,7 @@ internal static class RiftmawModel
         for (int i = 0; i < fins.Count; i += 3)
         {
             int a = fins[i], b = fins[i + 1], c = fins[i + 2];
-            int band = Mathf.Clamp(Mathf.RoundToInt((Band(a) + Band(b) + Band(c)) / 3f), 0, bands.Length - 1);
+            int band = PlateRow((source[a] + source[b] + source[c]) / 3f);
             bands[band].Add(a);
             bands[band].Add(b);
             bands[band].Add(c);
@@ -367,10 +384,10 @@ internal static class RiftmawModel
         evolvedBody = BuildPart("Godzilla Evolved hide", hideIndices, partGeometry: evolvedPositions, partLighting: evolvedNormals);
         for (int i = 0; i < bands.Length; i++)
         {
-            dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], vertexUv: crestPaint);
-            dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], vertexUv: crestPaint,
+            dorsalMeshes[i] = BuildPart($"Godzilla dorsal plates {i + 1}", bands[i], row: i, vertexUv: crestPaint);
+            dorsalMeshes2019[i] = BuildPart($"Godzilla 2019 dorsal plates {i + 1}", bands[i], row: i, vertexUv: crestPaint,
                 partGeometry: largePlates, partLighting: largePlateNormals);
-            evolvedPlates[i] = BuildPart($"Godzilla Evolved dorsal spines {i + 1}", bands[i], vertexUv: crestPaint,
+            evolvedPlates[i] = BuildPart($"Godzilla Evolved dorsal spines {i + 1}", bands[i], row: i, vertexUv: crestPaint,
                 partGeometry: evolvedPositions, partLighting: evolvedNormals);
         }
 
@@ -423,6 +440,7 @@ internal static class RiftmawModel
             if (paintedCrest[vertex])
                 return;
             paintedCrest[vertex] = true;
+            rows[vertex] = PlateRow(source[vertex]);
             Vector3 p = source[vertex];
             int bone = weights[vertex].boneIndex0;
             int band = Band(vertex);
@@ -448,7 +466,7 @@ internal static class RiftmawModel
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
 
         Mesh BuildPart(string name, List<int> triangles, Vector2[] uniqueUv = null, Vector2[] vertexUv = null,
-            Vector3[] partGeometry = null, Vector3[] partLighting = null)
+            Vector3[] partGeometry = null, Vector3[] partLighting = null, int row = -1)
         {
             var indices = new int[triangles.Count];
             var partPositions = new List<Vector3>();
@@ -492,6 +510,33 @@ internal static class RiftmawModel
             mesh.SetTriangles(indices, 0);
             if (closedLip != null)
                 mesh.AddBlendShapeFrame("Closed mouth fit", 100f, closedLip, null, null);
+            if (row >= 0)
+            {
+                // Adjacent renderers duplicate the edge vertices. Drive both copies
+                // from the same row and pin the base to the unmodified hide.
+                int first = row, last = row;
+                foreach (int v in remap.Keys)
+                {
+                    first = Mathf.Min(first, rows[v]);
+                    last = Mathf.Max(last, rows[v]);
+                }
+                FirstLift[row] = first;
+                for (int slot = first; slot <= last; slot++)
+                {
+                    var delta = new Vector3[partPositions.Count];
+                    foreach (var pair in remap)
+                    {
+                        int v = pair.Key;
+                        if (rows[v] != slot || weldedToHide[v]) continue;
+                        float rise = Smooth(0.05f, 0.95f, vertexUv[v].x);
+                        float spine = Smooth(10f, 20f, slot);
+                        float length = Mathf.Lerp(0.09f, 0.32f, Smooth(0f, 22f, slot));
+                        Vector3 axis = Vector3.Lerp(Vector3.up, new Vector3(0f, 0.42f, -0.91f), spine);
+                        delta[pair.Value] = axis.normalized * (rise * length);
+                    }
+                    mesh.AddBlendShapeFrame($"Plate {slot}", 100f, delta, null, null);
+                }
+            }
             return mesh;
         }
 

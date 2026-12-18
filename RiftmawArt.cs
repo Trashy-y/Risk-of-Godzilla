@@ -93,6 +93,8 @@ public sealed class RiftmawRig : MonoBehaviour
     private bool skywardBreath;
     private bool aimedBreath;
     private bool blastPose;
+    private int nextClick;
+    private bool platesRaised;
     private float blastPower = 1f;
     internal SkinnedMeshRenderer HideRenderer;
     private GodzillaSkin Skin => RiftmawModel.SkinFor(DorsalRenderers[0]);
@@ -132,6 +134,7 @@ public sealed class RiftmawRig : MonoBehaviour
     internal void SetBlastMode(bool full, float heat)
     {
         blastPose = true;
+        nextClick = 0;
         // A fuller Reactor gives a bigger wind-up and a harder recoil; 100% Heat goes furthest.
         blastPower = full ? 1.35f : Mathf.Lerp(0.75f, 1.15f, heat);
     }
@@ -735,13 +738,13 @@ public sealed class RiftmawRig : MonoBehaviour
                 float power = blastPower;
                 float set = Ease(0f, 0.34f, windup) * (1f - Ease(0.32f, 0.58f, elapsed));
                 float dip = Pulse(windup, 0.23f, 0.56f);
-                float rear = Ease(0.17f, 0.67f, windup) * (1f - Ease(0.73f, 0.98f, windup));
-                float drawBack = Ease(0.27f, 0.71f, windup) * (1f - Ease(0.78f, 0.98f, windup));
-                float drive = Ease(0.74f, 0.98f, windup) * (1f - Ease(0.015f, 0.15f, elapsed));
+                float rear = Ease(0.17f, 0.67f, windup) * (1f - Ease(0.89f, 0.995f, windup));
+                float drawBack = Ease(0.27f, 0.71f, windup) * (1f - Ease(0.89f, 0.995f, windup));
+                float drive = Ease(0.89f, 0.995f, windup) * (1f - Ease(0.015f, 0.15f, elapsed));
                 float kick = Pulse(elapsed, 0.14f, 0.39f) * power;
                 float lag = Pulse(elapsed - 0.055f, 0.145f, 0.405f) * power;
                 float catchLoad = Pulse(elapsed - 0.20f, 0.17f, 0.38f) * power;
-                float sight = Ease(0.78f, 0.98f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.32f, elapsed));
+                float sight = Ease(0.89f, 0.995f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.32f, elapsed));
                 Vector3 aim = !charging && beamReady ? (beamTarget - Mouth.position).normalized
                     : Body && Body.inputBank ? Body.inputBank.aimDirection : transform.forward;
                 float pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -0.82f, 0.92f)) * Mathf.Rad2Deg;
@@ -752,7 +755,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 head.x = Mathf.Lerp(head.x, pitch - torso.x, sight);
                 head.y -= torso.y * 0.85f * set;
                 headReach += -0.045f * drawBack + 0.10f * drive - 0.055f * lag;
-                float gape = Ease(0.31f, 0.86f, windup) * (1f - Ease(0.19f, 0.51f, elapsed));
+                float gape = Ease(0.76f, 0.97f, windup) * (1f - Ease(0.19f, 0.51f, elapsed));
                 jaw = Mathf.Lerp(ClosedJaw, 9f + 9f * drive + 6f * kick, gape);
                 height += -0.065f * set - 0.115f * dip + 0.105f * rear - 0.115f * drive
                     - 0.085f * lag - 0.095f * catchLoad;
@@ -1072,7 +1075,8 @@ public sealed class RiftmawRig : MonoBehaviour
         else if (action == KaijuAction.Charge)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
-            breathFx.Charge(phase, heat, skin);
+            if (!blastPose || phase > 0.84f)
+                breathFx.Charge(blastPose ? Ease(0.84f, 0.99f, phase) : phase, heat, skin);
         }
         else if (action == KaijuAction.Beam && beamReady)
         {
@@ -1104,6 +1108,9 @@ public sealed class RiftmawRig : MonoBehaviour
         }
     }
 
+    // Lock intervals tighten as the wave approaches the shoulders.
+    private static float PlateLock(float row) => 0.075f + 0.815f * row * (1.62f - 0.62f * row);
+
     private void AnimateDorsalGlow(float phase, float heat, float dt, GodzillaSkin skin, bool paleBreath)
     {
         bool charging = action == KaijuAction.Charge;
@@ -1116,6 +1123,20 @@ public sealed class RiftmawRig : MonoBehaviour
         float activeGlow = firing ? (1f - 0.68f * Ease(0.62f, 1f, phase)) : charging ? phase : 0f;
         dorsalAfterglow = charging || firing ? activeGlow : dorsalAfterglow * Mathf.Exp(-7.5f * dt);
         float front = charging ? Mathf.Clamp01(phase * 1.16f) : 1f;
+        bool winding = blastPose && charging;
+        float extension = winding ? 1f : blastPose && firing ? 1f - Ease(0f, 0.095f, elapsed) : 0f;
+        float last = DorsalRenderers.Length - 1f;
+        if (winding)
+        {
+            while (nextClick <= last && phase >= PlateLock(nextClick / last))
+            {
+                Util.PlaySound("Play_bandit2_R_load", Body ? Body.gameObject : gameObject);
+                nextClick++;
+            }
+            float end = Mathf.Min(nextClick, last) / last;
+            float begin = Mathf.Max(0, nextClick - 1) / last;
+            front = Mathf.Lerp(begin, end, Mathf.InverseLerp(PlateLock(begin), PlateLock(end), phase));
+        }
         glow ??= new MaterialPropertyBlock();
         for (int i = 0; i < DorsalRenderers.Length; i++)
         {
@@ -1123,9 +1144,29 @@ public sealed class RiftmawRig : MonoBehaviour
             float start = aimedBreath ? 0.02f + band * 0.81f : 0.025f + band * 0.72f;
             float lit = charging ? Ease(start, start + (aimedBreath ? 0.15f : 0.21f), phase) : dorsalAfterglow;
             float wave = charging ? Mathf.Max(0f, 1f - Mathf.Abs(front - band) * 4.1f) * lit : firingPulse;
+            if (winding)
+            {
+                float latch = PlateLock(band);
+                lit = Ease(latch - 0.034f, latch, phase);
+                wave = lit * (1f - Ease(latch, latch + 0.065f, phase));
+            }
+            if (extension > 0f || platesRaised)
+            {
+                var mesh = (SkinnedMeshRenderer)DorsalRenderers[i];
+                int count = mesh.sharedMesh.blendShapeCount;
+                for (int j = 0; j < count; j++)
+                {
+                    float row = (RiftmawModel.FirstLift[i] + j) / last;
+                    float time = phase - PlateLock(row);
+                    float lift = winding ? Ease(Mathf.Lerp(-0.042f, -0.014f, row), 0f, time)
+                        * (1f + 0.16f * (1f - Ease(0f, 0.025f, time))) : extension;
+                    mesh.SetBlendShapeWeight(j, 100f * lift);
+                }
+            }
             // Stored Heat simmers in the plates: they warm steadily as it builds, and past half Heat a slow
             // pulse climbs from tail to neck so a full reactor reads at a glance on every skin.
             float simmer = heat * (0.35f + 0.65f * heat) * (1f + 0.14f * heat * Mathf.Sin(Time.time * 2.4f - band * 2.2f));
+            if (winding) simmer *= 1f - Ease(0f, 0.065f, phase);
             float power = 0.018f + 0.95f * simmer + lit * Mathf.Lerp(1.8f, 2.65f, fuel) + wave * 2.4f;
             Renderer plate = DorsalRenderers[i];
             plate.GetPropertyBlock(glow);
@@ -1151,6 +1192,7 @@ public sealed class RiftmawRig : MonoBehaviour
             plate.SetPropertyBlock(glow);
         }
 
+        platesRaised = extension > 0f;
         if (!dorsalLight && (charging || firing))
         {
             dorsalLight = RiftmawArt.Node(transform, "Dorsal Charge Light", Vector3.zero).gameObject.AddComponent<Light>();
