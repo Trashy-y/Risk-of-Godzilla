@@ -90,7 +90,8 @@ public sealed class RiftmawRig : MonoBehaviour
     private Vector3 beamTarget, beamNormal;
     private float beamHeat;
     private bool beamReady;
-    private bool skywardBreath;
+    private bool skywardBreath, quickBreath, venting;
+    private float ventAge = 1f;
     private bool aimedBreath;
     private bool blastPose;
     private int nextClick;
@@ -110,6 +111,12 @@ public sealed class RiftmawRig : MonoBehaviour
 
     internal void ClearAction()
     {
+        if (action == KaijuAction.Beam && !quickBreath)
+        {
+            ventAge = 0f;
+            venting = skywardBreath;
+        }
+        quickBreath = false;
         action = KaijuAction.Idle;
         beamReady = false;
         skywardBreath = false;
@@ -120,8 +127,9 @@ public sealed class RiftmawRig : MonoBehaviour
         skywardFx?.Hide();
     }
 
-    internal void SetBreathMode(bool skyward)
+    internal void SetBreathMode(bool skyward, bool quick)
     {
+        quickBreath = quick;
         skywardBreath = skyward;
         aimedBreath = !skyward;
         if (skyward)
@@ -185,6 +193,7 @@ public sealed class RiftmawRig : MonoBehaviour
             wave.Rise = MakeRing("Rising front", new Color(0.92f, 1f, 0.82f), 0.26f);
             wave.RiseEcho = MakeRing("Rising echo", new Color(0.72f, 0.8f, 0.55f), 0.18f);
             wave.Height = rise;
+            wave.Fracture();
         }
         Util.PlaySound("Play_parent_attack1_slam", gameObject);
         Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
@@ -541,13 +550,13 @@ public sealed class RiftmawRig : MonoBehaviour
                 // twists away, then the whole upper body whips round as the claws rake down and across.
                 const float contact = RendingClaws.Contact;
                 float side = mirrored ? -1f : 1f;
-                float slash = Ease(0.30f, contact, phase);
+                float slash = Ease(mirrored ? 0.24f : 0.28f, contact, phase);
                 float through = Ease(contact, 0.66f, phase);
                 float recover = Ease(0.68f, 1f, phase);
                 float weight = Ease(0.02f, 0.26f, phase) * (1f - recover);
                 float raked = slash * (1f - recover);
                 hipTwist = 0.42f + 0.16f * raked;
-                float twist = side * Mathf.Lerp(Mathf.Lerp(-27f, 31f, slash), 38f, through) * weight;
+                float twist = side * Mathf.Lerp(Mathf.Lerp(-27f, 31f, slash), (mirrored ? 46f : 39f), through) * weight;
                 torso += new Vector3(Mathf.Lerp(Mathf.Lerp(-7f, 17f, slash), 21f, through) * weight, twist,
                     side * Mathf.Lerp(Mathf.Lerp(-9f, 12f, slash), 14f, through) * weight);
                 head += new Vector3(Mathf.Lerp(Mathf.Lerp(-7f, 6f, slash), 3f, through) * weight,
@@ -569,7 +578,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 var brace = new Vector3(Mathf.Lerp(-34f, 24f, slash), side * -8f * slash, side * 12f * slash) * weight;
                 float braceElbow = -Mathf.Lerp(46f, 24f, slash) * weight;
 
-                float footDown = contact - 0.05f;
+                float footDown = contact - 0.14f;
                 float placement = Ease(0.10f, footDown, phase) * (1f - Ease(0.74f, 1f, phase));
                 float lift = 0.095f * Pulse(phase - 0.08f, 0.16f, footDown - 0.08f)
                     + 0.05f * Pulse(phase - 0.74f, 0.12f, 0.26f);
@@ -603,17 +612,17 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float contact = RendingClaws.BiteContact;
                 float rear = Ease(0.03f, 0.30f, phase) * (1f - Ease(0.30f, contact - 0.02f, phase));
                 float lunge = Ease(0.29f, contact, phase) * (1f - Ease(0.66f, 0.98f, phase));
-                float tear = Pulse(phase - contact, 0.10f, 0.34f);
+                float tear = Pulse(phase - contact - 0.035f, 0.17f, 0.44f);
                 float shakeWeight = Pulse(phase - contact, 0.05f, 0.26f);
-                float shake = Mathf.Sin((phase - contact) * 58f) * shakeWeight;
+                float shake = Mathf.Sin((phase - contact) * 23f) * shakeWeight;
                 float mouthOpen = Ease(0.10f, 0.33f, phase) * (1f - Ease(contact - 0.04f, contact, phase));
                 torso += new Vector3(8f * rear + 27f * lunge - 9f * tear, 7f * shake, -3f * rear + 4f * shake);
-                head += new Vector3(-13f * rear - 9f * lunge - 7f * tear, -0.85f * torso.y + 15f * shake,
+                head += new Vector3(6f * rear - 9f * lunge - 14f * tear, -0.85f * torso.y + 15f * shake,
                     -0.6f * torso.z + 7f * shake);
                 head.x -= biteLift * Mathf.Max(10f * rear, 33f * lunge);
                 headReach = -0.04f * rear + 0.12f * lunge - 0.05f * tear;
                 jaw = Mathf.Lerp(ClosedJaw, 20f, mouthOpen);
-                travel += -0.11f * rear + 0.40f * lunge - 0.09f * tear;
+                travel += -0.11f * rear + 0.40f * lunge - 0.25f * tear;
                 height += 0.05f * rear - 0.21f * lunge;
                 // Claws spread wide and high on the rear, then clutch in as the jaws strike and drag back.
                 leftArm += new Vector3(-48f * rear - 62f * lunge + 24f * tear, 0f, -26f * rear + 20f * lunge);
@@ -660,17 +669,17 @@ public sealed class RiftmawRig : MonoBehaviour
                 // back with the arms thrown wide, hangs for a beat, then drives the foot down with everything
                 // behind it. The body crashes into a deep crouch, shudders, and roars before hauling itself up.
                 const float contact = SeismicStomp.Contact;
-                float rise = Ease(0.03f, 0.28f, phase);
+                float rise = Ease(0.10f, 0.32f, phase);
                 float drive = Ease(0.37f, contact - 0.015f, phase);
-                float recover = Ease(0.70f, 1f, phase);
+                float recover = Ease(0.61f, 1f, phase);
                 float raised = rise * (1f - drive);
                 float impact = drive * (1f - recover);
                 float jolt = Pulse(phase - (contact - 0.01f), 0.025f, 0.14f);
                 float roar = Pulse(phase - (contact + 0.05f), 0.11f, 0.40f);
                 float replant = Pulse(phase - 0.74f, 0.11f, 0.26f);
-                height += 0.11f * raised - 0.40f * impact - 0.16f * jolt;
+                height += 0.11f * raised - 0.32f * impact - 0.14f * jolt;
                 travel += -0.10f * raised + 0.24f * impact;
-                lateral += 0.13f * raised - 0.04f * impact;
+                lateral -= 0.15f * Ease(0f, 0.14f, phase) * (1f - drive) - 0.04f * impact;
                 torso += new Vector3(-15f * raised + 30f * impact + 9f * jolt - 6f * roar, 8f * raised - 4f * impact,
                     9f * raised + 5f * impact);
                 head += new Vector3(-14f * raised + 12f * jolt - 17f * roar, -torso.y * 0.75f, -torso.z * 0.62f);
@@ -698,7 +707,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 const float launch = FlyingDropkick.LaunchPose;
                 const float hit = FlyingDropkick.ImpactPose;
                 float crouch = Pulse(phase, launch - 0.08f, launch + 0.06f);
-                float sail = Ease(launch - 0.03f, launch + 0.08f, phase) * (1f - Ease(hit, hit + 0.12f, phase));
+                float sail = Ease(launch - 0.08f, launch + 0.025f, phase) * (1f - Ease(hit, hit + 0.12f, phase));
                 float flop = Ease(hit - 0.01f, hit + 0.05f, phase) * (1f - Ease(0.80f, 0.98f, phase));
                 float sitUp = Pulse(phase - 0.78f, 0.10f, 0.22f);
                 float wobble = Mathf.Sin(Time.time * 21f);
@@ -708,7 +717,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 pelvisPitch = 0.36f + 0.58f * sail + 0.4f * flop;
                 height += -0.22f * crouch + 0.10f * sail - 0.42f * flop;
                 travel += -0.12f * crouch - 0.30f * sail - 0.22f * flop + 0.12f * sitUp;
-                torso += new Vector3(19f * crouch - 88f * sail - 46f * flop + 30f * sitUp + 4f * flail,
+                torso += new Vector3(11f * crouch - 88f * sail - 46f * flop + 30f * sitUp + 4f * flail,
                     0f, 7f * flail + 5f * flop * wobble * (1f - Ease(hit + 0.05f, 0.82f, phase)));
                 // The head stays craned forward at the target however far back the body tips.
                 head += new Vector3(-12f * crouch + 50f * sail + 30f * flop - 12f * sitUp, -4f * flail, -6f * flail);
@@ -781,16 +790,28 @@ public sealed class RiftmawRig : MonoBehaviour
             {
                 bool charging = action == KaijuAction.Charge;
                 float elapsed = progressRate > 0f ? phase / progressRate : 0f;
-                float unload = charging || progressRate <= 0f ? 0f : 1f - Ease(0f, 0.24f, (1f - phase) / progressRate);
+                float unload = charging || skywardBreath || progressRate <= 0f ? 0f : 1f - Ease(0f, 0.24f, (1f - phase) / progressRate);
                 float brace = charging ? Ease(0f, 0.69f, phase) : 1f - 0.32f * unload;
                 float gather = charging ? Pulse(phase - 0.06f, 0.49f, 0.94f) : 0f;
+                if (quickBreath)
+                {
+                    float snap = charging ? Ease(0f, 0.78f, phase) : 1f - Ease(0.74f, 1f, phase);
+                    float recoil = charging ? 0f : Pulse(elapsed, 0.058f, 0.22f);
+                    float pitch = Body && Body.inputBank ? -Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                    torso.x -= 4f * snap + 6f * recoil;
+                    head.x = Mathf.Lerp(head.x, pitch - torso.x, snap);
+                    headReach += 0.09f * snap - 0.12f * recoil;
+                    jaw = Mathf.Lerp(ClosedJaw, 9f, snap);
+                    ignition = snap;
+                    break;
+                }
                 float kick = charging ? 0f : Pulse(elapsed, 0.047f, 0.26f);
                 float aimUp = Body && Body.inputBank
                     ? Mathf.Asin(Mathf.Clamp(Body.inputBank.aimDirection.y, -0.72f, 0.985f)) * Mathf.Rad2Deg : 0f;
                 if (skywardBreath)
                     aimUp = Mathf.Lerp(aimUp, 88f, charging ? Ease(0.17f, 0.92f, phase) : 1f - unload);
-                torso.x += (skywardBreath ? -25f : -9f) * brace + 11f * gather - 16f * kick;
-                head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + (skywardBreath ? 7f : 19f) * gather - 7f * kick;
+                torso.x += (skywardBreath ? -32f : -9f) * brace - 8f * gather - 16f * kick;
+                head.x = Mathf.Lerp(head.x, -aimUp - torso.x, brace) + (skywardBreath ? 4f : -10f) * gather - 7f * kick;
                 float pressure = charging ? 0f : (1f - unload) * Mathf.Sin(Time.time * 16f);
                 torso.x += 1.1f * pressure;
                 head.x -= 0.7f * pressure;
@@ -810,6 +831,28 @@ public sealed class RiftmawRig : MonoBehaviour
                 tailLift = 2f * gather - 5f * kick;
                 ignition = charging ? Ease(0.05f, 1f, phase) : (1f - 0.32f * unload);
                 break;
+            }
+        }
+
+        if (ventAge < 0.55f)
+        {
+            ventAge = action == KaijuAction.Idle ? ventAge + dt : 1f;
+            if (venting && ventAge < 0.55f)
+            {
+                float exhale = Pulse(ventAge, 0.12f, 0.55f);
+                float arch = 1f - Ease(0f, 0.38f, ventAge);
+                torso.x -= 32f * arch;
+                head.x += 9f * exhale - 56f * arch;
+                height -= 0.15f * arch;
+                travel -= 0.10f * arch;
+                jaw = Mathf.Lerp(ClosedJaw, 10f, Mathf.Max(arch, 0.65f * exhale));
+                flameBreath ??= new RiftmawFlameBreath(transform, Mouth);
+                flameBreath.Exhale(ventAge / 0.55f, Vector3.Slerp(transform.forward, Vector3.up, arch));
+            }
+            else if (venting)
+            {
+                flameBreath?.Hide();
+                venting = false;
             }
         }
 
@@ -1147,6 +1190,13 @@ public sealed class RiftmawRig : MonoBehaviour
             float start = aimedBreath ? 0.02f + band * 0.81f : 0.025f + band * 0.72f;
             float lit = charging ? Ease(start, start + (aimedBreath ? 0.15f : 0.21f), phase) : dorsalAfterglow;
             float wave = charging ? Mathf.Max(0f, 1f - Mathf.Abs(front - band) * 4.1f) * lit : firingPulse;
+            if (charging && quickBreath)
+            {
+                lit = Ease(band * 0.69f, band * 0.69f + 0.21f, phase);
+                wave = lit * (1f - Ease(0.22f + band * 0.69f, 0.54f + band * 0.69f, phase));
+            }
+            if (!charging && !firing && ventAge < 0.55f)
+                lit = Mathf.Max(lit, 0.38f * (1f - Ease(0f, 0.53f - band * 0.38f, ventAge)));
             if (winding)
             {
                 float latch = PlateLock(band);
@@ -1262,14 +1312,14 @@ public sealed class RiftmawRig : MonoBehaviour
 
             // Through the spin the tail is flung out behind the turn, dragging further back toward the tip, and
             // lifts off the ground to sweep at body height. When the body stops it keeps going and wraps round.
-                float localPhase = sweepPhase - distance * 0.10f;
+            float localPhase = sweepPhase - distance * 0.10f;
             float turnPoint = Mathf.InverseLerp(TailSweep.SpinStart, TailSweep.SpinEnd, localPhase);
             float spinSpeed = turnPoint > 0f && turnPoint < 1f ? 4f * turnPoint * (1f - turnPoint) : 0f;
             float coil = Pulse(localPhase, TailSweep.SpinStart - 0.01f, TailSweep.SpinStart + 0.14f);
             float overrun = Pulse(localPhase - (TailSweep.SpinEnd - 0.08f), 0.12f, 0.40f);
             float sweepWeight = Ease(0.02f, 0.18f, localPhase) * (1f - Ease(0.84f, 1.08f, localPhase));
             float strikeYaw = yaw * (1f - sweepWeight) + 18f * coil * distance
-                - Mathf.Lerp(6f, 48f, distance) * spinSpeed + Mathf.Lerp(14f, 62f, distance) * overrun;
+                - Mathf.Lerp(3f, 60f, distance * distance) * spinSpeed + Mathf.Lerp(14f, 62f, distance) * overrun;
             float fling = Mathf.Max(spinSpeed, 0.6f * overrun);
             if (reset)
                 tailYaw[i] = tailYawVelocity[i] = 0f;
@@ -1310,6 +1360,8 @@ public sealed class RiftmawRig : MonoBehaviour
             }
             Vector3 strikeDirection = Quaternion.AngleAxis(tailYaw[i], Vector3.up) * back;
             Vector3 direction = Vector3.Slerp(trail, strikeDirection, sweepWeight);
+            if (action == KaijuAction.Dropkick)
+                direction = Vector3.Slerp(direction, back, Ease(0.13f, 0.30f, phase) * (1f - Ease(0.61f, 0.89f, phase)));
             float length = tailLengths[i] * scale;
             // Taper from the heavy base to the tip. Measure support relative to
             // this link, so a ledge never substitutes the player's floor height.
@@ -1759,12 +1811,70 @@ public sealed class StompRing : MonoBehaviour
 {
     public LineRenderer Main, Echo, Rise, RiseEcho;
     public float Radius, Height;
+    private LineRenderer[] cracks, chips;
+    private int dustStep;
+
+    internal void Fracture()
+    {
+        cracks = new LineRenderer[8];
+        chips = new LineRenderer[12];
+        for (int i = 0; i < cracks.Length; i++)
+        {
+            var line = cracks[i] = RiftmawArt.Line(transform, "Fracture", new Color(0.19f, 0.14f, 0.10f), 0.12f);
+            line.useWorldSpace = true;
+            line.positionCount = 7;
+            int count = 0;
+            for (int j = 0; j < 7; j++)
+            {
+                float angle = i * 0.7854f + 0.09f * Mathf.Sin(i * 7f + j * 4f);
+                Vector3 point = transform.TransformPoint(new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (j * 0.94f));
+                if (!Physics.Raycast(point + Vector3.up, Vector3.down, out var hit, 2f,
+                    LayerIndex.world.mask, QueryTriggerInteraction.Ignore)) break;
+                line.SetPosition(j, hit.point + hit.normal * 0.045f);
+                count++;
+            }
+            line.positionCount = count;
+            line.enabled = count > 1;
+        }
+        for (int i = 0; i < chips.Length; i++)
+        {
+            var chip = chips[i] = RiftmawArt.Line(transform, "Stone", new Color(0.43f, 0.34f, 0.24f), 0.13f);
+            chip.useWorldSpace = false;
+            chip.enabled = true;
+        }
+    }
+
+    private void DrawFracture(float phase)
+    {
+        foreach (var line in cracks)
+            line.widthMultiplier = 0.14f * (1f - Mathf.SmoothStep(0f, 1f, phase));
+        for (int i = 0; i < chips.Length; i++)
+        {
+            float angle = i * 2.4f;
+            Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            Vector3 p = radial * (0.65f + phase * (2f + i % 4)) + Vector3.up * (phase * (1f - phase) * (7f + i % 5 * 3f));
+            chips[i].SetPosition(0, p);
+            chips[i].SetPosition(1, p + radial * 0.12f + Vector3.up * (0.16f - 0.32f * phase));
+            chips[i].enabled = phase < 1f;
+        }
+        while (dustStep < 2 && phase >= 0.14f + 0.26f * dustStep)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * 0.7854f + dustStep * 0.39f;
+                Vector3 p = transform.TransformPoint(new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (2f + 3f * dustStep));
+                RiftmawArt.DustAt(p, RiftmawArt.FootDust, 0.85f, out _);
+            }
+            dustStep++;
+        }
+    }
     private float time;
 
     private void Update()
     {
         time += Time.deltaTime;
         float age = time / 0.46f;
+        if (cracks != null) DrawFracture(Mathf.Clamp01(time / 0.67f));
         if (age >= 1f && (!Rise || time >= 0.7f))
         {
             Destroy(gameObject);

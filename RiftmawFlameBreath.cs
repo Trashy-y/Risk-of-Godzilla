@@ -49,6 +49,18 @@ internal sealed class RiftmawFlameBreath
         mouthLight.enabled = impactLight.enabled = false;
     }
 
+    internal void Exhale(float phase, Vector3 forward)
+    {
+        root.gameObject.SetActive(true);
+        for (int i = 0; i < 5; i++)
+        {
+            float t = Mathf.Clamp01(phase * 1.45f - i * 0.11f);
+            Vector3 flow = forward + Vector3.up * (0.24f + t);
+            DrawPuff(stream[i], mouth.position + flow * (1.25f * t), flow,
+                new Color(0.62f, 0.78f, 0.86f), 0.26f + t, 0.52f + t, 0.26f * Mathf.Sin(t * Mathf.PI));
+        }
+    }
+
     internal void Charge(float phase)
     {
         root.gameObject.SetActive(true);

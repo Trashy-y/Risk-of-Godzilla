@@ -65,7 +65,8 @@ public abstract class RiftmawSkill : BaseSkillState
     }
 
     protected int Blast(Vector3 center, float radius, float multiplier, float proc, float force,
-        DamageType damageType, BlastAttack.CustomFilter filter = null, Vector3 bonusForce = default)
+        DamageType damageType, BlastAttack.CustomFilter filter = null, Vector3 bonusForce = default,
+        System.Collections.Generic.HashSet<HealthComponent> struck = null, bool? critical = null)
     {
         var result = new BlastAttack
         {
@@ -79,12 +80,18 @@ public abstract class RiftmawSkill : BaseSkillState
             baseForce = force,
             bonusForce = bonusForce,
             procCoefficient = proc,
-            crit = RollCrit(),
+            crit = critical ?? RollCrit(),
             damageType = new DamageTypeCombo(damageType, DamageTypeExtended.Generic, GetSkillDamageSource()),
             falloffModel = BlastAttack.FalloffModel.None,
             losType = BlastAttack.LoSType.NearestHit,
             filterCallback = filter
         }.Fire();
+        if (struck != null && result.hitCount > 0)
+            for (int i = 0; i < result.hitCount; i++)
+            {
+                var hurt = result.hitPoints[i].hurtBox;
+                if (hurt) struck.Add(hurt.healthComponent);
+            }
         return result.hitCount;
     }
 
@@ -105,7 +112,7 @@ public sealed class RendingClaws : RiftmawSkill
     private int strike;
     private float duration;
     private float biteLift;
-    private bool hit;
+    private bool hit, planted;
 
     public override void OnEnter()
     {
@@ -124,6 +131,11 @@ public sealed class RendingClaws : RiftmawSkill
         bool bite = strike == 2;
         float contact = bite ? BiteContact : Contact;
         PoseStrike(progress);
+        if (!bite && !planted && progress >= contact - 0.14f)
+        {
+            planted = true;
+            Reactor.Rig.BraceDust(strike == 1, 0.48f);
+        }
         float commitment = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, contact, progress))
             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(contact + 0.10f, 1f, progress)));
         SetMovement(inputBank.moveVector * Mathf.Lerp(0.76f, 0.39f, commitment), Facing);
@@ -150,7 +162,7 @@ public sealed class RendingClaws : RiftmawSkill
             if (targets > 0)
                 Reactor.Rig.BraceOnContact(bite ? 0.95f : 0.62f);
             Reactor.Rig.AttackImpact(bite ? (targets > 0 ? 0.145f : 0.081f) : (targets > 0 ? 0.088f : 0.042f));
-            Reactor.Rig.BraceDust(!bite && strike == 1, bite ? 0.64f : 0.48f);
+            if (bite) Reactor.Rig.BraceDust(false, 0.64f);
         }
         if (isAuthority && progress >= 1f)
             outer.SetNextStateToMain();
@@ -165,8 +177,53 @@ public sealed class TailSweep : RiftmawSkill
     // The body makes one full clockwise turn between these points, so the tail sweeps a whole circle.
     internal const float SpinStart = 0.22f;
     internal const float SpinEnd = 0.72f;
-    // The tail passes through the front of the original facing halfway round.
-    internal const float Contact = 0.50f;
+    private readonly System.Collections.Generic.HashSet<HealthComponent> victims = new();
+    private readonly float[] previous = new float[3], current = new float[3];
+    private float lastPhase;
+    private bool? sweepCrit;
+    private int sampledFrame = -1;
+
+    private bool InSweep(HealthComponent target)
+    {
+        if (victims.Contains(target)) return false;
+        Vector3 offset = Vector3.ProjectOnPlane(target.body.corePosition - characterBody.corePosition, Vector3.up);
+        float distance = offset.magnitude;
+        if (distance < 1.35f) return true;
+        int band = distance < 3f ? 0 : distance < 6f ? 1 : 2;
+        float angle = Vector3.SignedAngle(-Facing, offset, Vector3.up);
+        float half = 0.5f * Mathf.Abs(current[band] - previous[band]);
+        float margin = Mathf.Atan2(1.35f, distance) * Mathf.Rad2Deg;
+        return Mathf.Abs(Mathf.DeltaAngle(angle, (previous[band] + current[band]) * 0.5f)) <= half + margin;
+    }
+
+    private void Sweep(float progress)
+    {
+        if (sampledFrame == Time.frameCount && progress < 0.88f) return;
+        sampledFrame = Time.frameCount;
+        sweepCrit ??= RollCrit();
+        // Unwrap the rendered joints around the expected turn to cover skipped frames.
+        var rig = Reactor.Rig;
+        for (int i = 0; i < 3; i++)
+        {
+            previous[i] = current[i];
+            Transform joint = rig.Tail[(rig.Tail.Length - 1) * (i + 1) / 3];
+            Vector3 sample = i == 2 ? joint.TransformPoint(rig.TailTipOffset) : joint.position;
+            float observed = Vector3.SignedAngle(-Facing,
+                Vector3.ProjectOnPlane(sample - characterBody.corePosition, Vector3.up), Vector3.up);
+            float expected = 360f * SpinTurn(progress);
+            current[i] = expected + Mathf.Clamp(Mathf.DeltaAngle(expected, observed), -75f, 75f);
+            if (progress >= 0.88f) current[i] = Mathf.Max(360f, current[i]);
+        }
+        int before = victims.Count;
+        Blast(characterBody.corePosition, 9.5f, 4.25f, 1f, 3800f, DamageType.Generic,
+            target => InSweep(target.healthComponent), Vector3.up * 1600f, victims, sweepCrit);
+        if (victims.Count == before) return;
+        Reactor.AddHeat((before == 0 ? 10f : 0f) + 5f * (Mathf.Min(5, victims.Count) - Mathf.Min(5, before)));
+        if (before != 0) return;
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        Reactor.Rig.BraceOnContact(0.85f);
+        Reactor.Rig.AttackImpact(0.205f);
+    }
     private float duration;
     private bool hit, swung;
 
@@ -194,25 +251,14 @@ public sealed class TailSweep : RiftmawSkill
             swung = true;
             Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
         }
-        if (!hit && progress >= Contact)
+        if (isAuthority && progress >= SpinStart && lastPhase < 0.88f)
+            Sweep(progress);
+        lastPhase = progress;
+        if (!hit && progress >= 0.50f)
         {
             hit = true;
-            int targets = 0;
-            if (isAuthority)
-            {
-                // The tail sweeps the whole circle, so everything in reach is hurled outward and up.
-                targets = Blast(characterBody.corePosition, 9.5f, 4.25f, 1f, 3800f, DamageType.Generic,
-                    bonusForce: Vector3.up * 1600f);
-                if (targets > 0)
-                    Reactor.AddHeat(10f + 5f * Mathf.Min(5, targets));
-            }
-            Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
-            if (targets > 0)
-                Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
-            if (targets > 0)
-                Reactor.Rig.BraceOnContact(0.85f);
-            Reactor.Rig.AttackImpact(targets > 0 ? 0.205f : 0.11f);
             Reactor.Rig.BraceDust(false, 0.93f);
+            if (victims.Count == 0) Reactor.Rig.AttackImpact(0.09f);
         }
         if (isAuthority && progress >= 1f)
             outer.SetNextStateToMain();
@@ -281,7 +327,7 @@ public sealed class SeismicStomp : RiftmawSkill
                 if (targets > 0)
                     Reactor.AddHeat(18f + 4f * Mathf.Min(4, targets));
             }
-            Reactor.Rig.Shockwave(characterBody.footPosition + Vector3.up * 0.15f, 9.5f, ColumnLift + 9f);
+            Reactor.Rig.Shockwave(Reactor.Rig.RightAnkle.position, 9.5f, ColumnLift + 9f);
         }
 
         SetMovement(Vector3.zero, travel);
@@ -365,7 +411,7 @@ public sealed class AtomicBreath : RiftmawSkill
     internal bool QuickShot { get; set; }
     // The full cooldown of the slot that fired this shot, so a quick shot from either special recharges in the same time.
     internal float SlotCooldown { get; set; } = RegularCooldown;
-    private float Charge => QuickShot ? QuickCharge : RegularCharge;
+    private float Charge => QuickShot ? QuickCharge : skyward ? 0.94f : RegularCharge;
 
     public override void OnEnter()
     {
@@ -375,7 +421,7 @@ public sealed class AtomicBreath : RiftmawSkill
             fullHeat = !QuickShot && Reactor.Heat >= 100f;
             skyward = fullHeat && GetAimRay().direction.y < AirAimThreshold;
         }
-        Reactor.Rig.SetBreathMode(skyward);
+        Reactor.Rig.SetBreathMode(skyward, QuickShot);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
     }
@@ -419,6 +465,7 @@ public sealed class AtomicBreath : RiftmawSkill
             if (fixedAge >= nextTick && nextTick < fireTime + channel)
             {
                 nextTick += SkywardPulseInterval;
+                Reactor.Rig.BraceOnContact(0.38f);
                 if (isAuthority)
                     Blast(characterBody.corePosition, SkywardRadius, SkywardDamage, 0.35f, 75f, DamageType.Generic);
             }
@@ -485,7 +532,7 @@ public sealed class AtomicBreath : RiftmawSkill
         skyward = reader.ReadBoolean();
         receivedMode = true;
         if (Reactor)
-            Reactor.Rig.SetBreathMode(skyward);
+            Reactor.Rig.SetBreathMode(skyward, QuickShot);
     }
 
     public override void OnExit()
@@ -552,7 +599,7 @@ public sealed class FlyingDropkick : RiftmawSkill
         if (landedAt < 0f)
         {
             float flight = fixedAge - launchedAt;
-            float drive = Mathf.InverseLerp(0f, FlightDrive, flight);
+            float drive = struck ? 0.78f : Mathf.SmoothStep(0f, 0.92f, Mathf.Clamp01(flight / 0.65f));
             Reactor.Rig.Pose(KaijuAction.Dropkick, Mathf.Lerp(LaunchPose, ImpactPose, drive));
 
             bool grounded = flight > 0.17f && characterMotor.isGrounded;
@@ -593,6 +640,14 @@ public sealed class FlyingDropkick : RiftmawSkill
         }
 
         float settle = Mathf.Clamp01((fixedAge - landedAt) / Recovery);
+        if (settle == 0f)
+        {
+            Reactor.Rig.BraceDust(true, 1.35f);
+            Reactor.Rig.BraceDust(false, 1.35f);
+            Reactor.Rig.AttackImpact(0.14f);
+        }
+        if (isAuthority && settle < 0.27f && characterMotor.isGrounded)
+            characterMotor.velocity = Facing * Mathf.SmoothStep(2.6f, 0f, settle / 0.27f) + Vector3.up * characterMotor.velocity.y;
         Reactor.Rig.Pose(KaijuAction.Dropkick, Mathf.Lerp(ImpactPose, 1f, settle), (1f - ImpactPose) / Recovery);
         if (isAuthority && settle >= 1f)
             outer.SetNextStateToMain();

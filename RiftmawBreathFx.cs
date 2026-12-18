@@ -147,12 +147,12 @@ internal sealed class RiftmawBreathFx
         }
         SetAppearance(halo, fringe, (jet ? 0.62f : original ? 1.68f : 0.83f) * width * spread, (0.30f + surge * 0.16f) * brightness);
         SetAppearance(sheath, plasma, (blast ? 0.98f : jet ? 0.32f : original ? 0.95f : 0.48f) * width * spread, (0.53f + surge * 0.23f) * brightness);
-        SetAppearance(core, blast ? Color.Lerp(hot, Color.white, 0.7f) : hot, (blast ? 0.57f : jet ? 0.15f : original ? 0.35f : 0.16f) * width * spread, (0.87f + surge * 0.13f) * brightness);
+        SetAppearance(core, blast ? Color.Lerp(hot, Color.white, 0.7f) : hot, (blast ? 0.57f : jet ? 0.24f : original ? 0.35f : 0.16f) * width * spread, (0.87f + surge * 0.13f) * brightness);
         for (int p = 0; p < BeamPoints; p++)
         {
             float t = p / (BeamPoints - 1f);
             float envelope = Mathf.Sin(t * Mathf.PI);
-            Vector3 wavering = Around(right, up, t * 16f - time * 25f) * (envelope * (blast ? 0.025f : 0.13f) * width);
+            Vector3 wavering = Around(right, up, t * 16f - time * 25f) * (envelope * (blast ? 0.025f : jet ? 0.055f : 0.13f) * width);
             centerline[p] = origin + delta * t + wavering;
         }
         SetBeamPath(halo);
