@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla takes slower, longer steps on level ground at the same movement speed. His hips settle after each foot lands, his arms follow the impact, and his shoulders sway less as he leans into the next step.
+
 Godzilla shortens his step when a tall rock blocks his foot. His toes adjust to the surface after the ankle tilts, and his supporting foot settles into small gaps at the crest. These adjustments preserve the knee bend.
 
 Godzilla checks the ground under each heel, sole and toe after the knees settle. His feet tilt and his hips rise over uneven rocks to reduce clipping while keeping the same limits on knee movement.
