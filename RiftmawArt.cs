@@ -743,7 +743,10 @@ public sealed class RiftmawRig : MonoBehaviour
                 // through the impulse, then let the weight roll back onto the lead foot.
                 bool charging = action == KaijuAction.Charge;
                 float windup = charging ? phase : 1f;
-                float elapsed = charging ? 0f : phase / progressRate;
+                // Keep the original pose curves in sync as recovery duration changes.
+                const float poseSpan = 0.58f;
+                float elapsed = charging ? 0f : phase * poseSpan;
+                const float releaseEnd = AtomicBlast.FlashDuration / AtomicBlast.Recovery * poseSpan;
                 float power = blastPower;
                 float set = Ease(0f, 0.34f, windup) * (1f - Ease(0.32f, 0.58f, elapsed));
                 float dip = Pulse(windup, 0.23f, 0.56f);
@@ -753,7 +756,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 float kick = Pulse(elapsed, 0.23f, 0.48f) * power;
                 float lag = Pulse(elapsed - 0.055f, 0.22f, 0.46f) * power;
                 float catchLoad = Pulse(elapsed - 0.30f, 0.14f, 0.28f) * power;
-                float sight = Ease(0.85f, 1f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.55f, elapsed));
+                float sight = Ease(0.85f, 1f, windup) * (1f - Ease(releaseEnd, 0.55f, elapsed));
                 Vector3 aim = !charging && beamReady ? (beamTarget - Mouth.position).normalized
                     : Body && Body.inputBank ? Body.inputBank.aimDirection : transform.forward;
                 float pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -0.82f, 0.92f)) * Mathf.Rad2Deg;
@@ -764,7 +767,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 head.x = Mathf.Lerp(head.x, pitch - torso.x, sight);
                 head.y -= torso.y * 0.85f * set;
                 headReach += -0.045f * drawBack + 0.10f * drive - 0.055f * lag;
-                float gape = Ease(0.63f, 0.88f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.57f, elapsed));
+                float gape = Ease(0.63f, 0.88f, windup) * (1f - Ease(releaseEnd, 0.57f, elapsed));
                 jaw = Mathf.Lerp(ClosedJaw, 15f + 4f * drive + 3f * kick, gape);
                 height += -0.065f * set - 0.115f * dip + 0.105f * rear - 0.115f * drive
                     - 0.085f * lag - 0.095f * catchLoad;
@@ -1157,7 +1160,7 @@ public sealed class RiftmawRig : MonoBehaviour
     }
 
     // Lock intervals tighten as the wave approaches the shoulders.
-    private static float PlateLock(float row) => 0.075f + 0.815f * row * (1.62f - 0.62f * row);
+    private static float PlateLock(float row) => 0.065f + 0.835f * row * (1.48f - 0.48f * row);
 
     private void AnimateDorsalGlow(float phase, float heat, float dt, GodzillaSkin skin, bool paleBreath)
     {
@@ -1172,7 +1175,7 @@ public sealed class RiftmawRig : MonoBehaviour
         dorsalAfterglow = charging || firing ? activeGlow : dorsalAfterglow * Mathf.Exp(-7.5f * dt);
         float front = charging ? Mathf.Clamp01(phase * 1.16f) : 1f;
         bool winding = blastPose && charging;
-        float extension = winding ? 1f : blastPose && firing ? 1f - Ease(0f, 0.095f, elapsed) : 0f;
+        float extension = winding ? 1f : blastPose && firing ? 1f - Ease(0f, 0.115f, elapsed) : 0f;
         float last = DorsalRenderers.Length - 1f;
         if (winding)
         {
@@ -1213,7 +1216,7 @@ public sealed class RiftmawRig : MonoBehaviour
                 {
                     float row = (RiftmawModel.FirstLift[i] + j) / last;
                     float time = phase - PlateLock(row);
-                    float lift = winding ? Ease(Mathf.Lerp(-0.042f, -0.014f, row), 0f, time)
+                    float lift = winding ? Ease(Mathf.Lerp(-0.042f, -0.020f, row), 0f, time)
                         * (1f + 0.16f * (1f - Ease(0f, 0.025f, time))) : extension;
                     mesh.SetBlendShapeWeight(j, 100f * lift);
                 }
