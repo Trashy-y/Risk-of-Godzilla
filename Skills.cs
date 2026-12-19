@@ -704,7 +704,8 @@ public sealed class AtomicBlast : RiftmawSkill
     internal const float FullHeatRadius = 18f;
     internal const float PartialHeatRadius = 16f;
     // The button is held for the tap window before the wind-up starts, including it in the total cast time.
-    private const float Charge = 3.9f - AtomicBreathInput.HoldThreshold;
+    internal const float CastTime = 3.9f;
+    private const float Charge = CastTime - AtomicBreathInput.HoldThreshold;
     internal const float FlashDuration = 0.43f;
     internal const float FullHeatGuardLead = 0.60f;
     internal const float Recovery = 0.70f;

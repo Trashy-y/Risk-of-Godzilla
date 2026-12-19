@@ -70,15 +70,17 @@ internal sealed class RiftmawContent : IContentPackProvider
     private readonly ContentPack pack = new();
     private static readonly FieldInfo SkillFamilyField = typeof(GenericSkill).GetField("_skillFamily", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
     private const string Prefix = "RIFTMAW_";
+    private static readonly string QuickShotText = "<style=cIsUtility>Tap:</style> Fire a piercing burst for "
+        + $"<style=cIsDamage>3 x {AtomicBreath.DamagePerTick * 100f:0}% damage</style> without spending Heat. {AtomicBreath.QuickCooldown:0.0}s cooldown.\r\n";
     private static readonly Dictionary<string, string> Text = new()
     {
         ["NAME"] = "Godzilla",
-        ["SUBTITLE"] = "The Fault Below",
-        ["DESCRIPTION"] = "Godzilla builds Reactor Heat in close combat and spends it on a piercing beam of Atomic Breath.<style=cSub>\r\n\r\n"
-            + "< ! > Finish the Rending Claws combo with the bite: it hits hardest and builds the most Heat.\r\n\r\n"
-            + "< ! > Tail Sweep builds more Heat for every enemy it hits. Spin into crowds.\r\n\r\n"
-            + "< ! > Tap Atomic Breath to fire without spending Heat. Hold it to pour your Heat into a piercing beam.\r\n\r\n"
-            + "< ! > Heat never decays. Bank it to 100% for a mushroom-cloud Atomic Blast.</style>\r\n",
+        ["SUBTITLE"] = "King of the Monsters",
+        ["DESCRIPTION"] = "Godzilla is a slow, durable brawler who builds Reactor Heat in close combat. Save it for a devastating atomic attack.<style=cSub>\r\n\r\n"
+            + "< ! > Finish your claw combo with a bite. Aim up to catch low-flying enemies.\r\n\r\n"
+            + "< ! > Let enemies close in, then use Tail Sweep to build Heat from up to five targets.\r\n\r\n"
+            + "< ! > Tap your Special to pick off distant threats. Heat never decays, so you can save it for a boss.\r\n\r\n"
+            + "< ! > At full Heat, hold Atomic Breath to scorch the area around you, or equip Atomic Blast to detonate a distant target.</style>",
         ["SKIN"] = "Godzilla 2014",
         ["SKIN_2019"] = "Godzilla 2019",
         ["SKIN_2024"] = "Godzilla 2024 Evolved",
@@ -100,19 +102,23 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["OUTRO"] = "..and so it left, the light beneath its shell fading to embers.",
         ["FAILURE"] = "..and so it vanished, leaving one last tremor in the stone.",
         ["PASSIVE_NAME"] = "Reactor Heat",
-        ["PASSIVE_DESC"] = "Hitting with claws, tail, and utility attacks builds Heat. Stored Heat lasts until you spend it on an atomic special.",
+        ["PASSIVE_DESC"] = "Claws, bites, tail strikes and utility hits build <style=cIsUtility>Reactor Heat</style>. Heat never decays. Hold your Special to spend it all. At <style=cIsUtility>100% Heat</style>, your Special gains a new effect.",
         ["CLAW_NAME"] = "Rending Claws",
-        ["CLAW_DESC"] = "Rake with the left claw, then the right, for <style=cIsDamage>205% damage</style> each, then lunge in and bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying targets.",
+        ["CLAW_DESC"] = "Slash twice for <style=cIsDamage>205% damage</style> per hit. Finish with a lunging bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying enemies.",
         ["TAIL_NAME"] = "Tail Sweep",
-        ["TAIL_DESC"] = "Spin a full circle, whipping your tail through everything around you for <style=cIsDamage>425% damage</style> and <style=cIsUtility>heavy knockback</style>. Build more Heat for each enemy hit, up to five.",
+        ["TAIL_DESC"] = "Spin and whip nearby enemies away for <style=cIsDamage>425% damage</style>. Each enemy hit builds Heat, up to <style=cIsUtility>5 enemies</style>.",
         ["STOMP_NAME"] = "Seismic Stomp",
-        ["STOMP_DESC"] = "<style=cIsUtility>Stunning.</style> Rear up and stomp forward, sending out a shockwave for <style=cIsDamage>560% damage</style> around you. From the air, dive down and stomp on landing.",
+        ["STOMP_DESC"] = "Stomp forward for <style=cIsDamage>560% damage</style>, <style=cIsUtility>stunning</style> enemies around and above you for 1s. Use in midair to dive straight down.",
         ["BEAM_NAME"] = "Atomic Breath",
-        ["BEAM_DESC"] = $"Tap for a quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold for a piercing beam that spends Heat and deals <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}% to {AtomicBreath.MaxDamagePerTick * 100f:0}% damage per tick</style>; more Heat makes it hit harder, last longer and burn bigger. Move at {AtomicBreath.AimedMoveFraction:P0} speed while channeling the held aimed beam. At 100% Heat, aim at least 20 degrees up when casting to keep the aimed beam. Lower aim at full Heat fires a towering beam into the sky for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within {AtomicBreath.SkywardRadius:0} meters.",
+        ["BEAM_DESC"] = QuickShotText
+            + $"<style=cIsUtility>Hold:</style> Spend Heat to channel a piercing beam for <style=cIsDamage>{AtomicBreath.DamagePerTick * 100f:0}–{AtomicBreath.MaxDamagePerTick * 100f:0}% damage per hit</style>. More Heat extends the beam from 1.2s to 3.8s. Move at {AtomicBreath.AimedMoveFraction * 100f:0}% speed.\r\n"
+            + $"<style=cIsUtility>100% Heat:</style> Fire skyward for <style=cIsDamage>{AtomicBreath.SkywardDamage * 100f:0}% damage per pulse</style> within {AtomicBreath.SkywardRadius:0}m of you. Aim at least 20° up when you start charging to keep the aimed beam.",
         ["BLAST_NAME"] = "Atomic Blast",
-        ["BLAST_DESC"] = $"Tap for Atomic Breath's quick aimed shot that preserves Heat and has a {AtomicBreath.QuickCooldown:0.0}-second cooldown. Hold to spend your Heat on an impact explosion for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}% to {AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. You are invulnerable while firing the held shot. At 100% Heat, protection starts {AtomicBlast.FullHeatGuardLead:0.0}s before release and you unleash a <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> mushroom cloud and an expanding knockback wave.",
+        ["BLAST_DESC"] = QuickShotText
+            + $"<style=cIsUtility>Hold:</style> Brace for {AtomicBlast.CastTime:0.0}s and spend Heat to detonate your target for <style=cIsDamage>{AtomicBlast.MinimumDamage * 100f:0}–{AtomicBlast.PartialHeatCeiling * 100f:0}% damage</style>. You are invulnerable while firing.\r\n"
+            + $"<style=cIsUtility>100% Heat:</style> Deal <style=cIsDamage>{AtomicBlast.FullHeatDamage * 100f:0}% damage</style> within {AtomicBlast.FullHeatRadius:0}m of impact and knock enemies back with a shockwave. Invulnerability starts {AtomicBlast.FullHeatGuardLead:0.0}s before firing.",
         ["KICK_NAME"] = "Flying Dropkick",
-        ["KICK_DESC"] = "<style=cIsUtility>Stunning.</style> Leap and <style=cIsUtility>sail feet-first a long distance</style> in your movement direction. Kicking an enemy deals <style=cIsDamage>640% damage</style> and rebounds off them; otherwise, deal the damage on landing. Builds Heat on hit."
+        ["KICK_DESC"] = "Launch feet-first in your movement direction. Rebound off an enemy or slam into the ground, dealing <style=cIsDamage>640% damage</style> and <style=cIsUtility>stunning</style> nearby enemies for 1s."
     };
 
     public string identifier => RiftmawPlugin.Guid;
