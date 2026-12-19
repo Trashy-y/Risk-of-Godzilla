@@ -205,13 +205,12 @@ internal static class RiftmawSculpt
         int columns = Mathf.CeilToInt(Mathf.Sqrt(triangles.Count / 3f));
         int size = columns * tile;
         var pixels = new Color32[size * size];
-        var colors = new Dictionary<int, Color>();
         uv = new Vector2[triangles.Count];
         for (int i = 0; i < triangles.Count; i += 3)
         {
             int tileIndex = i / 3;
             int x = tileIndex % columns * tile, y = tileIndex / columns * tile;
-            Color a = ColorAt(triangles[i]), b = ColorAt(triangles[i + 1]), c = ColorAt(triangles[i + 2]);
+            int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
             uv[i] = new Vector2(x + 1.5f, y + 1.5f) / size;
             uv[i + 1] = new Vector2(x + 1.5f + span, y + 1.5f) / size;
             uv[i + 2] = new Vector2(x + 1.5f, y + 1.5f + span) / size;
@@ -220,17 +219,15 @@ internal static class RiftmawSculpt
             {
                 float s = Mathf.Max(0f, (px - 1f) / span), t = Mathf.Max(0f, (py - 1f) / span);
                 float total = Mathf.Max(1f, s + t);
-                pixels[(y + py) * size + x + px] = a * (1f - (s + t) / total) + b * (s / total) + c * (t / total);
+                float wb = s / total, wc = t / total, wa = 1f - wb - wc;
+                Vector3 point = source[a] * wa + source[b] * wb + source[c] * wc;
+                Vector3 normal = (normals[a] * wa + normals[b] * wb + normals[c] * wc).normalized;
+                Vector2 pigment = paint[a] * wa + paint[b] * wb + paint[c] * wc;
+                pixels[(y + py) * size + x + px] = FaceColor(point, normal, pigment);
             }
         }
         return Texture("Godzilla 2014 facial paint", pixels, false, size);
 
-        Color ColorAt(int index)
-        {
-            if (!colors.TryGetValue(index, out Color result))
-                colors[index] = result = FaceColor(source[index], normals[index], paint[index]);
-            return result;
-        }
     }
 
     internal static Texture2D EmissionTexture()
