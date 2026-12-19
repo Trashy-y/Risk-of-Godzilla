@@ -15,7 +15,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private const float WaveDelay = 0.24f;
     private const float WaveDuration = 1.18f;
     private const float WaveRadius = 43f;
-    private const int StemPuffs = 13, CapPuffs = 28, SkirtPuffs = 22;
+    private const int StemPuffs = 18, CapPuffs = 40, SkirtPuffs = 40;
     private static readonly Color White = new(0.91f, 0.99f, 1f);
     private static readonly Color Cyan = new(0.23f, 0.77f, 1f);
     private static readonly Color Ember = new(0.06f, 0.30f, 0.93f);
@@ -73,7 +73,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         cloud = new SpriteRenderer[full ? StemPuffs + CapPuffs + SkirtPuffs : 14];
         fire = new SpriteRenderer[full ? 20 : 9];
         flashBalls = new SpriteRenderer[3];
-        dome = new SpriteRenderer[full ? 34 : 18];
+        dome = new SpriteRenderer[full ? 58 : 24];
         rays = new LineRenderer[full ? 18 : 10];
         if (full)
         {
@@ -305,8 +305,8 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         float rise = Rise;
         float grow = 1f - Mathf.Exp(-age * 2.3f);
         float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.6f, CloudLifetime, age));
-        float capHeight = radius * Mathf.Lerp(0.35f, 1.53f, rise);
-        float capWidth = radius * Mathf.Lerp(0.14f, 0.86f, grow);
+        float capHeight = radius * Mathf.Lerp(0.25f, 1.70f, rise);
+        float capWidth = radius * Mathf.Lerp(0.20f, 1.15f, grow);
         // The cap stays incandescent from inside long after the flash, cooling from the stem upwards.
         float glowing = 1f - Smooth(1.0f, 4.35f, age);
         int index = 0;
@@ -327,7 +327,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
             // A rising crown closes the center above the outward-rolling rim.
-            bool crown = i >= 18;
+            bool crown = i >= CapPuffs * 2 / 3;
             float roll = Mathf.Repeat(i * 0.3677f, 1f) * 6.2832f - age * 1.65f;
             float top = 0.5f + 0.5f * Mathf.Sin(roll);
             float distance = crown ? 0.38f * Mathf.Sqrt(seed) : 0.72f + 0.14f * Mathf.Cos(roll);
@@ -347,9 +347,9 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float reach = WaveReach(progress) * (0.82f + 0.13f * seed);
             Vector3 position = waveOrigin - transform.position + Around(i * (2f * Mathf.PI / SkirtPuffs)) * reach
                 + Vector3.up * radius * (0.03f + 0.09f * seed) * progress;
-            float size = radius * (0.28f + 0.62f * progress) * (0.78f + 0.34f * seed);
+            float size = radius * (0.32f + 0.88f * progress) * (0.78f + 0.34f * seed);
             Draw(cloud[index], position, size, facing, 68f * seed + age * 8f, SmokeTint(Smooth(0f, 0.62f, progress), 0.52f, seed),
-                Smooth(0f, 0.22f, progress) * (1f - Smooth(0.75f, 2.25f, age)) * 0.66f);
+                Smooth(0f, 0.12f, progress) * (1f - Smooth(0.95f, 2.6f, age)) * 0.86f);
         }
         for (int i = 0; i < fire.Length; i++)
         {
@@ -372,10 +372,10 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     // A dense, uneven shell with a hot inner edge. The lower lobes cool first.
     private void DrawSphere(Quaternion facing)
     {
-        float span = fullHeat ? 1.38f : Mathf.Lerp(0.62f, 0.96f, power);
+        float span = fullHeat ? 1.60f : Mathf.Lerp(0.62f, 0.96f, power);
         float burst = Mathf.Clamp01(age / span);
         float swell = 1f - Mathf.Exp(-burst * 7.4f);
-        float reach = radius * (fullHeat ? 0.82f : 0.68f) * swell;
+        float reach = radius * (fullHeat ? 1.12f : 0.68f) * swell;
         for (int i = 0; i < dome.Length; i++)
         {
             float y = 1f - (i + 0.5f) / dome.Length;
@@ -387,7 +387,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Color tint = Color.Lerp(flashColor, Color.Lerp(energy, ember, seed), Smooth(0.02f, 0.42f, burst));
             tint = Color.Lerp(tint, Color.Lerp(smokeShadow, smokeHighlight, y), cool);
             float opacity = Smooth(0.005f, 0.09f, burst) * (1f - Smooth(0.57f, 1f, burst));
-            Draw(dome[i], position, radius * (0.25f + 0.65f * swell) * (0.76f + 0.31f * seed),
+            Draw(dome[i], position, radius * (0.30f + 0.83f * swell) * (0.76f + 0.31f * seed),
                 facing, 64f * seed - 32f + burst * 36f, tint, opacity);
         }
         for (int i = 0; i < rays.Length; i++)
