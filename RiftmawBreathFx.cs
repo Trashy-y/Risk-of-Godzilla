@@ -56,6 +56,44 @@ internal sealed class RiftmawBreathFx
 
     internal void Hide() => root.SetActive(false);
 
+    internal void Inhale(float phase, GodzillaSkin skin)
+    {
+        root.SetActive(true);
+        halo.enabled = sheath.enabled = core.enabled = false;
+        rings[0].enabled = rings[1].enabled = impactLight.enabled = false;
+        var (fringe, plasma, _) = Palette(skin);
+        float pull = Mathf.SmoothStep(0f, 1f, phase);
+        float opacity = Mathf.SmoothStep(0f, 1f, phase * 4f);
+        Vector3 origin = mouth.position + head.forward * 0.05f;
+        SetLight(mouthLight, origin, 2f + pull * 3f, opacity * (0.7f + 3.5f * pull), plasma, skin);
+
+        // A wide funnel closes around the jaws. Accelerate the streaks inward as the throat lights up.
+        Vector3 Flow(float angle, float distance)
+        {
+            float d = distance * (0.58f - 0.33f * pull);
+            return origin + head.forward * (2.3f * d)
+                + Around(head.right, head.up, angle + distance * 1.55f) * (0.06f + 1.25f * d);
+        }
+        for (int i = 0; i < arcs.Length; i++)
+        {
+            var arc = arcs[i];
+            arc.enabled = true;
+            SetAppearance(arc, fringe, (0.13f + 0.10f * pull) * Spread, opacity * 0.38f);
+            for (int j = 0; j < BeamPoints; j++)
+                arc.SetPosition(j, Flow(i * Circle / arcs.Length + phase * 3f, j / (BeamPoints - 1f)));
+        }
+        for (int i = 0; i < sparks.Length; i++)
+        {
+            var spark = sparks[i];
+            spark.enabled = true;
+            float t = Mathf.Repeat(i * 0.618f + phase * (1.1f + phase + i % 3 * 0.12f), 1f);
+            float angle = i * 2.4f + phase * 2f;
+            SetAppearance(spark, i % 4 == 0 ? plasma : fringe, 0.095f * Spread, 0.54f * opacity * Mathf.Sin(t * Mathf.PI));
+            for (int j = 0; j < 3; j++)
+                spark.SetPosition(j, Flow(angle, 1f - t + j * 0.12f));
+        }
+    }
+
     internal void Charge(float phase, float heat, GodzillaSkin skin)
     {
         root.SetActive(true);
@@ -141,7 +179,7 @@ internal sealed class RiftmawBreathFx
         // The blast is one short pressure pulse. Hold the core together until cutoff.
         if (blast)
         {
-            width = Mathf.Lerp(0.94f, 1.64f, charge) * (1f + 0.38f * ignition) * release;
+            width = Mathf.Lerp(0.94f, 1.64f, charge) * (0.58f + 0.5f * Mathf.SmoothStep(0f, 1f, elapsed / 0.09f)) * release;
             brightness = Mathf.Lerp(0.89f, 1f, charge);
             surge = release;
         }

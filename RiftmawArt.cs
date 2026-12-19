@@ -747,13 +747,13 @@ public sealed class RiftmawRig : MonoBehaviour
                 float power = blastPower;
                 float set = Ease(0f, 0.34f, windup) * (1f - Ease(0.32f, 0.58f, elapsed));
                 float dip = Pulse(windup, 0.23f, 0.56f);
-                float rear = Ease(0.17f, 0.67f, windup) * (1f - Ease(0.89f, 0.995f, windup));
-                float drawBack = Ease(0.27f, 0.71f, windup) * (1f - Ease(0.89f, 0.995f, windup));
-                float drive = Ease(0.89f, 0.995f, windup) * (1f - Ease(0.015f, 0.15f, elapsed));
-                float kick = Pulse(elapsed, 0.14f, 0.39f) * power;
-                float lag = Pulse(elapsed - 0.055f, 0.145f, 0.405f) * power;
-                float catchLoad = Pulse(elapsed - 0.20f, 0.17f, 0.38f) * power;
-                float sight = Ease(0.89f, 0.995f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.32f, elapsed));
+                float rear = Ease(0.17f, 0.67f, windup) * (1f - Ease(0.85f, 1f, windup));
+                float drawBack = Ease(0.27f, 0.71f, windup) * (1f - Ease(0.85f, 1f, windup));
+                float drive = Ease(0.85f, 1f, windup) * (1f - Ease(0.035f, 0.28f, elapsed));
+                float kick = Pulse(elapsed, 0.23f, 0.48f) * power;
+                float lag = Pulse(elapsed - 0.055f, 0.22f, 0.46f) * power;
+                float catchLoad = Pulse(elapsed - 0.30f, 0.14f, 0.28f) * power;
+                float sight = Ease(0.85f, 1f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.55f, elapsed));
                 Vector3 aim = !charging && beamReady ? (beamTarget - Mouth.position).normalized
                     : Body && Body.inputBank ? Body.inputBank.aimDirection : transform.forward;
                 float pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -0.82f, 0.92f)) * Mathf.Rad2Deg;
@@ -764,8 +764,8 @@ public sealed class RiftmawRig : MonoBehaviour
                 head.x = Mathf.Lerp(head.x, pitch - torso.x, sight);
                 head.y -= torso.y * 0.85f * set;
                 headReach += -0.045f * drawBack + 0.10f * drive - 0.055f * lag;
-                float gape = Ease(0.76f, 0.97f, windup) * (1f - Ease(0.19f, 0.51f, elapsed));
-                jaw = Mathf.Lerp(ClosedJaw, 9f + 9f * drive + 6f * kick, gape);
+                float gape = Ease(0.63f, 0.88f, windup) * (1f - Ease(AtomicBlast.FlashDuration, 0.57f, elapsed));
+                jaw = Mathf.Lerp(ClosedJaw, 15f + 4f * drive + 3f * kick, gape);
                 height += -0.065f * set - 0.115f * dip + 0.105f * rear - 0.115f * drive
                     - 0.085f * lag - 0.095f * catchLoad;
                 travel += -0.07f * dip - 0.135f * rear + 0.17f * drive - 0.19f * kick + 0.045f * catchLoad;
@@ -1121,8 +1121,10 @@ public sealed class RiftmawRig : MonoBehaviour
         else if (action == KaijuAction.Charge)
         {
             breathFx ??= new RiftmawBreathFx(transform, Mouth, Head);
-            if (!blastPose || phase > 0.84f)
-                breathFx.Charge(blastPose ? Ease(0.84f, 0.99f, phase) : phase, heat, skin);
+            if (blastPose && phase >= 0.65f)
+                breathFx.Inhale(Mathf.InverseLerp(0.65f, 1f, phase), skin);
+            else if (!blastPose)
+                breathFx.Charge(phase, heat, skin);
         }
         else if (action == KaijuAction.Beam && beamReady)
         {
