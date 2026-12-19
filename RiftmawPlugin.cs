@@ -21,11 +21,17 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
 {
     internal const string Guid = "com.riftmaw.survivor";
 
+    private PlaytestLog playtestLog;
+
     private void Awake()
     {
         ContentManager.collectContentPackProviders += add => add(new RiftmawContent());
         Language.onCurrentLanguageChanged += RiftmawContent.ApplyLanguage;
+        if (Config.Bind("Playtest", "CombatLog", false, "Log solo combat events for Godzilla in the BepInEx log.").Value)
+            playtestLog = new PlaytestLog(Logger);
     }
+
+    private void OnDestroy() => playtestLog?.Dispose();
 
     private GUIStyle heatLabel;
 

@@ -44,6 +44,16 @@ public abstract class RiftmawSkill : BaseSkillState
 {
     protected Reactor Reactor;
     protected Vector3 Facing;
+    private PlaytestLog.Cast recordedCast;
+
+    protected void RecordCast(string skill)
+    {
+        if (isAuthority) recordedCast = PlaytestLog.Begin(characterBody, Reactor, skill, GetSkillDamageSource());
+    }
+
+    protected void RecordContact(string kind) => recordedCast?.Contact(kind, Reactor.Heat);
+
+    protected void RecordBeamTick() => recordedCast?.BeamTick();
 
     public override void OnEnter()
     {
@@ -97,6 +107,7 @@ public abstract class RiftmawSkill : BaseSkillState
 
     public override void OnExit()
     {
+        if (Reactor) recordedCast?.End(fixedAge, Reactor.Heat);
         if (Reactor && Reactor.Rig)
             Reactor.Rig.ClearAction();
         base.OnExit();
@@ -121,6 +132,7 @@ public sealed class RendingClaws : RiftmawSkill
         if (strike == 2)
             biteLift = Mathf.InverseLerp(0.12f, 0.68f, GetAimRay().direction.y);
         duration = (strike == 2 ? 1.02f : 0.75f) / Mathf.Max(0.2f, attackSpeedStat);
+        RecordCast(strike == 2 ? "Bite" : strike == 0 ? "Claw1" : "Claw2");
         PoseStrike(0f);
     }
 
@@ -142,6 +154,7 @@ public sealed class RendingClaws : RiftmawSkill
         if (!hit && progress >= contact)
         {
             hit = true;
+            RecordContact("swing");
             int targets = 0;
             Vector3 center = characterBody.corePosition + Facing * (bite ? 2.95f : 2.45f);
             if (bite)
@@ -232,6 +245,7 @@ public sealed class TailSweep : RiftmawSkill
     public override void OnEnter()
     {
         base.OnEnter();
+        RecordCast("TailSweep");
         duration = 1.40f / Mathf.Max(0.2f, attackSpeedStat);
         Reactor.Rig.Pose(KaijuAction.Tail, 0f, 1f / duration);
     }
@@ -249,6 +263,7 @@ public sealed class TailSweep : RiftmawSkill
         if (!swung && progress >= SpinStart)
         {
             swung = true;
+            RecordContact("sweep");
             Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
         }
         if (isAuthority && progress >= SpinStart && lastPhase < 0.88f)
@@ -280,6 +295,7 @@ public sealed class SeismicStomp : RiftmawSkill
     {
         base.OnEnter();
         travel = inputBank.moveVector.sqrMagnitude > 0.05f ? inputBank.moveVector.normalized : Facing;
+        RecordCast("SeismicStomp");
         Reactor.Rig.Pose(KaijuAction.Stomp, 0f);
     }
 
@@ -308,6 +324,7 @@ public sealed class SeismicStomp : RiftmawSkill
             if (fixedAge < LungeDuration || !characterMotor.isGrounded)
                 return;
             landed = true;
+            RecordContact("landed");
             landedAt = fixedAge;
             if (isAuthority)
             {
@@ -421,6 +438,7 @@ public sealed class AtomicBreath : RiftmawSkill
             fullHeat = !QuickShot && Reactor.Heat >= 100f;
             skyward = fullHeat && GetAimRay().direction.y < AirAimThreshold;
         }
+        RecordCast(QuickShot ? "QuickShot" : skyward ? "SkywardBreath" : "AimedBreath");
         Reactor.Rig.SetBreathMode(skyward, QuickShot);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
@@ -443,6 +461,7 @@ public sealed class AtomicBreath : RiftmawSkill
         }
         if (fireTime < 0f)
         {
+            RecordContact("beam-start");
             fireTime = fixedAge;
             nextTick = fireTime;
             heat = QuickShot ? 0f : Reactor.Discharge();
@@ -467,7 +486,10 @@ public sealed class AtomicBreath : RiftmawSkill
                 nextTick += SkywardPulseInterval;
                 Reactor.Rig.BraceOnContact(0.38f);
                 if (isAuthority)
+                {
+                    RecordBeamTick();
                     Blast(characterBody.corePosition, SkywardRadius, SkywardDamage, 0.35f, 75f, DamageType.Generic);
+                }
             }
             if (isAuthority && fixedAge >= fireTime + channel)
                 outer.SetNextStateToMain();
@@ -493,6 +515,7 @@ public sealed class AtomicBreath : RiftmawSkill
         if (isAuthority && fixedAge >= nextTick && nextTick < fireTime + channel)
         {
             nextTick += Interval;
+            RecordBeamTick();
             new BulletAttack
             {
                 owner = gameObject,
@@ -570,6 +593,7 @@ public sealed class FlyingDropkick : RiftmawSkill
         base.OnEnter();
         if (inputBank.moveVector.sqrMagnitude > 0.05f)
             Facing = inputBank.moveVector.normalized;
+        RecordCast("FlyingDropkick");
         Reactor.Rig.Pose(KaijuAction.Dropkick, 0f);
     }
 
@@ -609,6 +633,7 @@ public sealed class FlyingDropkick : RiftmawSkill
                     out _, 1.9f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)))
             {
                 struck = true;
+                RecordContact(grounded ? "landed" : "impact");
                 Vector3 center = grounded ? characterBody.footPosition + Facing * 1.35f + Vector3.up * 0.38f : feet;
                 if (isAuthority)
                 {
@@ -693,6 +718,7 @@ public sealed class AtomicBlast : RiftmawSkill
         base.OnEnter();
         if (!receivedTier)
             fullHeat = Reactor.Heat >= 100f;
+        RecordCast(fullHeat ? "FullHeatAtomicBlast" : "AtomicBlast");
         Reactor.Rig.SetBlastMode(fullHeat, Reactor.Heat / 100f);
         Reactor.Rig.Pose(KaijuAction.Charge, 0f, 1f / Charge);
         Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
@@ -714,6 +740,7 @@ public sealed class AtomicBlast : RiftmawSkill
         }
         if (firedAt < 0f)
         {
+            RecordContact("detonation");
             firedAt = fixedAge;
             if (aimFacing.sqrMagnitude > 0.001f)
                 Facing = aimFacing;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Optional solo combat logging records attack timing, hits, damage taken, Reactor Heat, inventory, and run results for balance playtests.
+
 Aimed Atomic Breath now scales from 95% to 125% damage per tick, down from a 150% maximum. Seismic Stomp reaches 14.5 meters directly overhead, down from 15.5 meters.
 
 The small spines behind the head now use the fin material on all three skins. Three additional charge stages carry the glow from the neck to the crown.
