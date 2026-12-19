@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Held Atomic Blast now grants invulnerability during the beam. Starting at 100% Heat also protects the final 0.6 seconds of charging. Quick shots and recovery remain vulnerable.
+
 Optional solo combat logging records attack timing, hits, damage taken, Reactor Heat, inventory, and run results for balance playtests.
 
 Aimed Atomic Breath now scales from 95% to 125% damage per tick, down from a 150% maximum. Seismic Stomp reaches 14.5 meters directly overhead, down from 15.5 meters.

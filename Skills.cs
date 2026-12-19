@@ -706,12 +706,32 @@ public sealed class AtomicBlast : RiftmawSkill
     // The button is held for the tap window before the wind-up starts, including it in the total cast time.
     private const float Charge = 3.9f - AtomicBreathInput.HoldThreshold;
     internal const float FlashDuration = 0.43f;
+    internal const float FullHeatGuardLead = 0.60f;
     internal const float Recovery = 0.70f;
     private const float Range = 86f;
     private float firedAt = -1f;
     private Vector3 target;
     private float heat;
     private bool fullHeat, receivedTier;
+    private bool guarding;
+
+    private void SetGuard(bool active)
+    {
+        if (!NetworkServer.active || !characterBody || guarding == active)
+            return;
+        // Own one stack so interrupting this cast preserves other sources of immunity.
+        if (active)
+            characterBody.AddBuff(RoR2Content.Buffs.HiddenInvincibility);
+        else
+            characterBody.RemoveBuff(RoR2Content.Buffs.HiddenInvincibility);
+        guarding = active;
+    }
+
+    public override void OnExit()
+    {
+        SetGuard(false);
+        base.OnExit();
+    }
 
     public override void OnEnter()
     {
@@ -733,6 +753,9 @@ public sealed class AtomicBlast : RiftmawSkill
         if (isAuthority)
             characterMotor.velocity = Vector3.up * characterMotor.velocity.y;
 
+        SetGuard(firedAt < 0f
+            ? fixedAge >= Charge - (fullHeat ? FullHeatGuardLead : 0f)
+            : fixedAge - firedAt < FlashDuration);
         if (fixedAge < Charge)
         {
             Reactor.Rig.Pose(KaijuAction.Charge, fixedAge / Charge, 1f / Charge);
