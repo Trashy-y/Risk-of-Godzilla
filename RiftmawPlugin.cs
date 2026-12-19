@@ -22,21 +22,31 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
     internal const string Guid = "com.riftmaw.survivor";
 
     private PlaytestLog playtestLog;
+    private Evolution.MutationPreview mutationPreview;
 
     private void Awake()
     {
+        if (Config.Bind("Playtest", "MutationPreview", false, "Solo evolution progress and choices only. No stat changes.").Value)
+            mutationPreview = new Evolution.MutationPreview();
         ContentManager.collectContentPackProviders += add => add(new RiftmawContent());
         Language.onCurrentLanguageChanged += RiftmawContent.ApplyLanguage;
         if (Config.Bind("Playtest", "CombatLog", false, "Log solo combat events for Godzilla in the BepInEx log.").Value)
             playtestLog = new PlaytestLog(Logger);
     }
 
-    private void OnDestroy() => playtestLog?.Dispose();
+    private void Update() => mutationPreview?.Update();
+
+    private void OnDestroy()
+    {
+        mutationPreview?.Dispose();
+        playtestLog?.Dispose();
+    }
 
     private GUIStyle heatLabel;
 
     private void OnGUI()
     {
+        mutationPreview?.Draw();
         if (Event.current.type != EventType.Repaint || !Run.instance || PauseManager.isPaused)
             return;
 

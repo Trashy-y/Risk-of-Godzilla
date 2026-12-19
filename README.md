@@ -44,3 +44,9 @@ The build produces `bin/Release/netstandard2.1/Riftmaw.dll`. Copy it into `BepIn
 The model uses venota's [Godzilla_101 sculpt](https://www.thingiverse.com/thing:1632495), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The mod adapts the sculpt with a custom rig, animations, textures, and skin variants.
 
 [Changelog](CHANGELOG.md) · [Survivor balance comparison](docs/Godzilla-survivor-stat-comparison-v028.csv) · [Archived hotfix](archive/README.md)
+
+### Solo mutation preview
+
+Set `MutationPreview = true` under `[Playtest]` in `BepInEx/config/com.riftmaw.survivor.cfg` and restart. This optional HUD works with any solo survivor. It tracks progression and selections only. It does not change your model, skills or stats.
+
+Earn 1 point for a normal kill, 4 for an elite or 20 for a boss. Enemy damage worth 10% of combined maximum health earns 2 points. Charging a teleporter earns 25. At 100 points, press F5 and pick with F2, F3 or F4 to advance from Form 2 to Form 3. Earn another 150 to reach Form 4. Later teleporters offer additional adaptations up to four total. Progress resets each run.
