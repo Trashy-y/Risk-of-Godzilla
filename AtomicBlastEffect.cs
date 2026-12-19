@@ -11,14 +11,14 @@ public sealed class AtomicBlastEffect : MonoBehaviour
 {
     private const int Samples = 48;
     private const float CloudLifetime = 5.2f;
-    private const float ExplosionLifetime = 1.15f;
+    private const float ExplosionLifetime = 1.8f;
     private const float WaveDelay = 0.24f;
     private const float WaveDuration = 1.18f;
     private const float WaveRadius = 43f;
     private const int StemPuffs = 13, CapPuffs = 28, SkirtPuffs = 22;
     private static readonly Color White = new(0.91f, 0.99f, 1f);
     private static readonly Color Cyan = new(0.23f, 0.77f, 1f);
-    private static readonly Color Ember = new(1f, 0.53f, 0.25f);
+    private static readonly Color Ember = new(0.06f, 0.30f, 0.93f);
     private static readonly Color Smoke = new(0.095f, 0.10f, 0.13f);
     private static Sprite cloudSprite, glowSprite;
     private static Material glowMaterial, ringMaterial;
@@ -50,7 +50,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             GodzillaSkin.KingOfTheMonsters => (new Color(0.17f, 0.63f, 1f), new Color(0.10f, 0.32f, 1f),
                 new Color(0.59f, 0.86f, 1f), new Color(0.17f, 0.63f, 1f),
                 new Color(0.13f, 0.15f, 0.20f), new Color(0.44f, 0.50f, 0.60f)),
-            _ => (Cyan, Ember, White, new Color(1f, 0.70f, 0.36f), Smoke, new Color(0.51f, 0.49f, 0.47f))
+            _ => (Cyan, Ember, White, new Color(0.18f, 0.56f, 1f), Smoke, new Color(0.36f, 0.43f, 0.52f))
         };
         started = Time.time;
         waveOrigin = waveCenter;
@@ -153,7 +153,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             return;
         }
         flash.color = Color.Lerp(flashColor, energy, Mathf.Clamp01(age * 2.4f));
-        flash.intensity = (fullHeat ? 46f : Mathf.Lerp(14f, 22f, heat)) * Mathf.Exp(-age * (fullHeat ? 2.2f : 4.5f));
+        flash.intensity = (fullHeat ? 52f : Mathf.Lerp(18f, 28f, heat)) * Mathf.Exp(-age * (fullHeat ? 2.2f : 4.5f));
         flash.transform.localPosition = Vector3.up * (fullHeat ? radius * Lerp01(0.2f, 1.1f, Rise) : 1.8f);
         if (shockwave)
         {
@@ -275,13 +275,13 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     {
         float grow = 1f - Mathf.Exp(-age * 4.2f);
         float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, ExplosionLifetime, age));
-        float hot = 1f - Smooth(0.14f, 0.9f, age);
+        float hot = 1f - Smooth(0.2f, 1.3f, age);
         for (int i = 0; i < cloud.Length; i++)
         {
             float seed = Mathf.Repeat(i * 0.618034f, 1f);
             float slice = Mathf.Repeat(i * 0.3677f, 1f);
             Vector3 outward = Around(i * 2.39996f + age * 0.3f);
-            Vector3 position = (outward * (0.10f + 0.30f * seed) + Vector3.up * (0.05f + 0.26f * slice + 0.12f * age))
+            Vector3 position = (outward * (0.10f + 0.30f * seed + age * 0.12f) + Vector3.up * (0.05f + 0.26f * slice + 0.12f * age))
                 * (radius * grow);
             float size = radius * (0.18f + 0.56f * grow) * (0.65f + 0.35f * seed);
             Color smoke = Color.Lerp(smokeShadow, smokeHighlight, slice * 0.6f + seed * 0.4f);
@@ -308,7 +308,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         float capHeight = radius * Mathf.Lerp(0.35f, 1.53f, rise);
         float capWidth = radius * Mathf.Lerp(0.14f, 0.86f, grow);
         // The cap stays incandescent from inside long after the flash, cooling from the stem upwards.
-        float glowing = 1f - Smooth(0.72f, 3.68f, age);
+        float glowing = 1f - Smooth(1.0f, 4.35f, age);
         int index = 0;
         for (int i = 0; i < StemPuffs; i++, index++)
         {
@@ -360,7 +360,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
                     + Around(i * 2.39996f + age * 0.3f) * capWidth * (0.28f + 0.5f * seed)
                 : Vector3.up * capHeight * ((i + 0.5f) / 6f) * 0.85f;
             float size = inCap ? capWidth * (0.78f + 0.52f * seed) : radius * (0.58f + 0.16f * seed);
-            float heatLeft = inCap ? glowing * 0.58f : Mathf.Exp(-age * 1.1f);
+            float heatLeft = inCap ? glowing * 0.72f : Mathf.Exp(-age * 0.85f);
             Color tint = Color.Lerp(flashColor, i % 4 == 0 ? energy : ember, Smooth(0.18f, 0.88f, age));
             Draw(fire[i], position, size, facing, 70f * seed + age * 20f, tint, heatLeft * fade);
         }
@@ -375,7 +375,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
         float span = fullHeat ? 1.38f : Mathf.Lerp(0.62f, 0.96f, power);
         float burst = Mathf.Clamp01(age / span);
         float swell = 1f - Mathf.Exp(-burst * 7.4f);
-        float reach = radius * (fullHeat ? 0.71f : 0.6f) * swell;
+        float reach = radius * (fullHeat ? 0.82f : 0.68f) * swell;
         for (int i = 0; i < dome.Length; i++)
         {
             float y = 1f - (i + 0.5f) / dome.Length;
@@ -386,7 +386,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             float cool = Smooth(0.13f, 0.84f, burst + seed * 0.28f - y * 0.22f);
             Color tint = Color.Lerp(flashColor, Color.Lerp(energy, ember, seed), Smooth(0.02f, 0.42f, burst));
             tint = Color.Lerp(tint, Color.Lerp(smokeShadow, smokeHighlight, y), cool);
-            float opacity = Smooth(0.015f, 0.13f, burst) * (1f - Smooth(0.57f, 1f, burst));
+            float opacity = Smooth(0.005f, 0.09f, burst) * (1f - Smooth(0.57f, 1f, burst));
             Draw(dome[i], position, radius * (0.25f + 0.65f * swell) * (0.76f + 0.31f * seed),
                 facing, 64f * seed - 32f + burst * 36f, tint, opacity);
         }
