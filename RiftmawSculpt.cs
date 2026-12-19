@@ -146,7 +146,13 @@ internal static class RiftmawSculpt
 
         float grain = Grain(p, 1.6f);
         float faceScales = Grain(new Vector3(p.x * 1.1f, p.y * 0.72f, p.z * 1.3f), 0.86f);
-        Color skin = hide * (0.86f + 0.25f * grain + 0.24f * (faceScales - 0.5f));
+        // Fine, irregular scale edges add definition to the snout and brow.
+        // Position-based noise keeps the pattern continuous across face triangles.
+        float fineScales = Grain(new Vector3(p.x * 1.2f, p.y * 0.9f, p.z * 1.15f), 3.4f);
+        float scaleEdges = 1f - Fade(0.34f, 0.49f, fineScales);
+        float raisedScales = Fade(0.49f, 0.68f, fineScales);
+        Color skin = hide * (0.86f + 0.25f * grain + 0.24f * (faceScales - 0.5f)
+            - 0.13f * scaleEdges + 0.10f * raisedScales);
         float rightSocket = Patch(p, new Vector3(5.52f, -11.62f, 18.26f), new Vector3(0.75f, 1.02f, 0.51f));
         float leftSocket = Patch(p, new Vector3(0.90f, -12.58f, 18.65f), new Vector3(0.77f, 0.96f, 0.51f));
         float socket = Mathf.Max(rightSocket, leftSocket);
