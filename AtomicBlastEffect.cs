@@ -24,6 +24,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     private static Material glowMaterial, ringMaterial;
     private LineRenderer[] pressure, fragments, rays;
     private SpriteRenderer[] cloud, fire, flashBalls, dome;
+    private SpriteRenderer fireballCore, fireballLight;
     private LineRenderer shockwave;
     private HashSet<HealthComponent> pushed;
     private TeamMask enemies;
@@ -94,6 +95,8 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             fire[i] = Puff("Fireball glow", glowSprite, glowMaterial);
         for (int i = 0; i < flashBalls.Length; i++)
             flashBalls[i] = Puff("Detonation flash ball", glowSprite, glowMaterial);
+        fireballCore = Puff("Dense fireball core", cloudSprite, null);
+        fireballLight = Puff("Fireball inner light", glowSprite, glowMaterial);
         for (int i = 0; i < dome.Length; i++)
             dome[i] = Puff("Fireball surface", cloudSprite, null);
         for (int i = 0; i < rays.Length; i++)
@@ -372,10 +375,16 @@ public sealed class AtomicBlastEffect : MonoBehaviour
     // A dense, uneven shell with a hot inner edge. The lower lobes cool first.
     private void DrawSphere(Quaternion facing)
     {
-        float span = fullHeat ? 1.60f : Mathf.Lerp(0.62f, 0.96f, power);
+        float span = fullHeat ? 2.05f : Mathf.Lerp(0.8f, 1.15f, power);
         float burst = Mathf.Clamp01(age / span);
         float swell = 1f - Mathf.Exp(-burst * 7.4f);
         float reach = radius * (fullHeat ? 1.12f : 0.68f) * swell;
+        float coreFade = Smooth(0.01f, 0.08f, burst) * (1f - Smooth(0.48f, 0.90f, burst));
+        Vector3 center = Vector3.up * radius * (0.10f + 0.56f * swell);
+        Draw(fireballCore, center, reach * 2.05f, facing, burst * 15f,
+            Color.Lerp(flashColor, energy, Smooth(0.04f, 0.45f, burst)), coreFade * 0.95f);
+        Draw(fireballLight, center, reach * 2.5f, facing, -burst * 12f,
+            Color.Lerp(flashColor, energy, Smooth(0.03f, 0.35f, burst)), coreFade * 0.82f);
         for (int i = 0; i < dome.Length; i++)
         {
             float y = 1f - (i + 0.5f) / dome.Length;
@@ -383,7 +392,7 @@ public sealed class AtomicBlastEffect : MonoBehaviour
             Vector3 direction = Around(i * 2.39996f) * Mathf.Sqrt(1f - y * y) + Vector3.up * y;
             Vector3 position = direction * reach * (0.71f + 0.29f * seed)
                 + Vector3.up * radius * (0.06f + burst * burst * (fullHeat ? 0.8f : 0.18f));
-            float cool = Smooth(0.13f, 0.84f, burst + seed * 0.28f - y * 0.22f);
+            float cool = Smooth(0.38f, 0.95f, burst + seed * 0.20f - y * 0.20f);
             Color tint = Color.Lerp(flashColor, Color.Lerp(energy, ember, seed), Smooth(0.02f, 0.42f, burst));
             tint = Color.Lerp(tint, Color.Lerp(smokeShadow, smokeHighlight, y), cool);
             float opacity = Smooth(0.005f, 0.09f, burst) * (1f - Smooth(0.57f, 1f, burst));
