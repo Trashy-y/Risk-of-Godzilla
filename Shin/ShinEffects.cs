@@ -175,9 +175,8 @@ internal sealed class ShinSpray : MonoBehaviour
         return gradient;
     }
 
-    internal static Material Look(SprayKind kind)
+    internal static Texture2D Puff()
     {
-        if (materials[(int)kind]) return materials[(int)kind];
         if (!puff)
         {
             const int size = 64;
@@ -194,7 +193,13 @@ internal sealed class ShinSpray : MonoBehaviour
             puff.SetPixels32(pixels);
             puff.Apply(true, true);
         }
-        var material = RiftmawArt.Glow($"Shin {kind}", puff);
+        return puff;
+    }
+
+    private static Material Look(SprayKind kind)
+    {
+        if (materials[(int)kind]) return materials[(int)kind];
+        var material = RiftmawArt.Glow($"Shin {kind}", Puff());
         if (material && kind != SprayKind.Fire) material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
         return materials[(int)kind] = material;
     }

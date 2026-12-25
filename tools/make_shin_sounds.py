@@ -140,8 +140,11 @@ add("steam", -4, 80, norm(mix(2.8, (0, hiss(2.7, (0, 0), (.08, 1), (1.5, .7), (2
 # ---------------------------------------------------------------- his atomic breath and beams
 
 def arcs(at, seconds, speed, low=60, high=12000, **k): return cut("lightning", at, at + seconds * speed, speed, low, high, **k)
-add("breath_gather", -1, 0, drive(norm(mix(3.4, (0, shaped(cut("fire", 5, 7.4, .7, 35, 900), (0, .03), (1.6, .3), (3., 1), (3.4, .8)), .8), (0, shaped(cut("tesla", 5, 11, 1., 50, 5000, ((0, -14), (.4, -9), (.9, 7), (1, 8))), (0, 0), (1.4, .25), (3., 1), (3.3, 0)), .45),
-    (.2, shaped(cut("gator_growl", 1.4, 3.7, .75, 30, bend=((0, -3), (1, 3))), (0, 0), (1.5, .5), (2.9, 1), (3.05, 0)), .7), (1., shaped(cut("steam", 1, 3.3, 1., 200), (0, 0), (2., 1), (2.3, 0)), .35))), 1.2))
+# Slow: the light climbs his back (0 to 1.8 s), smoke pours out (1.8 to 3.1 s), and a whine rises until the beam cuts it off (5.4 s).
+add("breath_gather", -1, 0, drive(norm(mix(5.8, (0, shaped(cut("fire", 5, 9.1, .7, 35, 700), (0, .05), (1.8, .5), (3.2, .8), (5.4, 1), (5.8, .7)), .7), (0, shaped(cut("tesla", 5, 10.8, 1., 50, 5000, ((0, -16), (.35, -10), (.9, 7), (1, 8))), (0, 0), (1.6, .3), (3.2, .35), (5.3, 1), (5.7, 0)), .5),
+    (.2, shaped(cut("gator_growl", 1.4, 3.85, .5, 28, bend=((0, -4), (1, 2))), (0, 0), (1.4, .9), (3., 1), (4.8, 0)), .8), (1.7, shaped(cut("steam", 1, 5, 1., 120, 6000), (0, 0), (.35, 1), (1.5, .8), (2.4, .2), (4., 0)), .6))), 1.2))
+# The smoke catches: a deep whoomp, then a furnace that tightens towards the end.
+add("breath_fire", -1, 40, drive(space(mix(3.6, (0, boom(2.4, .42, .5, 700), 1.), (0, sub(1.6, 85, 27, .4), .5), (0, shaped(cut("flame", 60.5, 63.4, .8, 40, 8000, ((0, -5), (.6, -2), (1, 5))), (0, 0), (.15, 1), (2.6, .9), (3.5, 0)), 1.), (0, shaped(cut("rocket", 34, 36.4, .66, 30, 2500, ((0, -4), (1, 4))), (0, 0), (.4, .8), (2.8, 1), (3.5, 0)), .6), (.1, rubble(24, 2.4, .5, 60, 4000, .9), .35)), 1.8, .2), 1.4))
 add("breath_open", 0, 40, drive(space(mix(2.4, (0, boom(2.2, .5, .4), 1.), (0, cut("flame", 17.7, 19.4, .75, 40, a=.004, b=.9), .9), (0, arcs(.03, 1.8, .7, a=.003, b=.8), .6), (0, sub(1.5, 110, 30, .3), .5)), 1.9, .2), 1.4))
 def beam(seconds, at, *loud):
     """The breath itself: a flamethrower, a rocket and a lightning machine at once."""

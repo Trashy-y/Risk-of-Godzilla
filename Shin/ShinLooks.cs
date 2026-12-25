@@ -288,7 +288,7 @@ internal sealed class ShinLooks
         return arcGlow;
     }
 
-    private static Material SkinGlow()
+    internal static Material SkinGlow()
     {
         if (skinGlow) return skinGlow;
         skinGlow = RiftmawArt.Glow("Shin skin glow", Mottle());
