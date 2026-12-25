@@ -75,16 +75,16 @@ public abstract class RiftmawSkill : BaseSkillState
     }
 
     protected int Blast(Vector3 center, float radius, float multiplier, float proc, float force,
-        DamageType damageType, BlastAttack.CustomFilter filter = null, Vector3 bonusForce = default,
-        System.Collections.Generic.HashSet<HealthComponent> struck = null, bool? critical = null,
-        AttackerFiltering filtering = AttackerFiltering.NeverHitSelf)
+        DamageType damageType, System.Func<HealthComponent, bool> filter = null, Vector3 bonusForce = default,
+        System.Collections.Generic.HashSet<HealthComponent> struck = null, bool? critical = null)
     {
         var result = new BlastAttack
         {
             attacker = gameObject,
             inflictor = gameObject,
             teamIndex = GetTeam(),
-            attackerFiltering = filtering,
+            // The game only consults a filter callback in this mode; in any other it is silently ignored.
+            attackerFiltering = AttackerFiltering.CustomFilter,
             position = center,
             radius = radius,
             baseDamage = damageStat * multiplier,
@@ -94,8 +94,8 @@ public abstract class RiftmawSkill : BaseSkillState
             crit = critical ?? RollCrit(),
             damageType = new DamageTypeCombo(damageType, DamageTypeExtended.Generic, GetSkillDamageSource()),
             falloffModel = BlastAttack.FalloffModel.None,
-            losType = BlastAttack.LoSType.NearestHit,
-            filterCallback = filter
+            losType = BlastAttack.LoSType.None,
+            filterCallback = new BlastReach(healthComponent, center, filter).Allows
         }.Fire();
         if (struck != null && result.hitCount > 0)
             for (int i = 0; i < result.hitCount; i++)
@@ -162,8 +162,7 @@ public sealed class RendingClaws : RiftmawSkill
                 center += Vector3.up * (1.65f * biteLift);
             if (isAuthority)
             {
-                targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic,
-                    target => Vector3.Dot(target.healthComponent.body.corePosition - characterBody.corePosition, Facing) > -0.65f);
+                targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic);
                 if (targets > 0)
                     Reactor.AddHeat(bite ? 19f : 10f);
             }
@@ -199,7 +198,7 @@ public sealed class TailSweep : RiftmawSkill
 
     private bool InSweep(HealthComponent target)
     {
-        if (target == healthComponent || !target.body || victims.Contains(target)) return false;
+        if (victims.Contains(target)) return false;
         Vector3 offset = Vector3.ProjectOnPlane(target.body.corePosition - characterBody.corePosition, Vector3.up);
         float distance = offset.magnitude;
         if (distance < 1.35f) return true;
@@ -229,9 +228,8 @@ public sealed class TailSweep : RiftmawSkill
             if (progress >= 0.88f) current[i] = Mathf.Max(360f, current[i]);
         }
         int before = victims.Count;
-        // The game only consults a filter callback in CustomFilter mode; without it every enemy in range is hit each frame.
         Blast(characterBody.corePosition, 9.5f, 4.25f, 1f, 3800f, DamageType.Generic,
-            target => InSweep(target.healthComponent), Vector3.up * 1600f, victims, sweepCrit, AttackerFiltering.CustomFilter);
+            InSweep, Vector3.up * 1600f, victims, sweepCrit);
         if (victims.Count == before) return;
         Reactor.AddHeat((before == 0 ? 10f : 0f) + 5f * (Mathf.Min(5, victims.Count) - Mathf.Min(5, before)));
         if (before != 0) return;
@@ -330,19 +328,8 @@ public sealed class SeismicStomp : RiftmawSkill
             landedAt = fixedAge;
             if (isAuthority)
             {
-                // The shock also rolls straight up as a column over the footprint, so low fliers above the
-                // ring are caught too. One taller blast, trimmed back to the ground ring's reach plus the column,
-                // so nothing is hit twice.
-                Vector3 foot = characterBody.footPosition;
-                Vector3 ground = foot + Vector3.up * 0.4f;
-                int targets = Blast(foot + Vector3.up * ColumnLift, ColumnRadius, 5.6f, 1f, 1475f, DamageType.Stun1s,
-                    target =>
-                    {
-                        Vector3 core = target.healthComponent.body.corePosition;
-                        Vector3 rel = core - foot;
-                        float across = new Vector2(rel.x, rel.z).magnitude;
-                        return (core - ground).magnitude <= 10.5f || (rel.y > 0f && across <= 9.5f);
-                    });
+                // One blast centered above his feet, so low fliers over the ring are caught and nothing is hit twice.
+                int targets = Blast(characterBody.footPosition + Vector3.up * ColumnLift, ColumnRadius, 5.6f, 1f, 1475f, DamageType.Stun1s);
                 if (targets > 0)
                     Reactor.AddHeat(18f + 4f * Mathf.Min(4, targets));
             }

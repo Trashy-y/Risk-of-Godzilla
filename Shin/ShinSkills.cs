@@ -106,6 +106,7 @@ public abstract class ShinSkill : BaseSkillState
             if (!begun[i])
             {
                 begun[i] = true;
+                nextTick[i] = hit.From;
                 Swing(i);
             }
             if (!isAuthority) continue;
@@ -113,7 +114,8 @@ public abstract class ShinSkill : BaseSkillState
             if (every > 0f)
             {
                 if (time < nextTick[i]) continue;
-                nextTick[i] = time + every;
+                // Counted from when it was due, so quick repeats keep up with high attack speed.
+                nextTick[i] += every;
                 struck[i].Clear();
             }
             Land(i, hit);
@@ -541,7 +543,7 @@ public sealed class ShinAtomicBreath : ShinSkill
             }
             else if (Now >= Clip.Mark("smoke") && fixedAge >= next)
             {
-                next = fixedAge + 0.15f;
+                next = Mathf.Max(next, fixedAge - 0.1f) + 0.15f;
                 bool burning = Now >= Clip.Mark("fire");
                 if (isAuthority) Cone(burning ? 13f : 9f, burning ? FireDamage : SmokeDamage, burning ? DamageType.IgniteOnHit : DamageType.SlowOnHit);
             }
@@ -553,7 +555,7 @@ public sealed class ShinAtomicBreath : ShinSkill
             energy.AddEnergy(-(Drain + 1.6f) * GetDeltaTime());
             if (fixedAge >= next)
             {
-                next = fixedAge + Tick / Rate;
+                next = Mathf.Max(next, fixedAge - 0.1f) + Tick / Rate;
                 if (isAuthority) Beam();
                 Rig.Shake(0.1f, 0.2f, 50f);
             }

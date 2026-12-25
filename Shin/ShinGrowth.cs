@@ -303,7 +303,7 @@ internal static class ShinDamage
                 inflictor = body.gameObject,
                 teamIndex = body.teamComponent.teamIndex,
                 // The game only runs a filter callback in this mode; in any other it is silently ignored.
-                attackerFiltering = only == null ? AttackerFiltering.NeverHitSelf : AttackerFiltering.CustomFilter,
+                attackerFiltering = AttackerFiltering.CustomFilter,
                 position = center,
                 radius = radius,
                 baseDamage = body.damage * scale,
@@ -313,8 +313,8 @@ internal static class ShinDamage
                 crit = crit,
                 damageType = new DamageTypeCombo(type, DamageTypeExtended.Generic, source),
                 falloffModel = BlastAttack.FalloffModel.None,
-                losType = BlastAttack.LoSType.NearestHit,
-                filterCallback = only == null ? null : target => target.healthComponent != body.healthComponent && Touches(target.healthComponent, only)
+                losType = BlastAttack.LoSType.None,
+                filterCallback = new BlastReach(body.healthComponent, center, only == null ? null : target => Touches(target, only)).Allows
             }.Fire();
             for (int i = 0; i < result.hitCount; i++)
             {
