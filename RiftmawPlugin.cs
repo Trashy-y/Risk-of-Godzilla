@@ -61,7 +61,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.7f, 1.6f);
         float width = 218f * scale;
         float x = Screen.width * 0.065f;
-        float y = Screen.height * 0.852f;
+        float y = Screen.height * 0.795f;   // clear of the game's own buff icons
         Color original = GUI.color;
         GUI.color = new Color(0.025f, 0.065f, 0.08f, 0.9f);
         GUI.DrawTexture(new Rect(x, y, width, 29f * scale), Texture2D.whiteTexture);
