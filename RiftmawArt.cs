@@ -912,7 +912,7 @@ public sealed class RiftmawRig : MonoBehaviour
             if (!roarVoiced && roarTime > RoarLength * 0.24f)
             {
                 roarVoiced = true;
-                Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+                Util.PlaySound(GodzillaVoice.Roar, gameObject);
                 ShakeEmitter.CreateSimpleShakeEmitter(position, new Wave { amplitude = 0.13f, frequency = 6.5f }, 1.5f, 30f, true);
                 tailKick = Mathf.Max(tailKick, 0.8f);
             }
@@ -1009,7 +1009,7 @@ public sealed class RiftmawRig : MonoBehaviour
             if (!deathCried && t > 0.05f)
             {
                 deathCried = true;
-                Util.PlaySound("Play_alloyHunter_VO_death", gameObject);
+                Util.PlaySound(GodzillaVoice.LastCry, gameObject);
                 tailKick = Mathf.Max(tailKick, 1f);
             }
             torso.x += -14f * cry + 22f * buckle * (1f - 0.6f * limp) - 4f * lastBreath;

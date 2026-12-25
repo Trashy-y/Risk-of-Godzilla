@@ -257,6 +257,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         pack.survivorDefs.Add(new[] { survivor });
         pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreathInput), typeof(AtomicBreath),
             typeof(FlyingDropkick), typeof(AtomicBlastInput), typeof(AtomicBlast) });
+        GodzillaVoice.Prepare();
         yield return Shin.ShinContent.Load(pack, source);
         ApplyLanguage();
         args.ReportProgress(1f);

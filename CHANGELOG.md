@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Godzilla's roar and his last cry can now be heard on every stage and on character select. The game only loaded those two sounds when a certain boss appeared, so they were usually silent.
+
 Tail Sweep now hits each enemy once for 425%, as described. A filter the game ignored let it hit the same enemy about ten times per spin.
 
 Shin Godzilla joins as a second survivor. He starts as the crawling second form and evolves twice during a run, with his own model, animations, stats and four skills in each form. Kills, damage taken, bosses and teleporters fill his Mutation gauge. Each evolution adds one of six adaptations, weighted toward the threats you have faced. The first two forms drip blood constantly and spill it from the gills and mouth when they attack. The fourth form spends Nuclear Energy on Atomic Breath.
