@@ -197,11 +197,41 @@ public sealed class ShinRig : MonoBehaviour
             Bones[i].localRotation = turn[i];
             Bones[i].localPosition = move[i];
         }
+        LowerTail(dt);
         Resize();
         blood?.Update(dt);
         ShowGlow(dt);
         if (looks != null && Growth) looks.Update(dt, Growth, dead, change is { Done: false } ? change.Shed : 0f, change is { Done: false, Fresh: false });
         if (change is { Done: false }) change.Update(dt);
+    }
+
+    private const float TailHeight = 0.35f;
+    private Transform[] tail;
+    private Vector3[] reach;
+    private float lowered = 1f;
+
+    // His last form carries its tail high over his back, right where the player's camera looks past him. In play it trails lower,
+    // and only rises again for the attacks that swing it.
+    private void LowerTail(float dt)
+    {
+        if (Form != 4 || !Body) return;
+        bool free = dead || change is { Done: false } || action is { Name: "LashLeft" or "LashRight" or "TailStab" };
+        lowered = Mathf.MoveTowards(lowered, free ? 0f : 1f, dt * 2.2f);
+        if (lowered <= 0f) return;
+        if (tail == null)
+        {
+            tail = System.Array.FindAll(Bones, b => b.name.StartsWith("tail"));
+            System.Array.Sort(tail, (a, b) => a.IsChildOf(b) ? 1 : -1);
+            reach = new Vector3[tail.Length];
+        }
+        for (int i = 0; i < tail.Length - 1; i++) reach[i] = tail[i + 1].position - tail[i].position;
+        float height = Mathf.Lerp(1f, TailHeight, Smooth(lowered));
+        for (int i = 0; i < tail.Length - 1; i++)
+        {
+            Vector3 wish = reach[i];
+            wish.y *= height;
+            tail[i].rotation = Quaternion.FromToRotation(tail[i + 1].position - tail[i].position, wish) * tail[i].rotation;
+        }
     }
 
     // Swells and shrinks him part by part while he changes shape.

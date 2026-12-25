@@ -12,6 +12,10 @@ Shin Godzilla has his own sounds: a voice, footsteps and death cry for each form
 
 Shin Godzilla can evolve on a controller. D-pad Left opens the choices, a tap moves to the next one and holding it takes the marked one. The on-screen prompts change with the device in use.
 
+Shin Godzilla's attacks no longer throw enemies out of reach of his own next hit. Death Throes and Tail Lash could knock a golem 10 meters or more away before their strongest hit landed. Finishing hits still send enemies flying.
+
+Shin Godzilla's blood now floats on water instead of turning gray beneath it, his fourth form's tail trails lower so it no longer blocks the view, and he has a logbook entry.
+
 Shin Godzilla's evolutions now play out in full. He collapses, his skin splits from the chest outward along a burning edge, and the next form pushes out from inside, rises and roars. Second to third form takes 9.4 seconds and third to fourth takes 10.7. He is invulnerable throughout, and moving or attacking cuts the end short once he has roared. The camera pulls back to keep him in view, items sink into the old body and grow back on the new one, and spilled blood stays on the ground until it dries.
 
 Shin Godzilla's adaptations now change his body, and each one carries into his next form. Dorsal Targeting lights his fins, Hardened Carapace covers him in dark raised plates, Accelerated Regeneration opens red fissures that beat like a heart, Thermal Discharge splits his chest with glowing cracks, Atomic Interception sends arcs between his spikes, and Focused Fission burns in his throat and jaw. They flare when the adaptation acts.

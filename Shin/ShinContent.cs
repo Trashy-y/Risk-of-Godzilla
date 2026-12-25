@@ -50,6 +50,19 @@ internal static class ShinContent
             + "< ! > Your second form is fast but fragile. Slide through crowds and leave them standing in your blood.\r\n\r\n"
             + "< ! > In your fourth form the gauge becomes Nuclear Energy. Lash enemies with your tail to refill it for Atomic Breath.</style>",
         ["SKIN"] = "Shin Godzilla",
+        ["LORE"] = "<style=cMono>// XENOBIOLOGY DIVISION - SPECIMEN 0 - WORKING NOTES //</style>\r\n\r\n"
+            + "Entry 1. Recovered tissue sample from the shoreline. The blood is still hot. It has been hot for nine hours. "
+            + "The container it came in has been replaced twice.\r\n\r\n"
+            + "Entry 2. Sequenced the sample. Its genome is eight times the length of ours and none of it is idle. "
+            + "Asked for a second machine, because I did not believe the first.\r\n\r\n"
+            + "Entry 5. Field team made visual contact. It crawls. It bleeds from the neck when it moves and it does not stop moving. "
+            + "They said it looked like it was in pain. They asked if they should put it down.\r\n\r\n"
+            + "Entry 6. They tried. The rounds went in. By evening the footage shows plating where the wounds had been.\r\n\r\n"
+            + "Entry 9. It stood up today. Nobody taught it to. It fell on its chest, split open, and something taller got out of what was left.\r\n\r\n"
+            + "Entry 11. I have been writing \"it is adapting to the planet.\" That is wrong, and I have gone back and struck it out. "
+            + "It is adapting to whatever hurts it. We should think carefully about what we do next.\r\n\r\n"
+            + "Entry 12. The tail sample has begun to grow fingers.\r\n\r\n"
+            + "<style=cMono>// NOTES END //</style>",
         ["OUTRO"] = "..and so it left, still changing.",
         ["FAILURE"] = "..and so it froze, its last shape unfinished.",
         ["PASSIVE_NAME"] = "Perfect Organism",

@@ -32,7 +32,8 @@ public abstract class ShinSkill : BaseSkillState
     protected virtual float Walking => 0.45f;
     protected virtual float Turning => Core.Form == 2 ? 190f : Core.Form == 3 ? 120f : 75f;
     protected virtual float Proc => 1f;
-    protected virtual float Force => 600f;
+    // Slow as he is, a hit that opens a combo must not throw its victim out of reach of the next one.
+    protected virtual float Force(int hit) => 300f;
     protected virtual DamageType Effect => DamageType.Generic;
     protected abstract float Damage(int hit);
     // Seconds between repeats inside one long hit; zero strikes each enemy once.
@@ -126,7 +127,7 @@ public abstract class ShinSkill : BaseSkillState
         float lift = Mathf.Clamp(GetAimRay().direction.y, -0.2f, 0.85f);
         points.Clear();
         int count = ShinDamage.Blast(characterBody, Feet + Vector3.up * (1.2f * Size), Mathf.Sqrt(reach * reach + tall * tall),
-            Damage(index), Proc, Force, Effect, Atomic, GetSkillDamageSource(), Inside, victims, critical, Facing * Force, points);
+            Damage(index), Proc, Force(index), Effect, Atomic, GetSkillDamageSource(), Inside, victims, critical, Facing * Force(index), points);
         if (count == 0) return;
         for (int i = 0; i < Mathf.Min(points.Count, 3); i++)
             if (Repeat(index) <= 0f) RiftmawRig.ImpactFlash(RiftmawArt.HeavyFlash, points[i], Facing, 1.6f + Size);
@@ -172,7 +173,7 @@ public sealed class SnappingBite : ShinSkill
     protected override string Animation => (strike = Core.NextStrike(3, 2.4f)) switch { 0 => "Bite1", 1 => "Bite2", _ => "Chomp" };
     protected override float Damage(int hit) => strike == 2 ? 4.2f : 2.2f;
     protected override float Walking => strike == 2 ? 0.35f : 0.6f;
-    protected override float Force => strike == 2 ? 900f : 250f;
+    protected override float Force(int hit) => strike == 2 ? 450f : 100f;
     protected override void Swing(int hit) => ShinSound.Play(strike == 2 ? "chomp" : "bite", gameObject);
     protected override void Landed(int hit, int enemies)
     {
@@ -187,7 +188,7 @@ public sealed class GillBurst : ShinSkill
     protected override string Animation => "GillBurst";
     protected override bool Atomic => true;
     protected override float Proc => 0.35f;
-    protected override float Force => 150f;
+    protected override float Force(int hit) => 60f;
     protected override float Walking => 0.3f;
     protected override DamageType Effect => DamageType.IgniteOnHit;
     protected override float Damage(int hit) => 0.7f;
@@ -210,7 +211,7 @@ public sealed class BellySlide : ShinSkill
 {
     protected override string Animation => "BellySlide";
     protected override float Damage(int hit) => 3.8f;
-    protected override float Force => 2600f;
+    protected override float Force(int hit) => 1100f;
     protected override float Turning => 70f;
     protected override void Swing(int hit)
     {
@@ -225,7 +226,7 @@ public sealed class DeathThroes : ShinSkill
     protected override string Animation => "DeathThroes";
     protected override string Voice => "cry_2";
     protected override float Damage(int hit) => hit == Clip.Hits.Length - 1 ? 5.2f : 2.4f;
-    protected override float Force => 1800f;
+    protected override float Force(int hit) => hit == Clip.Hits.Length - 1 ? 1400f : 0f;
     protected override float Turning => 40f;
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit)
@@ -244,7 +245,7 @@ public sealed class LurchingMaul : ShinSkill
     protected override string Voice => strike == 2 ? "cry_3" : null;
     protected override float Damage(int hit) => strike == 2 ? 4.8f : 2.6f;
     protected override float Walking => 0.4f;
-    protected override float Force => strike == 2 ? 1500f : 700f;
+    protected override float Force(int hit) => strike == 2 ? 700f : 200f;
     protected override void Swing(int hit)
     {
         ShinSound.Play(strike == 2 ? "chomp" : "whoosh", gameObject);
@@ -257,7 +258,7 @@ public sealed class TailWhip : ShinSkill
 {
     protected override string Animation => "TailWhip";
     protected override float Damage(int hit) => 5.6f;
-    protected override float Force => 2000f;
+    protected override float Force(int hit) => 900f;
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit)
     {
@@ -272,7 +273,7 @@ public sealed class Collapse : ShinSkill
     protected override string Animation => "Collapse";
     protected override string Voice => "cry_3";
     protected override float Damage(int hit) => 5.4f;
-    protected override float Force => 3000f;
+    protected override float Force(int hit) => 1300f;
     protected override float Turning => 50f;
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit) => Slam(1.5f);
@@ -287,7 +288,7 @@ public sealed class Meltdown : ShinSkill
     protected override string Animation => "Meltdown";
     protected override bool Atomic => true;
     protected override float Proc => 0.4f;
-    protected override float Force => 300f;
+    protected override float Force(int hit) => 60f;
     protected override float Turning => 55f;
     protected override DamageType Effect => DamageType.IgniteOnHit;
     protected override float Damage(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 0.9f : 1.7f;
@@ -364,7 +365,7 @@ public sealed class TailLash : ShinSkill
     protected override string Animation => (strike = Core.NextStrike(3, 4f)) switch { 0 => "LashLeft", 1 => "LashRight", _ => "TailStab" };
     protected override string Voice => strike == 2 ? "cry_4" : null;
     protected override float Damage(int hit) => strike == 2 ? 6.8f : 3.6f;
-    protected override float Force => 2200f;
+    protected override float Force(int hit) => strike == 2 ? 1000f : 250f;
     protected override float Walking => 0.35f;
     protected override void Swing(int hit)
     {
@@ -439,7 +440,7 @@ public sealed class UnstoppableMarch : ShinSkill
     protected override string Animation => "March";
     protected override string Voice => "cry_4";
     protected override float Damage(int hit) => 2.4f;
-    protected override float Force => 900f;
+    protected override float Force(int hit) => 500f;
     protected override float Turning => 110f;
     // Faster than he can walk by himself, and nothing pushes him back.
     protected override float Walking => 1.65f;
@@ -467,7 +468,7 @@ public sealed class UnstoppableMarch : ShinSkill
             RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, 0.8f * Size, out _);
             Rig.Shake(0.24f, 0.3f, 45f);
             if (isAuthority)
-                ShinDamage.Blast(characterBody, Feet + Vector3.up, 5.5f * Size, Damage(0), 0.7f, Force, DamageType.Generic, false,
+                ShinDamage.Blast(characterBody, Feet + Vector3.up, 5.5f * Size, Damage(0), 0.7f, Force(0), DamageType.Generic, false,
                     GetSkillDamageSource(), box => box.collider.ClosestPoint(Feet).y < Feet.y + 3f);
         }
         if (isAuthority && fixedAge >= Seconds) outer.SetNextStateToMain();

@@ -43,9 +43,9 @@ internal sealed class ShinBlood
         gillSpeed = new Vector3[model.Gills.Length];
         if (!wet)
         {
-            wet = RiftmawArt.Material("Shin blood", new Color(0.36f, 0.018f, 0.012f));
+            wet = RiftmawArt.Material("Shin blood", new Color(0.46f, 0.018f, 0.012f), new Color(0.055f, 0.001f, 0.001f));
             wet.SetFloat("_Smoothness", 0.8f);
-            pooled = RiftmawArt.Material("Shin blood pool", new Color(0.29f, 0.012f, 0.010f));
+            pooled = RiftmawArt.Material("Shin blood pool", new Color(0.40f, 0.012f, 0.010f), new Color(0.045f, 0.001f, 0.001f));
             pooled.SetFloat("_Smoothness", 0.55f);
         }
         for (int i = 0; i < Rim; i++)
@@ -128,13 +128,13 @@ internal sealed class ShinBlood
         for (int i = 0; i < 90; i++)
         {
             Vector2 spread = Random.insideUnitCircle * radius;
-            if (!Physics.Raycast(at + new Vector3(spread.x, 2.5f, spread.y), Vector3.down, out var hit, 6f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)) continue;
-            Vector3 along = Vector3.Cross(hit.normal, Random.onUnitSphere).normalized;
+            if (!Below(at + new Vector3(spread.x, 2.5f, spread.y), 6f, out Vector3 ground, out Vector3 up)) continue;
+            Vector3 along = Vector3.Cross(up, Random.onUnitSphere).normalized;
             splats[nextSplat] = new Splat
             {
-                At = hit.point + hit.normal * Random.Range(0.012f, 0.035f),
+                At = ground + up * Random.Range(0.012f, 0.035f),
                 Along = along,
-                Across = Vector3.Cross(hit.normal, along),
+                Across = Vector3.Cross(up, along),
                 Born = Time.time + Random.value * 0.5f,
                 Size = Random.Range(0.22f, 0.5f) * rig.Scale,
                 Long = Random.Range(1f, 1.5f),
@@ -276,16 +276,27 @@ internal sealed class ShinBlood
         float height = Mathf.Max(0.1f, from.y - rig.transform.position.y);
         float time = (speed.y + Mathf.Sqrt(Mathf.Max(0f, speed.y * speed.y + 2f * 9.8f * height))) / 9.8f;
         Vector3 over = from + new Vector3(speed.x, 0f, speed.z) * time;
-        if (Physics.Raycast(new Vector3(over.x, Mathf.Max(from.y, rig.transform.position.y) + 0.6f, over.z), Vector3.down, out var hit, 40f,
-            LayerIndex.world.mask, QueryTriggerInteraction.Ignore))
-        {
-            ground = hit.point;
-            up = hit.normal;
-            return true;
-        }
+        if (Below(new Vector3(over.x, Mathf.Max(from.y, rig.transform.position.y) + 0.6f, over.z), 40f, out ground, out up)) return true;
         ground = rig.transform.position;
         up = Vector3.up;
         return !rig.Body;           // the character select stage has no floor collider; use the one he stands on
+    }
+
+    // Where blood falling from here comes to rest. It floats on water: on the bed below, the water's own color would hide it.
+    private static bool Below(Vector3 from, float reach, out Vector3 ground, out Vector3 up)
+    {
+        bool lands = Physics.Raycast(from, Vector3.down, out var floor, reach, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+        ground = floor.point;
+        up = floor.normal;
+        if (!Physics.Raycast(from, Vector3.down, out var water, lands ? floor.distance : reach, LayerIndex.water.mask, QueryTriggerInteraction.Collide)) return lands;
+        ground = water.point;
+        up = Vector3.up;
+        // A flat water sheet is drawn a little below the volume that marks it.
+        if (water.collider.TryGetComponent<MeshRenderer>(out var sheet) && sheet.bounds.size.y < 0.2f) ground.y = Mathf.Min(ground.y, sheet.bounds.max.y + 0.03f);
+        if (!lands || ground.y > floor.point.y) return true;
+        ground = floor.point;
+        up = floor.normal;
+        return true;
     }
 
     private void MoveDrops(float dt)
