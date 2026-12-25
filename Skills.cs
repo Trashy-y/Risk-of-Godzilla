@@ -76,14 +76,15 @@ public abstract class RiftmawSkill : BaseSkillState
 
     protected int Blast(Vector3 center, float radius, float multiplier, float proc, float force,
         DamageType damageType, BlastAttack.CustomFilter filter = null, Vector3 bonusForce = default,
-        System.Collections.Generic.HashSet<HealthComponent> struck = null, bool? critical = null)
+        System.Collections.Generic.HashSet<HealthComponent> struck = null, bool? critical = null,
+        AttackerFiltering filtering = AttackerFiltering.NeverHitSelf)
     {
         var result = new BlastAttack
         {
             attacker = gameObject,
             inflictor = gameObject,
             teamIndex = GetTeam(),
-            attackerFiltering = AttackerFiltering.NeverHitSelf,
+            attackerFiltering = filtering,
             position = center,
             radius = radius,
             baseDamage = damageStat * multiplier,
@@ -198,7 +199,7 @@ public sealed class TailSweep : RiftmawSkill
 
     private bool InSweep(HealthComponent target)
     {
-        if (victims.Contains(target)) return false;
+        if (target == healthComponent || !target.body || victims.Contains(target)) return false;
         Vector3 offset = Vector3.ProjectOnPlane(target.body.corePosition - characterBody.corePosition, Vector3.up);
         float distance = offset.magnitude;
         if (distance < 1.35f) return true;
@@ -228,8 +229,9 @@ public sealed class TailSweep : RiftmawSkill
             if (progress >= 0.88f) current[i] = Mathf.Max(360f, current[i]);
         }
         int before = victims.Count;
+        // The game only consults a filter callback in CustomFilter mode; without it every enemy in range is hit each frame.
         Blast(characterBody.corePosition, 9.5f, 4.25f, 1f, 3800f, DamageType.Generic,
-            target => InSweep(target.healthComponent), Vector3.up * 1600f, victims, sweepCrit);
+            target => InSweep(target.healthComponent), Vector3.up * 1600f, victims, sweepCrit, AttackerFiltering.CustomFilter);
         if (victims.Count == before) return;
         Reactor.AddHeat((before == 0 ? 10f : 0f) + 5f * (Mathf.Min(5, victims.Count) - Mathf.Min(5, before)));
         if (before != 0) return;
