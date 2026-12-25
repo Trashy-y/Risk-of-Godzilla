@@ -37,6 +37,7 @@ internal static class ShinContent
     private static readonly FieldInfo SkillFamilyField = typeof(GenericSkill).GetField("_skillFamily", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
     private static readonly FieldInfo PairsField = typeof(ChildLocator).GetField("transformPairs", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
+    internal static float Size(int form) => Forms[form].Size;
     internal static string BodyName(int form) => $"ShinForm{form}Body";
 
     private static readonly Dictionary<string, string> Text = new()
@@ -126,6 +127,9 @@ internal static class ShinContent
             yield return AddSkin(model, model.GetComponentInChildren<ShinRig>(true), form);
         }
 
+        ShinScene.Get(2);
+        ShinScene.Get(3);
+        yield return null;
         var display = CreateDisplay();
         yield return AddSkin(display, display.GetComponentInChildren<ShinRig>(true), 2);
         var survivor = ScriptableObject.CreateInstance<SurvivorDef>();

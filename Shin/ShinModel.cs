@@ -28,9 +28,13 @@ internal sealed class ShinClip
     internal float Length, Next, GillDrip, MouthDrip;
     internal bool Loops, Upper;
     internal int Frames;
+    // When the first frame plays. Only the second body of an evolution comes in late.
+    internal float Start;
     internal float[] Travel;
     internal Quaternion[][] Turn;
     internal Vector3[][] Move;
+    // How much bigger than its parent each bone is, while he changes shape. Null for every ordinary clip.
+    internal float[][] Grow;
     internal (float Time, bool Right)[] Steps;
     internal ShinHit[] Hits;
     internal ShinBleed[] Blood;
@@ -40,7 +44,7 @@ internal sealed class ShinClip
 
     private void Locate(float time, out int a, out int b, out float blend)
     {
-        float frame = Mathf.Clamp(time / Length, 0f, 1f) * (Frames - 1);
+        float frame = Mathf.Clamp01((time - Start) / (Length - Start)) * (Frames - 1);
         a = Mathf.Min((int)frame, Frames - 1);
         b = Mathf.Min(a + 1, Frames - 1);
         blend = frame - a;
@@ -63,6 +67,14 @@ internal sealed class ShinClip
             var path = Move[i];
             move[i] = path == null ? rest[i] : Vector3.Lerp(path[a], path[b], blend);
         }
+    }
+
+    internal float GrownAt(float time, int bone)
+    {
+        var sizes = Grow[bone];
+        if (sizes == null) return 1f;
+        Locate(time, out int a, out int b, out float blend);
+        return Mathf.Lerp(sizes[a], sizes[b], blend);
     }
 }
 
@@ -260,6 +272,8 @@ internal sealed class ShinModel
     internal ShinRig Create(Transform parent, float worldScale)
     {
         Transform root = RiftmawArt.Node(parent, $"Shin Visual {Form}", Vector3.zero);
+        // Asleep until the rig knows its form and bones.
+        root.gameObject.SetActive(false);
         root.localScale = Vector3.one * (worldScale / parent.lossyScale.y);
         var bones = new Transform[Names.Length];
         for (int i = 0; i < bones.Length; i++)
@@ -277,6 +291,7 @@ internal sealed class ShinModel
         rig.Form = Form;
         rig.Bones = bones;
         rig.Skin = skin;
+        root.gameObject.SetActive(true);
         return rig;
     }
 }

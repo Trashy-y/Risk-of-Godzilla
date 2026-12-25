@@ -23,6 +23,9 @@ internal sealed class ShinBlood
     private int nextDrop, nextSplat;
     private float gillOwed, mouthOwed, rowOwed, woundOwed;
     private bool primed;
+    private Vector3 place;
+    private float scale = 1f;
+    private readonly bool real;
     private readonly GameObject holder;
     private readonly Mesh dropMesh, splatMesh;
     private readonly Vector3[] dropPoints = new Vector3[MaxDrops * Points], dropNormals = new Vector3[MaxDrops * Points];
@@ -34,6 +37,7 @@ internal sealed class ShinBlood
     internal ShinBlood(ShinRig rig)
     {
         this.rig = rig;
+        real = rig.Body;
         model = rig.Model;
         last = new Vector3[model.Gills.Length];
         gillSpeed = new Vector3[model.Gills.Length];
@@ -86,6 +90,28 @@ internal sealed class ShinBlood
         return mesh;
     }
 
+    // He is gone, but what he spilled stays until it dries.
+    internal void Leave()
+    {
+        if (holder && real && holder.scene.isLoaded && rig.gameObject.scene.isLoaded) holder.AddComponent<Stain>().Blood = this;
+        else Dispose();
+    }
+
+    private sealed class Stain : MonoBehaviour
+    {
+        internal ShinBlood Blood;
+        private float age;
+
+        private void LateUpdate()
+        {
+            age += Time.deltaTime;
+            if (age > Stay + 2.5f) Destroy(gameObject);
+            else Blood.Settle(Time.deltaTime);
+        }
+
+        private void OnDestroy() => Blood.Dispose();
+    }
+
     internal void Dispose()
     {
         if (holder) Object.Destroy(holder);
@@ -123,9 +149,37 @@ internal sealed class ShinBlood
         Track(dt);
         bool seen = !rig.Skin || rig.Skin.isVisible;
         if (seen) Bleed(dt);
+        place = rig.transform.position;
+        scale = rig.Scale;
+        Settle(dt);
+    }
+
+    private void Settle(float dt)
+    {
         MoveDrops(dt);
         DrawDrops();
         DrawSplats();
+    }
+
+    // A spray in every direction from one wound.
+    internal void Spurt(Vector3 from, int count, float speed)
+    {
+        for (int g = 0; count > 0; g++, count -= 12)
+        {
+            Vector3 way = Random.onUnitSphere;
+            way.y = Mathf.Abs(way.y) * 0.8f;
+            Vector3 mean = way * (speed * rig.Scale * Random.Range(0.5f, 1.1f));
+            bool lands = Ground(from, mean, out Vector3 ground, out Vector3 up);
+            for (int i = Mathf.Min(count, 12); i > 0; i--)
+            {
+                drops[nextDrop] = new Drop
+                {
+                    At = from + Random.insideUnitSphere * (0.08f * rig.Scale), Speed = mean + Random.insideUnitSphere * (0.35f * speed),
+                    Size = Random.Range(0.012f, 0.030f) * rig.Scale, Ground = ground, Up = up, Lands = lands, Die = Time.time + 2.5f, Live = true
+                };
+                nextDrop = (nextDrop + 1) % MaxDrops;
+            }
+        }
     }
 
     private void Track(float dt)
@@ -276,7 +330,7 @@ internal sealed class ShinBlood
             float pace = drop.Speed.magnitude;
             Vector3 d = pace > 0.01f ? drop.Speed / pace : Vector3.down;
             Vector3 a = Vector3.Cross(d, new Vector3(0.31f, 0.08f, 0.95f)).normalized, b = Vector3.Cross(d, a);
-            float tail = Mathf.Min(drop.Size * (1.2f + 0.45f * pace), 0.12f * rig.Scale);
+            float tail = Mathf.Min(drop.Size * (1.2f + 0.45f * pace), 0.12f * scale);
             dropPoints[v] = drop.At + d * drop.Size;
             dropNormals[v] = d;
             for (int k = 0; k < Sides; k++)
@@ -324,6 +378,6 @@ internal sealed class ShinBlood
     {
         mesh.vertices = points;
         mesh.normals = normals;
-        mesh.bounds = new Bounds(rig.transform.position, Vector3.one * 90f);
+        mesh.bounds = new Bounds(place, Vector3.one * 90f);
     }
 }

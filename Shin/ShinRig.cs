@@ -18,6 +18,10 @@ public sealed class ShinRig : MonoBehaviour
     private ShinBlood blood;
     private ShinLooks looks;
     private ShinCore core;
+    private ShinChange change;
+    private bool resized;
+    // An empty shell: the next form showing through the old one's skin.
+    internal bool Shell;
 
     private float idleTime, cycle, moving, air, airTime, fallSpeed, aim;
     private bool grounded = true, dead, jumped;
@@ -33,6 +37,7 @@ public sealed class ShinRig : MonoBehaviour
     internal ShinClip Current => action;
     internal float CurrentTime => actionTime;
     internal float Scale => transform.lossyScale.y;
+    internal ShinGrowth Growth => core ? core.Growth : null;
     internal ShinClip Clip(string name) => Model.Clips[name];
 
     private void Awake()
@@ -52,6 +57,7 @@ public sealed class ShinRig : MonoBehaviour
         move = new Vector3[Bones.Length];
         layerMove = new Vector3[Bones.Length];
         idleTime = Random.value * idle.Length;
+        if (Body) Body.TryGetComponent(out core);
     }
 
     private void OnEnable()
@@ -62,15 +68,29 @@ public sealed class ShinRig : MonoBehaviour
 
     private void Start()
     {
+        if (Shell) return;
         if (Model.Gills.Length > 0) blood = new ShinBlood(this);
-        if (Body && Body.TryGetComponent(out core)) looks = new ShinLooks(this);
+        if (Growth) looks = new ShinLooks(this);
     }
 
     private void OnDestroy()
     {
-        blood?.Dispose();
+        change?.Dispose();
+        blood?.Leave();
         looks?.Dispose();
     }
+
+    // Plays his evolution from the given moment on.
+    internal void Change(ShinScene scene, bool fresh, bool lead, float time, Quaternion lean)
+    {
+        change?.Dispose();
+        change = new ShinChange(this, scene, fresh, lead, time, lean);
+        Play(change.Clip, 1f, false, fresh ? 0f : 0.35f);
+        actionTime = time;
+        skillOwned = true;
+    }
+
+    internal void Spurt(Vector3 from, int count, float speed) => blood?.Spurt(from, count, speed);
 
     // Flares the part of his body an adaptation changed, when that adaptation acts.
     internal void Flare(Evolution.Trait trait) => looks?.Kick(trait);
@@ -177,9 +197,22 @@ public sealed class ShinRig : MonoBehaviour
             Bones[i].localRotation = turn[i];
             Bones[i].localPosition = move[i];
         }
+        Resize();
         blood?.Update(dt);
         ShowGlow(dt);
-        if (looks != null && core.Growth) looks.Update(dt, core.Growth, dead);
+        if (looks != null && Growth) looks.Update(dt, Growth, dead, change is { Done: false } ? change.Shed : 0f, change is { Done: false, Fresh: false });
+        if (change is { Done: false }) change.Update(dt);
+    }
+
+    // Swells and shrinks him part by part while he changes shape.
+    private void Resize()
+    {
+        var clip = action?.Grow != null ? action : fading?.Grow != null ? fading : null;
+        if (clip == null && !resized) return;
+        resized = clip != null;
+        float time = clip == action ? actionTime : fadeTime, weight = clip == null ? 0f : Smooth(clip == action ? actionWeight : fadeWeight);
+        for (int i = 0; i < Bones.Length; i++)
+            Bones[i].localScale = Vector3.one * (clip == null ? 1f : Mathf.Lerp(1f, clip.GrownAt(time, i), weight));
     }
 
     private void React(Vector3 velocity, bool onGround)

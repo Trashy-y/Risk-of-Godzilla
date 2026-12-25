@@ -296,10 +296,11 @@ internal sealed class ShinLooks
         return skinGlow;
     }
 
-    internal void Update(float dt, ShinGrowth growth, bool dead)
+    // shed: how much of this he has lost along with his old skin. Nothing new grows on a body he is leaving.
+    internal void Update(float dt, ShinGrowth growth, bool dead, float shed, bool leaving)
     {
         foreach (var (trait, mesh) in Order)
-            if (growth.Has(trait) && !layers.ContainsKey(trait))
+            if (!leaving && growth.Has(trait) && !layers.ContainsKey(trait))
                 Add(trait, mesh, !growth.Shown.Add(trait));
         if (layers.Count == 0) return;
 
@@ -308,7 +309,7 @@ internal sealed class ShinLooks
         rig.Skin.GetPropertyBlock(paint);
         float near = paint.HasFloat(Fade) ? paint.GetFloat(Fade) : 1f;
         bool visible = !character || character.visibility == VisibilityLevel.Visible;
-        float light = visible ? shown * Mathf.Clamp01(near) : 0f;
+        float light = visible ? shown * Mathf.Clamp01(near) * (1f - shed) : 0f;
         foreach (var pair in layers)
         {
             var layer = pair.Value;
@@ -319,7 +320,7 @@ internal sealed class ShinLooks
             switch (pair.Key)
             {
                 case Trait.DorsalTargeting: Fins(layer, lit); break;
-                case Trait.HardenedCarapace: Plates(layer, grown); break;
+                case Trait.HardenedCarapace: Plates(layer, grown * (1f - shed)); break;
                 case Trait.AcceleratedRegeneration: Glow(layer, Crimson, light * grown, light * grown * (0.75f + (layer.Kick > 0f ? 1.05f : 0.65f) * Heartbeat(layer.Kick > 0f ? 0.8f : 1.7f))); break;
                 case Trait.ThermalDischarge: Glow(layer, Ember, light * grown, lit * (1.7f + 0.5f * Waver(1.1f, 0f))); break;
                 case Trait.AtomicInterception: Arcs(lit, dt); break;

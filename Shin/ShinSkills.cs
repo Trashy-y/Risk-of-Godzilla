@@ -620,53 +620,72 @@ internal sealed class NuclearSkillDef : SkillDef
 
 // ---------------------------------------------------------------- Changing form
 
+// He sheds one body for the next. The scene plays on the old body until none of its skin is left, then the new body picks it up mid-breath.
 public sealed class ShinEvolve : BaseState
 {
-    internal const float Pace = 1.25f;
     private ShinCore core;
-    private ShinClip clip;
+    private ShinScene scene;
     private bool swapped;
 
     public override void OnEnter()
     {
         base.OnEnter();
         core = GetComponent<ShinCore>();
-        clip = core.Rig.Act("Evolve", Pace, 0.35f);
+        scene = ShinScene.Get(core.Form);
+        core.Rig.Change(scene, false, true, 0f, Quaternion.identity);
         if (NetworkServer.active) characterBody.AddBuff(RoR2Content.Buffs.HiddenInvincibility);
-        Util.PlaySound("Play_alloyHunter_VO_death", gameObject);
+        // The camera eases back to where the bigger body will need it.
+        cameraTargetParams.AddParamsOverride(View(core.Form + 1, characterBody), 3.5f);
+    }
+
+    // How the given form is framed during the scene. The camera hangs from the eyes, so the old body has to look from as high as the new one will.
+    internal static CameraTargetParams.CameraParamsOverrideRequest View(int form, CharacterBody seenFrom)
+    {
+        var next = BodyCatalog.GetBodyPrefab(BodyCatalog.FindBodyIndex(ShinContent.BodyName(form)));
+        var view = next.GetComponent<CameraTargetParams>().cameraParams.data;
+        view.pivotVerticalOffset = view.pivotVerticalOffset.value
+            + next.GetComponent<CharacterBody>().aimOriginTransform.localPosition.y - seenFrom.aimOriginTransform.localPosition.y
+            - (form == 4 ? 2.8f : 1.9f);
+        // In the middle of the picture instead of beside the crosshair.
+        var place = view.idealLocalCameraPos.value;
+        view.idealLocalCameraPos = new Vector3(0f, place.y, place.z * 1.08f);
+        return new CameraTargetParams.CameraParamsOverrideRequest { cameraParamsData = view, priority = 1f };
     }
 
     public override void FixedUpdate()
     {
         base.FixedUpdate();
         if (isAuthority) characterMotor.moveDirection = Vector3.zero;
-        if (swapped || fixedAge * Pace < clip.Mark("swap")) return;
+        if (swapped || fixedAge < scene.Gone || !NetworkServer.active) return;
         swapped = true;
-        Vector3 feet = characterBody.footPosition;
-        RiftmawArt.DustAt(feet, RiftmawArt.SlamDust, 3f, out _);
-        ShinSpray.Burst(feet + Vector3.up * 1.2f, SprayKind.Steam, 90, 9f);
-        core.Rig.Shake(0.5f, 0.8f, 60f);
-        if (!NetworkServer.active) return;
-        core.Growth.Arriving = true;
-        characterBody.master.TransformBody(ShinContent.BodyName(core.Form + 1));
+        var growth = core.Growth;
+        growth.Arriving = true;
+        // His adaptations go with the old skin and grow back through the new one.
+        growth.Shown.Clear();
+        var lean = core.Rig.transform.rotation;
+        var master = characterBody.master;
+        master.TransformBody(ShinContent.BodyName(scene.To));
+        var body = master.GetBody();
+        if (!body || !body.TryGetComponent<ShinCore>(out var next)) return;
+        next.Rig.Change(scene, true, true, core.Rig.CurrentTime, Quaternion.Inverse(next.Rig.transform.parent.rotation) * lean);
     }
 
     public override void OnExit()
     {
         if (NetworkServer.active && characterBody) characterBody.RemoveBuff(RoR2Content.Buffs.HiddenInvincibility);
-        if (core && core.Rig) core.Rig.Release("Evolve");
         base.OnExit();
     }
 
     public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Death;
 }
 
-// The new body's first moments. Outside of an evolution it hands over to the normal teleporter entrance.
+// The rest of the scene, on the new body. Outside of an evolution it hands over to the normal teleporter entrance.
 public sealed class ShinArrive : BaseState
 {
     private ShinCore core;
-    private ShinClip clip;
-    private bool roared, guarded;
+    private ShinScene scene;
+    private CameraTargetParams.CameraParamsOverrideHandle view;
+    private bool guarded;
 
     public override void OnEnter()
     {
@@ -680,7 +699,8 @@ public sealed class ShinArrive : BaseState
         }
         growth.Arriving = false;
         growth.SeenEntrance = true;
-        clip = core.Rig.Act(core.Form == 4 ? "Arrive" : "Spawn", ShinEvolve.Pace, 0f);
+        scene = ShinScene.Get(core.Form - 1);
+        view = cameraTargetParams.AddParamsOverride(ShinEvolve.View(core.Form, characterBody), 0f);
         guarded = NetworkServer.active;
         if (guarded) characterBody.AddBuff(RoR2Content.Buffs.HiddenInvincibility);
     }
@@ -688,18 +708,13 @@ public sealed class ShinArrive : BaseState
     public override void FixedUpdate()
     {
         base.FixedUpdate();
-        if (clip == null || !isAuthority) return;
+        if (scene == null || !isAuthority) return;
         characterMotor.moveDirection = Vector3.zero;
-        float time = fixedAge * ShinEvolve.Pace;
-        if (!roared && time >= (core.Form == 4 ? 0.1f : clip.Mark("roar")))
-        {
-            roared = true;
-            Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
-            core.Rig.Shake(0.35f, 1.2f, 70f);
-        }
-        // Once he is on his feet, moving or attacking takes over from the rest of the clip.
-        bool impatient = time > clip.Length * 0.72f && inputBank.moveVector.sqrMagnitude > 0.1f;
-        if (impatient || time >= clip.Length - 0.05f) outer.SetNextStateToMain();
+        float time = scene.Gone + fixedAge;
+        // Once he has roared, moving or attacking takes over from the rest.
+        bool impatient = time > scene.Free && (inputBank.moveVector.sqrMagnitude > 0.1f || inputBank.skill1.down || inputBank.skill2.down
+            || inputBank.skill3.down || inputBank.skill4.down || inputBank.jump.down);
+        if (impatient || time >= scene.Length - 0.05f) outer.SetNextStateToMain();
     }
 
     public override void OnExit()
@@ -709,7 +724,11 @@ public sealed class ShinArrive : BaseState
             characterBody.RemoveBuff(RoR2Content.Buffs.HiddenInvincibility);
             characterBody.AddTimedBuff(RoR2Content.Buffs.HiddenInvincibility, 1.5f);
         }
-        if (clip != null) core.Rig.Release(clip.Name);
+        if (scene != null)
+        {
+            if (cameraTargetParams) cameraTargetParams.RemoveParamsOverride(view, 1.6f);
+            core.Rig.Release("Evolving");
+        }
         base.OnExit();
     }
 
