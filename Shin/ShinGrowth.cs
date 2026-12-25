@@ -1,0 +1,347 @@
+using System.Linq;
+using EntityStates;
+using Riftmaw.Evolution;
+using RoR2;
+using RoR2.Projectile;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Riftmaw.Shin;
+
+// Lives on the character master, so mutation, adaptations and energy survive changing bodies, stages and revives.
+internal sealed class ShinGrowth : MonoBehaviour
+{
+    internal Mutation State;
+    internal float Energy = 40f;
+    internal bool Arriving, SeenEntrance;
+    private CharacterMaster master;
+    private float lastHit = float.NegativeInfinity;
+
+    internal static ShinGrowth Of(CharacterBody body)
+    {
+        var owner = body ? body.master : null;
+        if (!owner) return null;
+        if (!owner.TryGetComponent<ShinGrowth>(out var growth)) growth = owner.gameObject.AddComponent<ShinGrowth>();
+        return growth;
+    }
+
+    private void Awake()
+    {
+        master = GetComponent<CharacterMaster>();
+        State = new Mutation(Run.instance ? unchecked((int)Run.instance.seed) : 0);
+        GlobalEventManager.onCharacterDeathServer += Death;
+        GlobalEventManager.onServerDamageDealt += Damage;
+        TeleporterInteraction.onTeleporterChargedGlobal += Charged;
+    }
+
+    private void OnDestroy()
+    {
+        GlobalEventManager.onCharacterDeathServer -= Death;
+        GlobalEventManager.onServerDamageDealt -= Damage;
+        TeleporterInteraction.onTeleporterChargedGlobal -= Charged;
+    }
+
+    internal bool Has(Trait trait) => State.Has(trait);
+    internal void AddEnergy(float amount) => Energy = Mathf.Clamp(Energy + amount, 0f, 100f);
+
+    internal static bool Enemy(CharacterBody self, CharacterBody other) =>
+        self && Hostile(self, other) && other.healthComponent && other.healthComponent.alive;
+
+    private static bool Hostile(CharacterBody self, CharacterBody other) =>
+        other && other.teamComponent && self.teamComponent &&
+        TeamMask.GetEnemyTeams(self.teamComponent.teamIndex).HasTeam(other.teamComponent.teamIndex);
+
+    internal static int Near(CharacterBody self, float radius) =>
+        CharacterBody.readOnlyInstancesList.Count(b => Enemy(self, b) && (b.corePosition - self.corePosition).sqrMagnitude <= radius * radius);
+
+    private void Death(DamageReport report)
+    {
+        var body = master.GetBody();
+        var victim = report.victimBody;
+        if (!body || report.attackerBody != body || !Hostile(body, victim)) return;
+        State.Kill(victim.isElite, victim.isBoss, victim.isFlying, Near(body, 12f) >= 4);
+        AddEnergy(victim.isBoss ? 25f : victim.isElite ? 8f : 4f);
+    }
+
+    private void Damage(DamageReport report)
+    {
+        var body = master.GetBody();
+        var source = report.attackerBody;
+        if (!body || report.victimBody != body || report.damageDealt <= 0f || !Hostile(body, source)) return;
+        float lost = Mathf.Min(report.damageDealt, report.combinedHealthBeforeDamage) / Mathf.Max(1f, body.healthComponent.fullCombinedHealth);
+        State.Hit(lost, source.isFlying, (source.corePosition - body.corePosition).sqrMagnitude > 225f, source.isBoss,
+            Time.time - lastHit < 1.5f, Near(body, 12f) >= 4);
+        AddEnergy(20f * lost);
+        lastHit = Time.time;
+    }
+
+    private void Charged(TeleporterInteraction teleporter)
+    {
+        if (master.GetBody() && Run.instance) State.Teleporter(Run.instance.stageClearCount);
+    }
+}
+
+// Sits on each form's body: remembers the bite combo, listens for the evolution keys and runs the adaptations.
+public sealed class ShinCore : MonoBehaviour
+{
+    internal static KeyCode EvolveKey = KeyCode.V;
+    public ShinRig Rig;
+    public int Form;
+    private CharacterBody body;
+    private EntityStateMachine machine;
+    private ShinGrowth growth;
+    private int combo, applied;
+    private float comboEnds, nextTarget, nextPulse, nextIntercept, regenUntil, lastHealth;
+
+    internal ShinGrowth Growth => growth ? growth : growth = ShinGrowth.Of(body);
+
+    private void Awake()
+    {
+        body = GetComponent<CharacterBody>();
+        machine = EntityStateMachine.FindByCustomName(gameObject, "Body");
+    }
+
+    internal int NextStrike(int count, float lasts)
+    {
+        if (Time.fixedTime >= comboEnds) combo = 0;
+        int strike = combo;
+        combo = (combo + 1) % count;
+        comboEnds = Time.fixedTime + lasts;
+        return strike;
+    }
+
+    private bool Listening()
+    {
+        var user = LocalUserManager.GetFirstLocalUser();
+        return user != null && user.cachedBody == body && !user.isUIFocused && !PauseManager.isPaused && body.healthComponent.alive;
+    }
+
+    private void Update()
+    {
+        if (!Growth || !Growth.State.Ready || !Listening()) return;
+        var state = Growth.State;
+        if (state.Choices.Count == 0)
+        {
+            if (Input.GetKeyDown(EvolveKey)) state.Offer();
+            return;
+        }
+        for (int i = 0; i < state.Choices.Count; i++)
+            if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i)))
+            {
+                state.Choose(i);
+                Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+                break;
+            }
+    }
+
+    private void FixedUpdate()
+    {
+        if (!Growth || !body.healthComponent.alive) return;
+        ApplyTraits();
+        if (Form == 4) Growth.AddEnergy(1.6f * Time.fixedDeltaTime);
+        if (!machine) return;
+        // He chose an adaptation that comes with a new body: change as soon as his feet are on the ground.
+        if (Growth.State.Form > Form && body.characterMotor.isGrounded && machine.state is not ShinEvolve && body.hasEffectiveAuthority)
+            machine.SetInterruptState(new ShinEvolve(), InterruptPriority.Frozen);
+        if (!Growth.SeenEntrance && machine.state is GenericCharacterMain && body.characterMotor.isGrounded)
+        {
+            Growth.SeenEntrance = true;
+            if (Form == 2) Rig.Entrance();
+        }
+        if (NetworkServer.active && machine.state is not ShinEvolve and not ShinArrive) Adapt();
+    }
+
+    private void ApplyTraits()
+    {
+        if (applied == Growth.State.Count) return;
+        applied = Growth.State.Count;
+        var plain = BodyCatalog.GetBodyPrefabBodyComponent(body.bodyIndex);
+        body.baseArmor = plain.baseArmor + (Growth.Has(Trait.HardenedCarapace) ? 15f : 0f);
+        body.baseRegen = plain.baseRegen + (Growth.Has(Trait.AcceleratedRegeneration) ? 1f : 0f);
+        body.MarkAllStatsDirty();
+    }
+
+    private void Adapt()
+    {
+        float now = Time.fixedTime;
+        var health = body.healthComponent;
+        if (health.health < lastHealth - 0.01f * health.fullHealth) regenUntil = now + 4f;
+        if (Growth.Has(Trait.AcceleratedRegeneration) && now < regenUntil)
+            health.Heal(health.fullHealth * 0.015f * Time.fixedDeltaTime, default, false);
+        lastHealth = health.health;
+
+        if (Growth.Has(Trait.DorsalTargeting) && now >= nextTarget)
+        {
+            nextTarget = now + (Form == 4 ? 1.8f : 2.6f);
+            var target = Targets(40f, flying: true).FirstOrDefault();
+            if (target)
+            {
+                ShinBeam.Flash(Rig.BackPoint(), target.corePosition, 0.35f * Rig.Scale, 0.35f);
+                Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+                ShinDamage.Blast(body, target.corePosition, 1.5f, Form == 4 ? 2.6f : 1.6f, 0.7f, 200f, atomic: true);
+            }
+        }
+        if (Growth.Has(Trait.ThermalDischarge) && now >= nextPulse && ShinGrowth.Near(body, 9f) >= 4)
+        {
+            nextPulse = now + 8f;
+            ShinSpray.Burst(body.footPosition + Vector3.up, SprayKind.Steam, 60, 9f);
+            RiftmawArt.DustAt(body.footPosition, RiftmawArt.SlamDust, 2.4f, out _);
+            Util.PlaySound("Play_parent_attack1_slam", gameObject);
+            Rig.Shake(0.3f, 0.4f, 40f);
+            ShinDamage.Blast(body, body.corePosition, 11f, 3.5f, 1f, 1500f, DamageType.IgniteOnHit, atomic: true);
+        }
+        if (Growth.Has(Trait.AtomicInterception) && now >= nextIntercept)
+        {
+            nextIntercept = now + 0.2f;
+            foreach (var shot in InstanceTracker.GetInstancesList<ProjectileController>())
+            {
+                if (!shot || !shot.teamFilter || shot.teamFilter.teamIndex == body.teamComponent.teamIndex || shot.cannotBeDeleted
+                    || (shot.transform.position - body.corePosition).sqrMagnitude > 14f * 14f) continue;
+                nextIntercept = now + (Form == 4 ? 2f : 3.5f);
+                ShinBeam.Flash(Rig.BackPoint(), shot.transform.position, 0.25f * Rig.Scale, 0.25f);
+                Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+                Destroy(shot.gameObject);
+                break;
+            }
+        }
+    }
+
+    internal System.Collections.Generic.IEnumerable<CharacterBody> Targets(float range, bool flying) =>
+        CharacterBody.readOnlyInstancesList.Where(b => ShinGrowth.Enemy(body, b) && (!flying || b.isFlying)
+                && (b.corePosition - body.corePosition).sqrMagnitude < range * range && Sees(b.corePosition))
+            .OrderBy(b => (b.corePosition - body.corePosition).sqrMagnitude * (b.isFlying ? 0.35f : 1f)).ToList();
+
+    private bool Sees(Vector3 point) =>
+        !Physics.Linecast(Rig.BackPoint() + Vector3.up, point, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+}
+
+internal static class ShinDamage
+{
+    // Blast filters see a whole enemy, so an attack's shape is tested against each of its hurt boxes.
+    private static bool Touches(HealthComponent target, System.Predicate<HurtBox> shape)
+    {
+        var body = target ? target.body : null;
+        if (!body) return false;
+        if (!body.hurtBoxGroup || body.hurtBoxGroup.hurtBoxes == null) return body.mainHurtBox && shape(body.mainHurtBox);
+        foreach (var box in body.hurtBoxGroup.hurtBoxes)
+            if (box && box.collider && shape(box)) return true;
+        return false;
+    }
+
+    // Every hit he deals goes through here, so Focused Fission can lift atomic damage against bosses.
+    internal static int Blast(CharacterBody body, Vector3 center, float radius, float multiplier, float proc, float force,
+        DamageType type = DamageType.Generic, bool atomic = false, DamageSource source = DamageSource.NoneSpecified,
+        System.Predicate<HurtBox> filter = null, System.Collections.Generic.HashSet<HealthComponent> struck = null,
+        bool? critical = null, Vector3 bonus = default, System.Collections.Generic.List<Vector3> points = null)
+    {
+        bool crit = critical ?? body.RollCrit();
+        var growth = ShinGrowth.Of(body);
+        if (!atomic || !growth || !growth.Has(Trait.FocusedFission)) return Fire(multiplier, filter);
+        return Fire(multiplier * 1.3f, box => Boss(box) && (filter == null || filter(box)))
+            + Fire(multiplier, box => !Boss(box) && (filter == null || filter(box)));
+
+        static bool Boss(HurtBox box) => box.healthComponent && box.healthComponent.body && box.healthComponent.body.isBoss;
+
+        int Fire(float scale, System.Predicate<HurtBox> only)
+        {
+            var result = new BlastAttack
+            {
+                attacker = body.gameObject,
+                inflictor = body.gameObject,
+                teamIndex = body.teamComponent.teamIndex,
+                // The game only runs a filter callback in this mode; in any other it is silently ignored.
+                attackerFiltering = only == null ? AttackerFiltering.NeverHitSelf : AttackerFiltering.CustomFilter,
+                position = center,
+                radius = radius,
+                baseDamage = body.damage * scale,
+                baseForce = force,
+                bonusForce = bonus,
+                procCoefficient = proc,
+                crit = crit,
+                damageType = new DamageTypeCombo(type, DamageTypeExtended.Generic, source),
+                falloffModel = BlastAttack.FalloffModel.None,
+                losType = BlastAttack.LoSType.NearestHit,
+                filterCallback = only == null ? null : target => target.healthComponent != body.healthComponent && Touches(target.healthComponent, only)
+            }.Fire();
+            for (int i = 0; i < result.hitCount; i++)
+            {
+                var hurt = result.hitPoints[i].hurtBox;
+                if (!hurt) continue;
+                struck?.Add(hurt.healthComponent);
+                points?.Add(hurt.transform.position);
+            }
+            return result.hitCount;
+        }
+    }
+}
+
+internal static class ShinHud
+{
+    private static readonly (string Name, string Text)[] Traits =
+    {
+        ("Dorsal Targeting", "Beams from your back strike flying enemies on their own."),
+        ("Hardened Carapace", "Gain 15 armor."),
+        ("Accelerated Regeneration", "Heal quickly for 4s after being hurt."),
+        ("Thermal Discharge", "Release a burning pulse when 4 enemies surround you."),
+        ("Atomic Interception", "Beams from your back shoot down incoming projectiles."),
+        ("Focused Fission", "Atomic attacks deal 30% more damage to bosses.")
+    };
+    private static GUIStyle label, body, title;
+    private static readonly Color Purple = new(0.71f, 0.30f, 1f), Panel = new(0.055f, 0.02f, 0.085f, 0.9f);
+
+    internal static void Draw()
+    {
+        if (Event.current.type != EventType.Repaint || !Run.instance || PauseManager.isPaused) return;
+        var user = LocalUserManager.GetFirstLocalUser();
+        var self = user?.cachedBody;
+        if (!self || !self.healthComponent.alive || user.isUIFocused || !self.TryGetComponent<ShinCore>(out var core) || !core.Growth) return;
+        var state = core.Growth.State;
+        float scale = Mathf.Clamp(Screen.height / 1080f, 0.7f, 1.6f);
+        label ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+        title ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        body ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true };
+        label.fontSize = Mathf.RoundToInt(13f * scale);
+        title.fontSize = Mathf.RoundToInt(17f * scale);
+        body.fontSize = Mathf.RoundToInt(14f * scale);
+        Color original = GUI.color;
+
+        float x = Screen.width * 0.065f, y = Screen.height * 0.852f, width = 250f * scale;
+        bool nuclear = core.Form == 4;
+        float fill = nuclear ? core.Growth.Energy / 100f : (float)(state.Points / Mathf.Max(1, state.Required));
+        string text = nuclear ? $"NUCLEAR ENERGY   {Mathf.FloorToInt(core.Growth.Energy)}%" : $"MUTATION   {Mathf.FloorToInt(100f * fill)}%";
+        Box(new Rect(x, y, width, 29f * scale), Panel);
+        GUI.Label(new Rect(x + 7f * scale, y, width, 23f * scale), text, label);
+        Box(new Rect(x + 3f * scale, y + 23f * scale, (width - 6f * scale) * Mathf.Clamp01(fill), 3f * scale),
+            state.Ready ? Color.Lerp(Purple, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f)) : Purple);
+
+        if (state.Ready && state.Choices.Count == 0)
+        {
+            var row = new Rect(x, y - 29f * scale, width, 25f * scale);
+            Box(row, Panel);
+            row.x += 7f * scale;
+            GUI.Label(row, nuclear ? $"[{ShinCore.EvolveKey}]  Adapt" : $"[{ShinCore.EvolveKey}]  Evolve", label);
+        }
+        else if (state.Choices.Count > 0)
+        {
+            float w = 250f * scale, h = 104f * scale, gap = 14f * scale;
+            float left = (Screen.width - state.Choices.Count * w - (state.Choices.Count - 1) * gap) * 0.5f, top = Screen.height * 0.64f;
+            for (int i = 0; i < state.Choices.Count; i++)
+            {
+                var (name, about) = Traits[(int)state.Choices[i]];
+                var card = new Rect(left + i * (w + gap), top, w, h);
+                Box(card, Panel);
+                Box(new Rect(card.x, card.y, w, 3f * scale), Purple);
+                GUI.Label(new Rect(card.x, card.y + 8f * scale, w, 26f * scale), $"[{i + 1}]  {name}", title);
+                GUI.Label(new Rect(card.x + 12f * scale, card.y + 40f * scale, w - 24f * scale, h - 44f * scale), about, body);
+            }
+        }
+        GUI.color = original;
+
+        static void Box(Rect rect, Color color)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+    }
+}

@@ -28,6 +28,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
     {
         if (Config.Bind("Playtest", "MutationPreview", false, "Solo evolution progress and choices only. No stat changes.").Value)
             mutationPreview = new Evolution.MutationPreview();
+        Shin.ShinCore.EvolveKey = Config.Bind("Shin Godzilla", "EvolveKey", KeyCode.V, "Opens the evolution choice when the Mutation gauge is full. Pick with 1, 2 or 3.").Value;
         ContentManager.collectContentPackProviders += add => add(new RiftmawContent());
         Language.onCurrentLanguageChanged += RiftmawContent.ApplyLanguage;
         if (Config.Bind("Playtest", "CombatLog", false, "Log solo combat events for Godzilla in the BepInEx log.").Value)
@@ -47,6 +48,7 @@ public sealed class RiftmawPlugin : BaseUnityPlugin
     private void OnGUI()
     {
         mutationPreview?.Draw();
+        Shin.ShinHud.Draw();
         if (Event.current.type != EventType.Repaint || !Run.instance || PauseManager.isPaused)
             return;
 
@@ -140,6 +142,7 @@ internal sealed class RiftmawContent : IContentPackProvider
             return;
         foreach (var entry in Text)
             language.SetStringByToken(Prefix + entry.Key, entry.Value);
+        Shin.ShinContent.ApplyLanguage();
     }
 
     public IEnumerator LoadStaticContentAsync(LoadStaticContentAsyncArgs args)
@@ -254,6 +257,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         pack.survivorDefs.Add(new[] { survivor });
         pack.entityStateTypes.Add(new[] { typeof(RendingClaws), typeof(TailSweep), typeof(SeismicStomp), typeof(AtomicBreathInput), typeof(AtomicBreath),
             typeof(FlyingDropkick), typeof(AtomicBlastInput), typeof(AtomicBlast) });
+        yield return Shin.ShinContent.Load(pack, source);
         ApplyLanguage();
         args.ReportProgress(1f);
     }

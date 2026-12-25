@@ -23,6 +23,28 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 | Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam, 95% to 125% per tick by Heat (10-second cooldown). You can move at 30% speed while firing the held aimed beam. At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward beam that pulses for 340% within 18 meters. |
 | Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 900% to 1600% damage. You are invulnerable during the 0.43-second beam. At 100% Heat, protection begins 0.6 seconds before firing and the impact deals 2050% within 18 meters and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
+## Shin Godzilla
+
+A second survivor who starts every run small and evolves through three forms. He is in the current source, not yet in the 0.32.0 ZIP.
+
+Kills, damage taken, bosses and teleporters fill the **Mutation** gauge above his health. When it is full, press **V**, then **1**, **2** or **3** to choose an adaptation and evolve. He is invulnerable while he changes. Adaptations carry over, and the ones you are offered lean toward whatever has been hurting you. In his fourth form the gauge becomes **Nuclear Energy**, and later teleporters offer more adaptations, up to four in total. Change the key with `EvolveKey` under `[Shin Godzilla]` in `BepInEx/config/com.riftmaw.survivor.cfg`. He is built for solo play.
+
+| Slot | Second form | Third form | Fourth form |
+| --- | --- | --- | --- |
+| Primary | **Snapping Bite**: 220%, 220%, then 420% | **Lurching Maul**: 260%, 260%, then 480% | **Tail Lash**: 360%, 360%, then 680% |
+| Secondary | **Gill Burst**: sprays burning blood that pools and slows | **Tail Whip**: a 560% stunning line | **Dorsal Barrage**: back beams seek up to four enemies |
+| Utility | **Belly Slide**: plough through enemies for 380% | **Collapse**: fall chest-first for 540% and a stun | **Unstoppable March**: armor, speed and a 240% quake each step |
+| Special | **Death Throes**: thrash for 240% hits, then a 520% slam | **Meltdown**: vent steam, then cough up a beam for 8% of your health | **Atomic Breath**: smoke, then fire, then a purple beam while energy lasts |
+
+| Adaptation | Effect |
+| --- | --- |
+| Dorsal Targeting | Back beams strike flying enemies on their own |
+| Hardened Carapace | 15 armor |
+| Accelerated Regeneration | Faster healing after taking damage |
+| Thermal Discharge | A 350% heat pulse when four or more enemies crowd you |
+| Atomic Interception | Shoots down an incoming projectile every few seconds |
+| Focused Fission | Atomic attacks deal 30% more damage to bosses |
+
 ## Build from source
 
 From the repository root, run:
@@ -42,6 +64,8 @@ The build produces `bin/Release/netstandard2.1/Riftmaw.dll`. Copy it into `BepIn
 ## Credits and project history
 
 The model uses venota's [Godzilla_101 sculpt](https://www.thingiverse.com/thing:1632495), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The mod adapts the sculpt with a custom rig, animations, textures, and skin variants.
+
+Shin Godzilla uses RED COMET 0079's rigged [second form](https://sketchfab.com/3d-models/shin-godzilla-second-form-rigged-2155b19fb6b44c2f99c5b58511647218), [third form](https://sketchfab.com/3d-models/shin-godzilla-third-form-rigged-9f3306fd5c0643c0b91fc7fd83912f2a) and [fourth form](https://sketchfab.com/3d-models/shin-godzilla-rigged-d4283d3b9c514d03a254461f171b400f) models, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The mod adds its own animations and effects, resizes the textures and simplifies the meshes and rigs.
 
 [Changelog](CHANGELOG.md) · [Survivor balance comparison](docs/Godzilla-survivor-stat-comparison-v028.csv) · [Archived hotfix](archive/README.md)
 

@@ -10,7 +10,8 @@
   <ItemGroup>
     <EmbeddedResource Include="RiftmawModel.rfm" LogicalName="Riftmaw.Model.rfm" />
     <EmbeddedResource Include="Icons\*.raw" LogicalName="Riftmaw.Icons.%(Filename).raw" />
-    <Reference Include="$(GameManagedDir)\RoR2.dll;$(GameManagedDir)\LegacyResourcesAPI.dll;$(GameManagedDir)\HGUnityUtils.dll;$(GameManagedDir)\HGCSharpUtils.dll;$(GameManagedDir)\KinematicCharacterController.dll;$(GameManagedDir)\com.unity.multiplayer-hlapi.Runtime.dll;$(GameManagedDir)\UnityEngine.dll;$(GameManagedDir)\UnityEngine.CoreModule.dll;$(GameManagedDir)\UnityEngine.PhysicsModule.dll;$(GameManagedDir)\UnityEngine.IMGUIModule.dll;$(GameManagedDir)\UnityEngine.InputLegacyModule.dll;$(GameManagedDir)\UnityEngine.TextRenderingModule.dll;$(GameManagedDir)\UnityEngine.AnimationModule.dll;$(GameManagedDir)\Unity.Addressables.dll;$(GameManagedDir)\Unity.ResourceManager.dll;$(ModProfileDir)\core\BepInEx.dll;$(PrefabApiDll)">
+    <EmbeddedResource Include="Shin\*.bytes" LogicalName="Riftmaw.Shin.%(Filename).bytes" />
+    <Reference Include="$(GameManagedDir)\RoR2.dll;$(GameManagedDir)\LegacyResourcesAPI.dll;$(GameManagedDir)\HGUnityUtils.dll;$(GameManagedDir)\HGCSharpUtils.dll;$(GameManagedDir)\KinematicCharacterController.dll;$(GameManagedDir)\com.unity.multiplayer-hlapi.Runtime.dll;$(GameManagedDir)\UnityEngine.dll;$(GameManagedDir)\UnityEngine.CoreModule.dll;$(GameManagedDir)\UnityEngine.PhysicsModule.dll;$(GameManagedDir)\UnityEngine.IMGUIModule.dll;$(GameManagedDir)\UnityEngine.InputLegacyModule.dll;$(GameManagedDir)\UnityEngine.TextRenderingModule.dll;$(GameManagedDir)\UnityEngine.AnimationModule.dll;$(GameManagedDir)\UnityEngine.ImageConversionModule.dll;$(GameManagedDir)\UnityEngine.ParticleSystemModule.dll;$(GameManagedDir)\Unity.Addressables.dll;$(GameManagedDir)\Unity.ResourceManager.dll;$(ModProfileDir)\core\BepInEx.dll;$(PrefabApiDll)">
       <Private>false</Private>
     </Reference>
   </ItemGroup>

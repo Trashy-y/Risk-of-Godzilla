@@ -1,0 +1,717 @@
+using System.Collections.Generic;
+using System.Linq;
+using EntityStates;
+using RoR2;
+using RoR2.Skills;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Riftmaw.Shin;
+
+// Plays an attack clip and lands its hits at the moments and in the shapes the clip was animated with.
+public abstract class ShinSkill : BaseSkillState
+{
+    private protected ShinRig Rig;
+    private protected ShinCore Core;
+    private protected ShinClip Clip;
+    protected Vector3 Facing;
+    protected float Rate;
+    private float started, travelled;
+    private bool critical;
+    private bool[] begun;
+    private float[] nextTick;
+    private HashSet<HealthComponent>[] struck;
+    private readonly List<Vector3> points = new();
+
+    protected float Now => (fixedAge - started) * Rate;
+    protected float Size => Rig.Scale;
+    protected Vector3 Feet => characterBody.footPosition;
+
+    protected abstract string Animation { get; }
+    protected virtual bool Atomic => false;
+    protected virtual float Walking => 0.45f;
+    protected virtual float Turning => Core.Form == 2 ? 190f : Core.Form == 3 ? 120f : 75f;
+    protected virtual float Proc => 1f;
+    protected virtual float Force => 600f;
+    protected virtual DamageType Effect => DamageType.Generic;
+    protected abstract float Damage(int hit);
+    // Seconds between repeats inside one long hit; zero strikes each enemy once.
+    protected virtual float Repeat(int hit) => 0f;
+    protected virtual void Swing(int hit) { }
+    protected virtual void Landed(int hit, int enemies) { }
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        Core = GetComponent<ShinCore>();
+        Rig = Core.Rig;
+        Facing = Vector3.ProjectOnPlane(GetAimRay().direction, Vector3.up).normalized;
+        if (Facing.sqrMagnitude < 0.01f) Facing = characterDirection.forward;
+        characterBody.SetAimTimer(2f);
+        Rate = Mathf.Max(0.3f, attackSpeedStat);
+        Begin(Animation);
+    }
+
+    private protected void Begin(string name, float blend = 0.12f)
+    {
+        Clip = Rig.Act(name, Rate, blend);
+        started = fixedAge;
+        travelled = 0f;
+        critical = RollCrit();
+        begun = new bool[Clip.Hits.Length];
+        nextTick = new float[Clip.Hits.Length];
+        struck = Clip.Hits.Select(_ => new HashSet<HealthComponent>()).ToArray();
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        Steer();
+        Strike(Now);
+        if (isAuthority && Now >= Clip.Next) Finish();
+    }
+
+    protected virtual void Finish() => outer.SetNextStateToMain();
+
+    protected void Steer()
+    {
+        if (!isAuthority) return;
+        Vector3 aim = Vector3.ProjectOnPlane(GetAimRay().direction, Vector3.up).normalized;
+        if (aim.sqrMagnitude > 0.01f)
+            Facing = Vector3.RotateTowards(Facing, aim, Turning * Mathf.Deg2Rad * GetDeltaTime(), 0f);
+        characterDirection.moveVector = Facing;
+        if (Clip.Upper || Clip.Loops) characterMotor.moveDirection = inputBank.moveVector * Walking;
+        else
+        {
+            // Whole-body attacks carry him exactly as far as they were animated to.
+            characterMotor.moveDirection = Vector3.zero;
+            characterDirection.forward = Facing;
+            float travel = Clip.TravelAt(Now);
+            characterMotor.rootMotion += Facing * ((travel - travelled) * Size);
+            travelled = travel;
+        }
+    }
+
+    protected void Strike(float time)
+    {
+        for (int i = 0; i < Clip.Hits.Length; i++)
+        {
+            var hit = Clip.Hits[i];
+            if (hit.Shape == HitShape.Seek || time < hit.From || begun[i] && time > hit.To) continue;
+            if (!begun[i])
+            {
+                begun[i] = true;
+                Swing(i);
+            }
+            if (!isAuthority) continue;
+            float every = Repeat(i);
+            if (every > 0f)
+            {
+                if (time < nextTick[i]) continue;
+                nextTick[i] = time + every;
+                struck[i].Clear();
+            }
+            Land(i, hit);
+        }
+    }
+
+    private void Land(int index, ShinHit hit)
+    {
+        float reach = hit.Reach * Size * 1.12f, tall = 3.4f * Size;
+        var victims = struck[index];
+        float lift = Mathf.Clamp(GetAimRay().direction.y, -0.2f, 0.85f);
+        points.Clear();
+        int count = ShinDamage.Blast(characterBody, Feet + Vector3.up * (1.2f * Size), Mathf.Sqrt(reach * reach + tall * tall),
+            Damage(index), Proc, Force, Effect, Atomic, GetSkillDamageSource(), Inside, victims, critical, Facing * Force, points);
+        if (count == 0) return;
+        for (int i = 0; i < Mathf.Min(points.Count, 3); i++)
+            if (Repeat(index) <= 0f) RiftmawRig.ImpactFlash(RiftmawArt.HeavyFlash, points[i], Facing, 1.6f + Size);
+        Landed(index, count);
+
+        bool Inside(HurtBox box)
+        {
+            if (victims.Contains(box.healthComponent)) return false;
+            Vector3 offset = box.collider.ClosestPoint(Feet + Vector3.up * (1.2f * Size)) - Feet;
+            Vector3 flat = Vector3.ProjectOnPlane(offset, Vector3.up);
+            float distance = flat.magnitude;
+            if (distance > reach) return false;
+            if (hit.Shape == HitShape.Circle) return offset.y < tall;
+            float height = offset.y - Mathf.Max(0f, lift) * distance * 1.2f;
+            if (height < -2f * Size || height > tall) return false;
+            if (hit.Shape == HitShape.Line)
+                return Vector3.Dot(flat, Facing) > -0.5f && Mathf.Abs(Vector3.Dot(flat, Vector3.Cross(Vector3.up, Facing))) < hit.Size * 0.5f * Size + 0.6f;
+            return distance < 1.1f * Size || Vector3.Angle(flat, Facing) < hit.Size * 0.5f + 8f;
+        }
+    }
+
+    private protected void Slam(float strength)
+    {
+        RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, strength * Size, out _);
+        Util.PlaySound("Play_parent_attack1_slam", gameObject);
+        Rig.Shake(0.22f * strength, 0.4f, 45f);
+    }
+
+    public override void OnExit()
+    {
+        if (Rig && Clip != null) Rig.Release(Clip.Name);
+        base.OnExit();
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.PrioritySkill;
+}
+
+// ---------------------------------------------------------------- Form 2
+
+public sealed class SnappingBite : ShinSkill
+{
+    private int strike;
+    protected override string Animation => (strike = Core.NextStrike(3, 2.4f)) switch { 0 => "Bite1", 1 => "Bite2", _ => "Chomp" };
+    protected override float Damage(int hit) => strike == 2 ? 4.2f : 2.2f;
+    protected override float Walking => strike == 2 ? 0.35f : 0.6f;
+    protected override float Force => strike == 2 ? 900f : 250f;
+    protected override void Swing(int hit) => Util.PlaySound("Play_lemurian_bite_attack", gameObject);
+    protected override void Landed(int hit, int enemies)
+    {
+        Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+        Rig.Shake(strike == 2 ? 0.2f : 0.08f, 0.2f, 25f);
+    }
+}
+
+public sealed class GillBurst : ShinSkill
+{
+    private bool pooled;
+    protected override string Animation => "GillBurst";
+    protected override bool Atomic => true;
+    protected override float Proc => 0.35f;
+    protected override float Force => 150f;
+    protected override float Walking => 0.3f;
+    protected override DamageType Effect => DamageType.IgniteOnHit;
+    protected override float Damage(int hit) => 0.7f;
+    protected override float Repeat(int hit) => 0.1f;
+    protected override void Swing(int hit) => Util.PlaySound("Play_bison_headbutt_attack_swing", gameObject);
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (pooled || Now < 1.15f) return;
+        pooled = true;
+        Vector3 spot = Feet + Facing * (3.6f * Size);
+        if (!Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 12f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)) return;
+        Rig.Spill(ground.point, 3.2f * Size);
+        if (isAuthority) ShinPool.Spawn(characterBody, ground.point, 3.4f * Size, 6f, GetSkillDamageSource());
+    }
+}
+
+public sealed class BellySlide : ShinSkill
+{
+    protected override string Animation => "BellySlide";
+    protected override float Damage(int hit) => 3.8f;
+    protected override float Force => 2600f;
+    protected override float Turning => 70f;
+    protected override void Swing(int hit)
+    {
+        Slam(0.6f);
+        Util.PlaySound("Play_bison_headbutt_attack_swing", gameObject);
+    }
+    protected override void Landed(int hit, int enemies) => Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+}
+
+public sealed class DeathThroes : ShinSkill
+{
+    protected override string Animation => "DeathThroes";
+    protected override float Damage(int hit) => hit == Clip.Hits.Length - 1 ? 5.2f : 2.4f;
+    protected override float Force => 1800f;
+    protected override float Turning => 40f;
+    protected override DamageType Effect => DamageType.Stun1s;
+    protected override void Swing(int hit)
+    {
+        if (hit == Clip.Hits.Length - 1) Slam(1.5f);
+        else Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+    }
+}
+
+// ---------------------------------------------------------------- Form 3
+
+public sealed class LurchingMaul : ShinSkill
+{
+    private int strike;
+    protected override string Animation => (strike = Core.NextStrike(3, 3f)) switch { 0 => "MaulLeft", 1 => "MaulRight", _ => "MaulSlam" };
+    protected override float Damage(int hit) => strike == 2 ? 4.8f : 2.6f;
+    protected override float Walking => 0.4f;
+    protected override float Force => strike == 2 ? 1500f : 700f;
+    protected override void Swing(int hit)
+    {
+        Util.PlaySound(strike == 2 ? "Play_lemurian_bite_attack" : "Play_moonBrother_swing_horizontal", gameObject);
+        if (strike == 2) Slam(0.8f);
+    }
+    protected override void Landed(int hit, int enemies) => Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+}
+
+public sealed class TailWhip : ShinSkill
+{
+    protected override string Animation => "TailWhip";
+    protected override float Damage(int hit) => 5.6f;
+    protected override float Force => 2000f;
+    protected override DamageType Effect => DamageType.Stun1s;
+    protected override void Swing(int hit)
+    {
+        RiftmawArt.DustAt(Feet + Facing * (4f * Size), RiftmawArt.SlamDust, 1.1f * Size, out _);
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        Rig.Shake(0.28f, 0.35f, 45f);
+    }
+}
+
+public sealed class Collapse : ShinSkill
+{
+    protected override string Animation => "Collapse";
+    protected override float Damage(int hit) => 5.4f;
+    protected override float Force => 3000f;
+    protected override float Turning => 50f;
+    protected override DamageType Effect => DamageType.Stun1s;
+    protected override void Swing(int hit) => Slam(1.5f);
+}
+
+public sealed class Meltdown : ShinSkill
+{
+    private ShinSpray steam, blast;
+    private ShinBeam beam;
+    private bool paid;
+    protected override string Animation => "Meltdown";
+    protected override bool Atomic => true;
+    protected override float Proc => 0.4f;
+    protected override float Force => 300f;
+    protected override float Turning => 55f;
+    protected override DamageType Effect => DamageType.IgniteOnHit;
+    protected override float Damage(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 0.9f : 1.7f;
+    protected override float Repeat(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 0.16f : 0.1f;
+
+    protected override void Swing(int hit)
+    {
+        if (Clip.Hits[hit].Shape == HitShape.Circle)
+        {
+            Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+            steam ??= ShinSpray.Create(SprayKind.Steam, 7f * Size, 2f * Size, 80f, 130f);
+        }
+        else Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+        Rig.Shake(0.2f, 0.8f, 40f);
+    }
+
+    public override void FixedUpdate()
+    {
+        if (!paid && Now >= 1f)
+        {
+            paid = true;
+            // The heat hurts him too, but it can never finish him off.
+            if (NetworkServer.active)
+                healthComponent.TakeDamage(new DamageInfo
+                {
+                    damage = healthComponent.combinedHealth * 0.08f,
+                    position = characterBody.corePosition,
+                    damageType = DamageType.NonLethal | DamageType.BypassArmor | DamageType.BypassBlock,
+                    procCoefficient = 0f
+                });
+        }
+        base.FixedUpdate();
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        if (Clip == null) return;
+        if (steam)
+        {
+            steam.Aim(Feet + Vector3.up * (1.3f * Size), Vector3.up);
+            steam.Emit(Now < 2.4f);
+        }
+        bool firing = Now >= Clip.Mark("blast") && Now <= Clip.Mark("blast_end");
+        if (firing)
+        {
+            Vector3 mouth = Rig.MouthPoint, aim = Vector3.RotateTowards(Facing, GetAimRay().direction, 0.6f, 0f);
+            // An unsteady first attempt at the breath: it wavers and sputters.
+            aim = Quaternion.Euler(3f * Mathf.Sin(Now * 23f), 4f * Mathf.Sin(Now * 17f), 0f) * aim;
+            beam ??= ShinBeam.Create();
+            blast ??= ShinSpray.Create(SprayKind.Fire, 17f * Size, 0.9f * Size, 7f, 110f);
+            beam.Set(mouth, mouth + aim * (14f * Size), 0.4f * Size * (0.7f + 0.3f * Mathf.Sin(Now * 40f)));
+            blast.Aim(mouth, aim);
+        }
+        else if (beam) Destroy(beam.gameObject);
+        if (blast) blast.Emit(firing);
+    }
+
+    public override void OnExit()
+    {
+        if (steam) steam.Finish();
+        if (blast) blast.Finish();
+        if (beam) Destroy(beam.gameObject);
+        base.OnExit();
+    }
+}
+
+// ---------------------------------------------------------------- Form 4
+
+public sealed class TailLash : ShinSkill
+{
+    private int strike;
+    protected override string Animation => (strike = Core.NextStrike(3, 4f)) switch { 0 => "LashLeft", 1 => "LashRight", _ => "TailStab" };
+    protected override float Damage(int hit) => strike == 2 ? 6.8f : 3.6f;
+    protected override float Force => 2200f;
+    protected override float Walking => 0.35f;
+    protected override void Swing(int hit)
+    {
+        Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+        if (strike != 2) return;
+        RiftmawArt.DustAt(Feet + Facing * (5f * Size), RiftmawArt.SlamDust, 1.3f * Size, out _);
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        Rig.Shake(0.4f, 0.4f, 55f);
+    }
+    protected override void Landed(int hit, int enemies)
+    {
+        Core.Growth?.AddEnergy(2f * Mathf.Min(5, enemies));
+        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+    }
+}
+
+public sealed class DorsalBarrage : ShinSkill
+{
+    private static readonly float[] Volleys = { 1.35f, 1.70f, 2.05f, 2.40f };
+    private int volley;
+    protected override string Animation => "DorsalBarrage";
+    protected override float Damage(int hit) => 1.9f;
+
+    public override void FixedUpdate()
+    {
+        Rig.Glow = Mathf.InverseLerp(0.4f, 1.3f, Now) * (1f - Mathf.InverseLerp(2.5f, 3.2f, Now));
+        while (volley < Volleys.Length && Now >= Volleys[volley])
+        {
+            volley++;
+            Fire();
+        }
+        base.FixedUpdate();
+    }
+
+    private void Fire()
+    {
+        Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+        Rig.Shake(0.12f, 0.2f, 35f);
+        var targets = Core.Targets(45f, false).Take(4).Select(b => b.corePosition).ToList();
+        if (targets.Count == 0)
+            for (int i = 0; i < 3; i++)
+            {
+                // Nothing to seek: the beams rake the sky.
+                Vector3 up = Quaternion.AngleAxis((i - 1) * 38f + volley * 11f, Facing) * (Vector3.up - 0.2f * Facing).normalized;
+                Vector3 from = Rig.BackPoint(i);
+                ShinBeam.Flash(from, from + up * 40f, 0.26f * Size, 0.4f);
+            }
+        for (int i = 0; i < targets.Count; i++)
+        {
+            ShinBeam.Flash(Rig.BackPoint(i), targets[i], 0.26f * Size, 0.4f);
+            if (isAuthority) ShinDamage.Blast(characterBody, targets[i], 1.8f, Damage(0), 0.6f, 500f, DamageType.Generic, true, GetSkillDamageSource());
+        }
+    }
+
+    public override void OnExit()
+    {
+        Rig.Glow = 0f;
+        base.OnExit();
+    }
+}
+
+public sealed class UnstoppableMarch : ShinSkill
+{
+    private const float Seconds = 5f, Hide = 60f;
+    private int steps;
+    private bool wasUnmovable;
+    protected override string Animation => "March";
+    protected override float Damage(int hit) => 2.4f;
+    protected override float Force => 900f;
+    protected override float Turning => 110f;
+    // Faster than he can walk by himself, and nothing pushes him back.
+    protected override float Walking => 1.65f;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        Rate = 1.55f;
+        Begin("March", 0.3f);
+        characterBody.baseArmor += Hide;
+        characterBody.MarkAllStatsDirty();
+        wasUnmovable = (characterBody.bodyFlags & CharacterBody.BodyFlags.Unmovable) != 0;
+        characterBody.bodyFlags |= CharacterBody.BodyFlags.Unmovable;
+        Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+    }
+
+    public override void FixedUpdate()
+    {
+        fixedAge += GetDeltaTime();
+        Steer();
+        if (isAuthority && inputBank.moveVector.sqrMagnitude < 0.01f) characterMotor.moveDirection = Facing * Walking;
+        // Four footfalls to a cycle, and each one is a small earthquake.
+        if (Now >= steps * Clip.Length / 4f)
+        {
+            steps++;
+            RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, 0.8f * Size, out _);
+            Rig.Shake(0.24f, 0.3f, 45f);
+            if (isAuthority)
+                ShinDamage.Blast(characterBody, Feet + Vector3.up, 5.5f * Size, Damage(0), 0.7f, Force, DamageType.Generic, false,
+                    GetSkillDamageSource(), box => box.collider.ClosestPoint(Feet).y < Feet.y + 3f);
+        }
+        if (isAuthority && fixedAge >= Seconds) outer.SetNextStateToMain();
+    }
+
+    public override void OnExit()
+    {
+        characterBody.baseArmor -= Hide;
+        characterBody.MarkAllStatsDirty();
+        if (!wasUnmovable) characterBody.bodyFlags &= ~CharacterBody.BodyFlags.Unmovable;
+        base.OnExit();
+    }
+
+    // Any other attack may cut the march short.
+    public override InterruptPriority GetMinimumInterruptPriority() => fixedAge < 0.8f ? InterruptPriority.PrioritySkill : InterruptPriority.Any;
+}
+
+// Smoke pours out first, then fire, then the beam, which lasts while the button is held and there is energy to burn.
+public sealed class ShinAtomicBreath : ShinSkill
+{
+    internal const float Cost = 25f, Tick = 0.125f, SmokeDamage = 0.5f, FireDamage = 1.0f, BeamDamage = 1.2f, Drain = 25f;
+    private const float Range = 55f;
+    private ShinSpray smoke, fire;
+    private ShinBeam beam;
+    private float next, ending = -1f;
+    private int phase;
+
+    protected override string Animation => "BreathStart";
+    protected override bool Atomic => true;
+    protected override float Turning => 48f;
+    protected override float Walking => 0.25f;
+    protected override float Damage(int hit) => 0f;
+
+    private Vector3 Mouth => Rig.MouthPoint;
+    private Vector3 Direction
+    {
+        get
+        {
+            Ray aim = GetAimRay();
+            Vector3 target = Physics.Raycast(aim, out var hit, 200f, LayerIndex.world.mask | LayerIndex.entityPrecise.mask, QueryTriggerInteraction.Ignore)
+                && hit.distance > 8f ? hit.point : aim.GetPoint(120f);
+            // He can only throw it where his head can point.
+            Vector3 wish = (target - Mouth).normalized;
+            Vector3 ahead = Quaternion.AngleAxis(-Mathf.Asin(Mathf.Clamp(wish.y, -0.7f, 0.7f)) * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, Facing)) * Facing;
+            return Vector3.RotateTowards(ahead, wish, 0.45f, 0f);
+        }
+    }
+
+    public override void FixedUpdate()
+    {
+        fixedAge += GetDeltaTime();
+        Steer();
+        var energy = Core.Growth;
+        if (phase == 0)
+        {
+            if (Now >= Clip.Mark("beam"))
+            {
+                phase = 1;
+                Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+                Rig.Shake(0.5f, 0.6f, 70f);
+            }
+            else if (Now >= Clip.Mark("smoke") && fixedAge >= next)
+            {
+                next = fixedAge + 0.15f;
+                bool burning = Now >= Clip.Mark("fire");
+                if (isAuthority) Cone(burning ? 13f : 9f, burning ? FireDamage : SmokeDamage, burning ? DamageType.IgniteOnHit : DamageType.SlowOnHit);
+            }
+        }
+        if (phase == 1)
+        {
+            // The opening clip runs on for a moment after the beam breaks out; then the held pose loops.
+            if (Clip.Name == "BreathStart" && Now >= Clip.Length - 0.05f) Begin("BreathBeam", 0.15f);
+            energy.AddEnergy(-(Drain + 1.6f) * GetDeltaTime());
+            if (fixedAge >= next)
+            {
+                next = fixedAge + Tick / Rate;
+                if (isAuthority) Beam();
+                Rig.Shake(0.1f, 0.2f, 50f);
+            }
+            bool minimum = fixedAge * Rate > 3.9f;
+            if (energy.Energy <= 0f || isAuthority && minimum && !IsKeyDownAuthority()) Stop();
+        }
+        if (phase == 2 && isAuthority && fixedAge >= ending) outer.SetNextStateToMain();
+        Rig.Glow = phase == 1 ? 1f : phase == 0 ? Mathf.InverseLerp(0.3f, 3f, Now) : Mathf.Clamp01(ending - fixedAge);
+    }
+
+    private void Stop()
+    {
+        phase = 2;
+        Begin("BreathEnd", 0.12f);
+        ending = fixedAge + 1.5f / Rate;
+    }
+
+    private void Cone(float reach, float damage, DamageType type)
+    {
+        Vector3 mouth = Mouth, direction = Direction;
+        ShinDamage.Blast(characterBody, mouth, reach * Size, damage, 0.3f, 200f, type, true, GetSkillDamageSource(),
+            box => Vector3.Angle(box.collider.ClosestPoint(mouth + direction * 3f) - mouth, direction) < 24f);
+    }
+
+    private void Beam()
+    {
+        Vector3 mouth = Mouth, direction = Direction;
+        float length = Length(mouth, direction), wide = 0.9f * Size;
+        var struck = new HashSet<HealthComponent>();
+        foreach (var hit in Physics.SphereCastAll(mouth, wide, direction, length, LayerIndex.entityPrecise.mask, QueryTriggerInteraction.UseGlobal))
+        {
+            var box = hit.collider.GetComponent<HurtBox>();
+            if (!box || !box.healthComponent || box.healthComponent == healthComponent || !struck.Add(box.healthComponent)) continue;
+            var victim = box.healthComponent;
+            ShinDamage.Blast(characterBody, box.transform.position, 0.5f, BeamDamage, 0.35f, 300f, DamageType.IgniteOnHit, true,
+                GetSkillDamageSource(), other => other.healthComponent == victim);
+        }
+        if (length < Range - 0.1f)
+            ShinDamage.Blast(characterBody, mouth + direction * (length - 0.3f), 2.4f * Size, BeamDamage * 0.7f, 0.25f, 300f, DamageType.Generic, true,
+                GetSkillDamageSource(), box => !struck.Contains(box.healthComponent));
+    }
+
+    private static float Length(Vector3 mouth, Vector3 direction) =>
+        Physics.Raycast(mouth, direction, out var wall, Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) ? wall.distance : Range;
+
+    public override void Update()
+    {
+        base.Update();
+        if (Clip == null) return;
+        Vector3 mouth = Mouth, direction = Direction;
+        bool smoking = phase == 0 && Now >= Clip.Mark("smoke") && Now < Clip.Mark("fire") + 0.2f;
+        bool burning = phase == 0 && Now >= Clip.Mark("fire");
+        if (smoking) smoke ??= ShinSpray.Create(SprayKind.Smoke, 11f * Size, 1.8f * Size, 13f, 90f);
+        if (burning) fire ??= ShinSpray.Create(SprayKind.Fire, 26f * Size, 1.7f * Size, 9f, 190f);
+        if (smoke) { smoke.Aim(mouth, direction); smoke.Emit(smoking); }
+        if (fire) { fire.Aim(mouth, direction); fire.Emit(burning); }
+        if (phase == 1)
+        {
+            beam ??= ShinBeam.Create();
+            float length = Length(mouth, direction);
+            beam.Set(mouth, mouth + direction * length, 0.42f * Size);
+        }
+        else if (beam)
+        {
+            Destroy(beam.gameObject);
+            beam = null;
+        }
+    }
+
+    public override void OnExit()
+    {
+        if (smoke) smoke.Finish();
+        if (fire) fire.Finish();
+        if (beam) Destroy(beam.gameObject);
+        Rig.Glow = 0f;
+        base.OnExit();
+    }
+}
+
+// The breath needs a quarter of the gauge before it will light.
+internal sealed class NuclearSkillDef : SkillDef
+{
+    private static bool Charged(GenericSkill slot) =>
+        slot.characterBody && slot.characterBody.TryGetComponent<ShinCore>(out var core) && core.Growth && core.Growth.Energy >= ShinAtomicBreath.Cost;
+
+    public override bool CanExecute(GenericSkill skillSlot) => base.CanExecute(skillSlot) && Charged(skillSlot);
+    public override bool IsReady(GenericSkill skillSlot) => base.IsReady(skillSlot) && Charged(skillSlot);
+}
+
+// ---------------------------------------------------------------- Changing form
+
+public sealed class ShinEvolve : BaseState
+{
+    internal const float Pace = 1.25f;
+    private ShinCore core;
+    private ShinClip clip;
+    private bool swapped;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        core = GetComponent<ShinCore>();
+        clip = core.Rig.Act("Evolve", Pace, 0.35f);
+        if (NetworkServer.active) characterBody.AddBuff(RoR2Content.Buffs.HiddenInvincibility);
+        Util.PlaySound("Play_alloyHunter_VO_death", gameObject);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (isAuthority) characterMotor.moveDirection = Vector3.zero;
+        if (swapped || fixedAge * Pace < clip.Mark("swap")) return;
+        swapped = true;
+        Vector3 feet = characterBody.footPosition;
+        RiftmawArt.DustAt(feet, RiftmawArt.SlamDust, 3f, out _);
+        ShinSpray.Burst(feet + Vector3.up * 1.2f, SprayKind.Steam, 90, 9f);
+        core.Rig.Shake(0.5f, 0.8f, 60f);
+        if (!NetworkServer.active) return;
+        core.Growth.Arriving = true;
+        characterBody.master.TransformBody(ShinContent.BodyName(core.Form + 1));
+    }
+
+    public override void OnExit()
+    {
+        if (NetworkServer.active && characterBody) characterBody.RemoveBuff(RoR2Content.Buffs.HiddenInvincibility);
+        if (core && core.Rig) core.Rig.Release("Evolve");
+        base.OnExit();
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Death;
+}
+
+// The new body's first moments. Outside of an evolution it hands over to the normal teleporter entrance.
+public sealed class ShinArrive : BaseState
+{
+    private ShinCore core;
+    private ShinClip clip;
+    private bool roared, guarded;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        core = GetComponent<ShinCore>();
+        var growth = core.Growth;
+        if (!growth || !growth.Arriving)
+        {
+            outer.SetNextState(new SpawnTeleporterState());
+            return;
+        }
+        growth.Arriving = false;
+        growth.SeenEntrance = true;
+        clip = core.Rig.Act(core.Form == 4 ? "Arrive" : "Spawn", ShinEvolve.Pace, 0f);
+        guarded = NetworkServer.active;
+        if (guarded) characterBody.AddBuff(RoR2Content.Buffs.HiddenInvincibility);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (clip == null || !isAuthority) return;
+        characterMotor.moveDirection = Vector3.zero;
+        float time = fixedAge * ShinEvolve.Pace;
+        if (!roared && time >= (core.Form == 4 ? 0.1f : clip.Mark("roar")))
+        {
+            roared = true;
+            Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+            core.Rig.Shake(0.35f, 1.2f, 70f);
+        }
+        // Once he is on his feet, moving or attacking takes over from the rest of the clip.
+        bool impatient = time > clip.Length * 0.72f && inputBank.moveVector.sqrMagnitude > 0.1f;
+        if (impatient || time >= clip.Length - 0.05f) outer.SetNextStateToMain();
+    }
+
+    public override void OnExit()
+    {
+        if (guarded && characterBody)
+        {
+            characterBody.RemoveBuff(RoR2Content.Buffs.HiddenInvincibility);
+            characterBody.AddTimedBuff(RoR2Content.Buffs.HiddenInvincibility, 1.5f);
+        }
+        if (clip != null) core.Rig.Release(clip.Name);
+        base.OnExit();
+    }
+
+    public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Death;
+}
