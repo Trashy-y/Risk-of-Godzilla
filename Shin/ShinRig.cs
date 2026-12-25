@@ -16,6 +16,8 @@ public sealed class ShinRig : MonoBehaviour
     private Quaternion[] turn, layerTurn;
     private Vector3[] move, layerMove;
     private ShinBlood blood;
+    private ShinLooks looks;
+    private ShinCore core;
 
     private float idleTime, cycle, moving, air, airTime, fallSpeed, aim;
     private bool grounded = true, dead, jumped;
@@ -61,9 +63,17 @@ public sealed class ShinRig : MonoBehaviour
     private void Start()
     {
         if (Model.Gills.Length > 0) blood = new ShinBlood(this);
+        if (Body && Body.TryGetComponent(out core)) looks = new ShinLooks(this);
     }
 
-    private void OnDestroy() => blood?.Dispose();
+    private void OnDestroy()
+    {
+        blood?.Dispose();
+        looks?.Dispose();
+    }
+
+    // Flares the part of his body an adaptation changed, when that adaptation acts.
+    internal void Flare(Evolution.Trait trait) => looks?.Kick(trait);
 
     // rate is playback speed. A clip played by a skill stays until the skill stops it or it runs out.
     internal ShinClip Act(string name, float rate = 1f, float blend = 0.10f)
@@ -169,6 +179,7 @@ public sealed class ShinRig : MonoBehaviour
         }
         blood?.Update(dt);
         ShowGlow(dt);
+        if (looks != null && core.Growth) looks.Update(dt, core.Growth, dead);
     }
 
     private void React(Vector3 velocity, bool onGround)

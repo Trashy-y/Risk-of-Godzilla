@@ -25,8 +25,8 @@ function Paint-Drop($x,$y,$s,$angle=0){
     $dc.Pop(); $dc.Pop(); $dc.Pop()
 }
 $gold='#FFD674'; $fire='#FF7039'
-foreach($key in 'Passive','BITE','GILL','SLIDE','THROES','MAUL','WHIP','COLLAPSE','MELT','LASH','BARRAGE','MARCH','BREATH'){
-    if($key -in 'LASH','BARRAGE','MARCH','BREATH','Passive'){ $ink='#12071F'; $mid='#7B2FE6'; $light='#C390FF'; $pale='#FAF2FF'; $glow='#CF4E1A9A'; $edge='#7F62B4' }
+foreach($key in 'Passive','BITE','GILL','SLIDE','THROES','MAUL','WHIP','COLLAPSE','MELT','LASH','BARRAGE','MARCH','BREATH','DorsalTargeting','HardenedCarapace','AcceleratedRegeneration','ThermalDischarge','AtomicInterception','FocusedFission'){
+    if($key -in 'LASH','BARRAGE','MARCH','BREATH','Passive','DorsalTargeting','AtomicInterception','FocusedFission'){ $ink='#12071F'; $mid='#7B2FE6'; $light='#C390FF'; $pale='#FAF2FF'; $glow='#CF4E1A9A'; $edge='#7F62B4' }
     else { $ink='#1C060A'; $mid='#C21A2C'; $light='#FF6F5E'; $pale='#FFF2EA'; $glow='#CF8A1622'; $edge='#B05A62' }
     $v=[DrawingVisual]::new()
     $dc=$v.RenderOpen()
@@ -138,6 +138,55 @@ foreach($key in 'Passive','BITE','GILL','SLIDE','THROES','MAUL','WHIP','COLLAPSE
         Paint-Path $light 'M2 8Q22 -2 48 12L38 16L36 24L30 18L26 26L20 20Q10 22 2 34Z' $ink 2.5
         Paint-Path $light 'M8 2Q-2 26 12 54L16 44L24 42L18 36L26 32L20 26Q22 12 34 4Z' $ink 2.5
         Paint-Path $pale 'M20 14L30 24L36 38L24 32L12 22Z'
+    }
+    DorsalTargeting {
+        Paint-Line $light 'M50 58L82 16' 6; Paint-Line $pale 'M50 58L82 16' 2.4
+        Paint-Path $light 'M2 98Q28 74 50 74Q74 74 98 98Z' $ink 2.5
+        Paint-Path $mid 'M8 88L12 58L24 74L32 46L42 66L50 34L58 66L68 46L76 74L88 58L92 88Q50 66 8 88Z' $ink 2.5
+        Paint-Path $pale 'M46 68L50 44L54 68Z M31 72L33 56L38 71Z M62 71L67 56L69 72Z'
+        Paint-Line $pale 'M82 4V12 M82 22V30 M69 17H76 M88 17H96' 3.5
+        Paint-Flare 82 17 13 '#FFFFFFFF'
+    }
+    HardenedCarapace {
+        foreach($row in 2,1,0){ foreach($col in 0..3){
+            $dc.PushTransform([TranslateTransform]::new($col*26-6+13*($row%2),$row*25+4))
+            Paint-Path '#5A3A3E' 'M0 6Q13 -6 26 6Q29 30 13 40Q-3 30 0 6Z' $ink 3
+            Paint-Path '#9A6A66' 'M4 8Q13 0 22 8Q20 20 13 34Q6 20 4 8Z'
+            Paint-Path $pale 'M9 8Q13 4 17 8L13 24Z'
+            $dc.Pop()
+        } }
+    }
+    AcceleratedRegeneration {
+        Paint-Flare 50 50 48 '#FFB01020'
+        Paint-Path $mid 'M50 92Q6 60 8 34Q12 8 34 10Q46 12 50 26Q54 12 66 10Q88 8 92 34Q94 60 50 92Z' $ink 3
+        Paint-Line $light 'M2 52H28L36 34L46 72L56 22L64 60L70 50H98' 9
+        Paint-Line $pale 'M2 52H28L36 34L46 72L56 22L64 60L70 50H98' 4
+    }
+    ThermalDischarge {
+        Paint-Flare 50 50 50 '#FFFF5A1E'
+        foreach($angle in 0,45,90,135,180,225,270,315){ $dc.PushTransform([RotateTransform]::new($angle,50,50)); Paint-Path $fire 'M42 30L50 2L58 30L50 24Z' $ink 2; $dc.Pop() }
+        Paint-Disc $ink 50 50 24
+        Paint-Line $fire 'M50 50L38 34 M50 50L68 38 M50 50L64 66 M50 50L36 62 M50 50L30 48 M50 50L52 30 M50 50L49 70' 6
+        Paint-Line $gold 'M50 50L38 34 M50 50L68 38 M50 50L64 66 M50 50L36 62 M50 50L30 48 M50 50L52 30 M50 50L49 70' 2.5
+        Paint-Disc $pale 50 50 6
+    }
+    AtomicInterception {
+        Paint-Line $mid 'M8 78Q6 22 50 16Q94 22 92 78' 10
+        Paint-Line $light 'M8 78Q6 22 50 16Q94 22 92 78' 5
+        Paint-Line $pale 'M8 78Q6 22 50 16Q94 22 92 78' 1.8
+        Paint-Path $light 'M50 96L22 66L36 68L40 46L50 58L60 46L64 68L78 66Z' $ink 2.5
+        Paint-Path $fire 'M94 2L74 34L66 22L58 38L62 14L74 16Z' $ink 2
+        Paint-Flare 64 25 20 '#FFFFFFFF'
+        Paint-Line $pale 'M50 58L56 44L52 38L63 26' 3
+    }
+    FocusedFission {
+        Paint-Flare 50 54 50 '#FF8A2BFF'
+        Paint-Path $mid 'M6 6Q50 -6 94 6L86 44L70 30L60 44L50 32L40 44L30 30L14 44Z' $ink 2.5
+        Paint-Path $mid 'M12 94Q50 106 88 94L80 62L68 74L58 64L50 74L42 64L32 74L20 62Z' $ink 2.5
+        Paint-Disc $light 50 53 19
+        Paint-Disc $pale 50 53 12
+        Paint-Line $pale 'M2 53H98' 3
+        Paint-Line $light 'M50 53L18 48 M50 53L82 58' 3
     }
     }
     Paint-Path $null 'M1 1H99V99H1Z' $edge 2

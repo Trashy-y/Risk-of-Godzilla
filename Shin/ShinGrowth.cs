@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using EntityStates;
 using Riftmaw.Evolution;
@@ -14,6 +15,8 @@ internal sealed class ShinGrowth : MonoBehaviour
     internal Mutation State;
     internal float Energy = 40f;
     internal bool Arriving, SeenEntrance;
+    // Adaptations already visible on his body. A new one grows in; the rest carry straight over to his next form.
+    internal readonly HashSet<Trait> Shown = new();
     private CharacterMaster master;
     private float lastHit = float.NegativeInfinity;
 
@@ -167,7 +170,10 @@ public sealed class ShinCore : MonoBehaviour
         var health = body.healthComponent;
         if (health.health < lastHealth - 0.01f * health.fullHealth) regenUntil = now + 4f;
         if (Growth.Has(Trait.AcceleratedRegeneration) && now < regenUntil)
+        {
             health.Heal(health.fullHealth * 0.015f * Time.fixedDeltaTime, default, false);
+            Rig.Flare(Trait.AcceleratedRegeneration);
+        }
         lastHealth = health.health;
 
         if (Growth.Has(Trait.DorsalTargeting) && now >= nextTarget)
@@ -177,6 +183,7 @@ public sealed class ShinCore : MonoBehaviour
             if (target)
             {
                 ShinBeam.Flash(Rig.BackPoint(), target.corePosition, 0.35f * Rig.Scale, 0.35f);
+                Rig.Flare(Trait.DorsalTargeting);
                 Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
                 ShinDamage.Blast(body, target.corePosition, 1.5f, Form == 4 ? 2.6f : 1.6f, 0.7f, 200f, atomic: true);
             }
@@ -184,6 +191,7 @@ public sealed class ShinCore : MonoBehaviour
         if (Growth.Has(Trait.ThermalDischarge) && now >= nextPulse && ShinGrowth.Near(body, 9f) >= 4)
         {
             nextPulse = now + 8f;
+            Rig.Flare(Trait.ThermalDischarge);
             ShinSpray.Burst(body.footPosition + Vector3.up, SprayKind.Steam, 60, 9f);
             RiftmawArt.DustAt(body.footPosition, RiftmawArt.SlamDust, 2.4f, out _);
             Util.PlaySound("Play_parent_attack1_slam", gameObject);
@@ -200,13 +208,14 @@ public sealed class ShinCore : MonoBehaviour
                 nextIntercept = now + (Form == 4 ? 2f : 3.5f);
                 ShinBeam.Flash(Rig.BackPoint(), shot.transform.position, 0.25f * Rig.Scale, 0.25f);
                 Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+                Rig.Flare(Trait.AtomicInterception);
                 Destroy(shot.gameObject);
                 break;
             }
         }
     }
 
-    internal System.Collections.Generic.IEnumerable<CharacterBody> Targets(float range, bool flying) =>
+    internal IEnumerable<CharacterBody> Targets(float range, bool flying) =>
         CharacterBody.readOnlyInstancesList.Where(b => ShinGrowth.Enemy(body, b) && (!flying || b.isFlying)
                 && (b.corePosition - body.corePosition).sqrMagnitude < range * range && Sees(b.corePosition))
             .OrderBy(b => (b.corePosition - body.corePosition).sqrMagnitude * (b.isFlying ? 0.35f : 1f)).ToList();
@@ -286,8 +295,9 @@ internal static class ShinHud
         ("Atomic Interception", "Beams from your back shoot down incoming projectiles."),
         ("Focused Fission", "Atomic attacks deal 30% more damage to bosses.")
     };
-    private static GUIStyle label, body, title;
-    private static readonly Color Purple = new(0.71f, 0.30f, 1f), Panel = new(0.055f, 0.02f, 0.085f, 0.9f);
+    private static GUIStyle label, body, title, small;
+    private static readonly Sprite[] icons = new Sprite[6];
+    private static readonly Color Purple = new(0.71f, 0.30f, 1f), Panel = new(0.055f, 0.02f, 0.085f, 0.9f), Empty = new(0.055f, 0.02f, 0.085f, 0.45f);
 
     internal static void Draw()
     {
@@ -300,12 +310,14 @@ internal static class ShinHud
         label ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
         title ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         body ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true };
+        small ??= new GUIStyle(GUI.skin.label);
+        small.fontSize = Mathf.RoundToInt(11f * scale);
         label.fontSize = Mathf.RoundToInt(13f * scale);
         title.fontSize = Mathf.RoundToInt(17f * scale);
         body.fontSize = Mathf.RoundToInt(14f * scale);
         Color original = GUI.color;
 
-        float x = Screen.width * 0.065f, y = Screen.height * 0.852f, width = 250f * scale;
+        float x = Screen.width * 0.065f, y = Screen.height * 0.795f, width = 250f * scale;   // clear of the game's own buff icons
         bool nuclear = core.Form == 4;
         float fill = nuclear ? core.Growth.Energy / 100f : (float)(state.Points / Mathf.Max(1, state.Required));
         string text = nuclear ? $"NUCLEAR ENERGY   {Mathf.FloorToInt(core.Growth.Energy)}%" : $"MUTATION   {Mathf.FloorToInt(100f * fill)}%";
@@ -314,7 +326,28 @@ internal static class ShinHud
         Box(new Rect(x + 3f * scale, y + 23f * scale, (width - 6f * scale) * Mathf.Clamp01(fill), 3f * scale),
             state.Ready ? Color.Lerp(Purple, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f)) : Purple);
 
-        if (state.Ready && state.Choices.Count == 0)
+        // The adaptations he carries, with room left for the ones still to come. Holding the scoreboard key names them.
+        float slot = 34f * scale, above = y - slot - 5f * scale;
+        int taken = 0;
+        bool naming = RoR2.UI.HUD.readOnlyInstanceList.Any(hud => hud.localUserViewer == user && hud.scoreboardPanel && hud.scoreboardPanel.activeSelf);
+        foreach (var trait in state.Acquired)
+        {
+            var place = new Rect(x + taken * (slot + 5f * scale), above, slot, slot);
+            Picture(place, trait);
+            if (naming)
+            {
+                var row = new Rect(x, above - (4 - taken) * 47f * scale, 380f * scale, 44f * scale);
+                Box(row, Panel);
+                Picture(new Rect(row.x + 5f * scale, row.y + 5f * scale, slot, slot), trait);
+                GUI.Label(new Rect(row.x + 46f * scale, row.y + 1f * scale, row.width, 22f * scale), Traits[(int)trait].Name, label);
+                GUI.Label(new Rect(row.x + 46f * scale, row.y + 20f * scale, row.width - 48f * scale, 24f * scale), Traits[(int)trait].Text, small);
+            }
+            taken++;
+        }
+        for (int i = taken; i < 4; i++) Box(new Rect(x + i * (slot + 5f * scale), above, slot, slot), Empty);
+        y = above - 1f * scale;
+
+        if (state.Ready && state.Choices.Count == 0 && !naming)
         {
             var row = new Rect(x, y - 29f * scale, width, 25f * scale);
             Box(row, Panel);
@@ -323,7 +356,7 @@ internal static class ShinHud
         }
         else if (state.Choices.Count > 0)
         {
-            float w = 250f * scale, h = 104f * scale, gap = 14f * scale;
+            float w = 250f * scale, h = 158f * scale, gap = 14f * scale;
             float left = (Screen.width - state.Choices.Count * w - (state.Choices.Count - 1) * gap) * 0.5f, top = Screen.height * 0.64f;
             for (int i = 0; i < state.Choices.Count; i++)
             {
@@ -331,11 +364,19 @@ internal static class ShinHud
                 var card = new Rect(left + i * (w + gap), top, w, h);
                 Box(card, Panel);
                 Box(new Rect(card.x, card.y, w, 3f * scale), Purple);
-                GUI.Label(new Rect(card.x, card.y + 8f * scale, w, 26f * scale), $"[{i + 1}]  {name}", title);
-                GUI.Label(new Rect(card.x + 12f * scale, card.y + 40f * scale, w - 24f * scale, h - 44f * scale), about, body);
+                Picture(new Rect(card.x + (w - 48f * scale) * 0.5f, card.y + 12f * scale, 48f * scale, 48f * scale), state.Choices[i]);
+                GUI.Label(new Rect(card.x, card.y + 64f * scale, w, 26f * scale), $"[{i + 1}]  {name}", title);
+                GUI.Label(new Rect(card.x + 12f * scale, card.y + 94f * scale, w - 24f * scale, h - 98f * scale), about, body);
             }
         }
         GUI.color = original;
+
+        static void Picture(Rect rect, Trait trait)
+        {
+            var icon = icons[(int)trait] ? icons[(int)trait] : icons[(int)trait] = RiftmawArt.Icon("Shin_" + trait);
+            GUI.color = Color.white;
+            GUI.DrawTexture(rect, icon.texture);
+        }
 
         static void Box(Rect rect, Color color)
         {

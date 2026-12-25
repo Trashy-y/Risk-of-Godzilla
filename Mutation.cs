@@ -20,6 +20,7 @@ internal sealed class Mutation
     internal bool Ready => pending > 0;
     internal IReadOnlyList<Trait> Choices => choices;
     internal bool Has(Trait trait) => acquired.Contains(trait);
+    internal IEnumerable<Trait> Acquired => acquired;
     internal Mutation(int seed) => random = new Random(seed);
 
     private void Gain(double amount)

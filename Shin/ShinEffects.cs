@@ -122,6 +122,29 @@ internal sealed class ShinSpray : MonoBehaviour
         spray.Finish();
     }
 
+    // Sparks placed one at a time; they shrink away on their own.
+    internal static ShinSpray CreateMotes(Color color, float size)
+    {
+        var spray = Create(SprayKind.Fire, 1f, size, 10f, 0f);
+        spray.name = "Shin motes";
+        var main = spray.particles.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f);
+        main.maxParticles = 80;
+        var drag = spray.particles.limitVelocityOverLifetime;
+        drag.enabled = false;
+        var growth = spray.particles.sizeOverLifetime;
+        growth.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.1f));
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(color, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.35f), new GradientAlphaKey(0f, 1f) });
+        var fade = spray.particles.colorOverLifetime;
+        fade.color = gradient;
+        return spray;
+    }
+
+    internal void Mote(Vector3 position, Vector3 velocity) =>
+        particles.Emit(new ParticleSystem.EmitParams { position = position, velocity = velocity }, 1);
+
     internal void Aim(Vector3 position, Vector3 direction) =>
         transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
 

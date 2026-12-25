@@ -6,6 +6,10 @@ Tail Sweep now hits each enemy once for 425%, as described. A filter the game ig
 
 Shin Godzilla joins as a second survivor. He starts as the crawling second form and evolves twice during a run, with his own model, animations, stats and four skills in each form. Kills, damage taken, bosses and teleporters fill his Mutation gauge. Each evolution adds one of six adaptations, weighted toward the threats you have faced. The first two forms drip blood constantly and spill it from the gills and mouth when they attack. The fourth form spends Nuclear Energy on Atomic Breath.
 
+Shin Godzilla's adaptations now change his body, and each one carries into his next form. Dorsal Targeting lights his fins, Hardened Carapace covers him in dark raised plates, Accelerated Regeneration opens red fissures that beat like a heart, Thermal Discharge splits his chest with glowing cracks, Atomic Interception sends arcs between his spikes, and Focused Fission burns in his throat and jaw. They flare when the adaptation acts.
+
+Icons above Shin Godzilla's gauge show the adaptations he carries. Hold the scoreboard key to read what they do. The gauge no longer covers the buff icons.
+
 Items now show on Shin Godzilla's body in all three forms, each placed separately to fit that form.
 
 Held Atomic Blast now grants invulnerability during the beam. Starting at 100% Heat also protects the final 0.6 seconds of charging. Quick shots and recovery remain vulnerable.
