@@ -89,7 +89,7 @@ internal static class ShinContent
         ["BARRAGE_NAME"] = "Dorsal Barrage",
         ["BARRAGE_DESC"] = "Fire 4 volleys of beams from your back that seek up to 4 enemies for <style=cIsDamage>190% damage</style> each. Prefers <style=cIsUtility>flying</style> enemies.",
         ["MARCH_NAME"] = "Unstoppable March",
-        ["MARCH_DESC"] = "Stride forward for 5s with <style=cIsUtility>60 armor</style> and <style=cIsUtility>no knockback</style>. Every step shakes the ground for <style=cIsDamage>240% damage</style>.",
+        ["MARCH_DESC"] = "Stride forward for 5s with <style=cIsUtility>60 armor</style> and <style=cIsUtility>no knockback</style>. Every step shakes the ground for <style=cIsDamage>200% damage</style>.",
         ["BREATH_NAME"] = "Atomic Breath",
         ["BREATH_DESC"] = "Pour out smoke, then fire, then a piercing beam for <style=cIsDamage>120% damage</style> per hit. Hold to keep firing. Needs <style=cIsUtility>25% Nuclear Energy</style> and drains it."
     };

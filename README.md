@@ -33,7 +33,7 @@ Kills, damage taken, bosses and teleporters fill the **Mutation** gauge above hi
 | --- | --- | --- | --- |
 | Primary | **Snapping Bite**: 220%, 220%, then 420% | **Lurching Maul**: 260%, 260%, then 480% | **Tail Lash**: 360%, 360%, then 680% |
 | Secondary | **Gill Burst**: sprays burning blood that pools and slows | **Tail Whip**: a 560% stunning line | **Dorsal Barrage**: back beams seek up to four enemies |
-| Utility | **Belly Slide**: plough through enemies for 380% | **Collapse**: fall chest-first for 540% and a stun | **Unstoppable March**: armor, speed and a 240% quake each step |
+| Utility | **Belly Slide**: plough through enemies for 380% | **Collapse**: fall chest-first for 540% and a stun | **Unstoppable March**: armor, speed and a 200% quake each step |
 | Special | **Death Throes**: thrash for 240% hits, then a 520% slam | **Meltdown**: vent steam, then cough up a beam for 8% of your health | **Atomic Breath**: smoke, then fire, then a purple beam while energy lasts |
 
 | Adaptation | Effect |

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Shin Godzilla's feet now stay planted when he moves. All three forms have new walk and sprint cycles drawn at the speed the game really moves them, and each foot is pinned to the ground from the moment it lands until it lifts, through turns, slopes and speed items. Unstoppable March steps faster to match its speed; each quake deals 200% damage instead of 240%, so the total stays about the same.
+
+Shin Godzilla's Atomic Breath follows the film more closely. Black smoke spills over the ground, catches and becomes a flood of fire, turns violet as it narrows, then snaps into a thin white-hot beam that he hauls up from the ground to your crosshair over about half a second. Ground the beam cuts bursts into flame a moment later, and his back plates burn brighter.
+
+His second form's footsteps are now a quiet, dry thump instead of a wet slap.
+
 Godzilla's roar and his last cry can now be heard on every stage and on character select. The game only loaded those two sounds when a certain boss appeared, so they were usually silent.
 
 Tail Sweep now hits each enemy once for 425%, as described. A filter the game ignored let it hit the same enemy about ten times per spin.

@@ -441,7 +441,7 @@ public sealed class UnstoppableMarch : ShinSkill
     private bool wasUnmovable;
     protected override string Animation => "March";
     protected override string Voice => "cry_4";
-    protected override float Damage(int hit) => 2.4f;
+    protected override float Damage(int hit) => 2f;
     protected override float Force(int hit) => 500f;
     protected override float Turning => 110f;
     // Faster than he can walk by himself, and nothing pushes him back.
@@ -450,7 +450,8 @@ public sealed class UnstoppableMarch : ShinSkill
     public override void OnEnter()
     {
         base.OnEnter();
-        Rate = 1.55f;
+        // Exactly as fast as the ground goes by under him.
+        Rate = 1.9f;
         Begin("March", 0.3f);
         characterBody.baseArmor += Hide;
         characterBody.MarkAllStatsDirty();
@@ -493,9 +494,10 @@ public sealed class ShinAtomicBreath : ShinSkill
 {
     internal const float Cost = 25f, Tick = 0.125f, SmokeDamage = 0.5f, FireDamage = 1.0f, BeamDamage = 1.2f, Drain = 25f;
     private const float Range = 55f;
-    private ShinSpray smoke, fire;
-    private ShinBeam beam;
-    private float next, ending = -1f;
+    // How long the beam takes to climb from the ground in front of him to where he is aiming.
+    private const float Climb = 0.55f;
+    private ShinBreath breath;
+    private float next, ending = -1f, lit;
     private int phase;
     private uint gathering, roaring;
 
@@ -536,6 +538,7 @@ public sealed class ShinAtomicBreath : ShinSkill
             if (Now >= Clip.Mark("beam"))
             {
                 phase = 1;
+                lit = fixedAge;
                 ShinSound.Stop(ref gathering, 120);
                 ShinSound.Play("breath_open", gameObject);
                 roaring = ShinSound.Play("breath_beam", gameObject);
@@ -563,7 +566,7 @@ public sealed class ShinAtomicBreath : ShinSkill
             if (energy.Energy <= 0f || isAuthority && minimum && !IsKeyDownAuthority()) Stop();
         }
         if (phase == 2 && isAuthority && fixedAge >= ending) outer.SetNextStateToMain();
-        Rig.Glow = phase == 1 ? 1f : phase == 0 ? Mathf.InverseLerp(0.3f, 3f, Now) : Mathf.Clamp01(ending - fixedAge);
+        Rig.Glow = phase == 1 ? 2.4f + 0.3f * Mathf.Sin(fixedAge * 41f) : phase == 0 ? 1.6f * Mathf.InverseLerp(0.2f, 2.2f, Now) : Mathf.Clamp01(ending - fixedAge);
     }
 
     private void Stop()
@@ -582,9 +585,29 @@ public sealed class ShinAtomicBreath : ShinSkill
             box => Vector3.Angle(box.collider.ClosestPoint(mouth + direction * 3f) - mouth, direction) < 24f);
     }
 
+    // Down at the ground a few metres ahead, where the smoke and the fire go.
+    private Vector3 Spilling
+    {
+        get
+        {
+            Vector3 aim = Direction, flat = Vector3.ProjectOnPlane(aim, Vector3.up).normalized;
+            return Quaternion.AngleAxis(-46f, Vector3.Cross(flat, Vector3.up)) * flat;
+        }
+    }
+
+    // It breaks out at the ground and he hauls it up from there.
+    private Vector3 Swept
+    {
+        get
+        {
+            float t = Mathf.SmoothStep(0f, 1f, (fixedAge - lit) * Rate / Climb);
+            return t >= 1f ? Direction : Vector3.Slerp(Spilling, Direction, t);
+        }
+    }
+
     private void Beam()
     {
-        Vector3 mouth = Mouth, direction = Direction;
+        Vector3 mouth = Mouth, direction = Swept;
         float length = Length(mouth, direction), wide = 0.9f * Size;
         var struck = new HashSet<HealthComponent>();
         foreach (var hit in Physics.SphereCastAll(mouth, wide, direction, length, LayerIndex.entityPrecise.mask, QueryTriggerInteraction.UseGlobal))
@@ -607,23 +630,26 @@ public sealed class ShinAtomicBreath : ShinSkill
     {
         base.Update();
         if (Clip == null) return;
-        Vector3 mouth = Mouth, direction = Direction;
-        bool smoking = phase == 0 && Now >= Clip.Mark("smoke") && Now < Clip.Mark("fire") + 0.2f;
-        bool burning = phase == 0 && Now >= Clip.Mark("fire");
-        if (smoking) smoke ??= ShinSpray.Create(SprayKind.Smoke, 11f * Size, 1.8f * Size, 13f, 90f);
-        if (burning) fire ??= ShinSpray.Create(SprayKind.Fire, 26f * Size, 1.7f * Size, 9f, 190f);
-        if (smoke) { smoke.Aim(mouth, direction); smoke.Emit(smoking); }
-        if (fire) { fire.Aim(mouth, direction); fire.Emit(burning); }
-        if (phase == 1)
+        breath ??= ShinBreath.Create(Size);
+        Vector3 mouth = Mouth;
+        breath.Back(Rig.BackPoint(1), Rig.Glow);
+        float smokeAt = Clip.Mark("smoke"), fireAt = Clip.Mark("fire"), beamAt = Clip.Mark("beam");
+        if (phase == 0)
         {
-            beam ??= ShinBeam.Create();
-            float length = Length(mouth, direction);
-            beam.Set(mouth, mouth + direction * length, 0.42f * Size);
+            float smoking = Mathf.InverseLerp(smokeAt, smokeAt + 0.15f, Now) * (1f - Mathf.InverseLerp(fireAt, fireAt + 0.25f, Now));
+            float burning = Mathf.InverseLerp(fireAt, fireAt + 0.12f, Now), heat = Mathf.InverseLerp(Mathf.Lerp(fireAt, beamAt, 0.45f), beamAt, Now);
+            breath.Pour(mouth, Spilling, smoking, burning, heat);
         }
-        else if (beam)
+        else if (phase == 1)
         {
-            Destroy(beam.gameObject);
-            beam = null;
+            Vector3 direction = Swept;
+            float length = Length(mouth, direction);
+            breath.Beam(mouth, direction, length, length < Range - 0.1f, Mathf.Clamp01((fixedAge - lit) / 0.08f));
+        }
+        else
+        {
+            breath.HideBeam();
+            breath.Wisps(mouth, Facing, Mathf.Clamp01(ending - fixedAge));
         }
     }
 
@@ -631,9 +657,7 @@ public sealed class ShinAtomicBreath : ShinSkill
     {
         ShinSound.Stop(ref gathering);
         ShinSound.Stop(ref roaring);
-        if (smoke) smoke.Finish();
-        if (fire) fire.Finish();
-        if (beam) Destroy(beam.gameObject);
+        if (breath) breath.Finish();
         Rig.Glow = 0f;
         base.OnExit();
     }

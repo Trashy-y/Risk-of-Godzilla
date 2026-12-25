@@ -87,7 +87,8 @@ def many(n, f): return [f(i) for i in range(n)]
 
 # ---------------------------------------------------------------- footsteps
 
-add("step_2", -6, 200, *many(3, lambda i: mix(.55, (0, fall(i, .95), 1.), (.02, splat(i + 1, .8), .4))))
+# His second form steps twice as often as the others, so it is only a dull, dry thump and a scrape: anything wetter or sharper turns into a noise of its own.
+add("step_2", -11, 160, *many(4, lambda i: band(mix(.5, (0, boom(.45, (1.1, 1.2, 1.05, 1.15)[i], .075, 700), 1.), (0, sub(.34, 92, 46, .07), .55), (.03, rubble(22 + 3 * i, .42, .8, 120, 2600, .11), .35)), 30, 3000)))
 add("step_3", -8, 160, *many(3, lambda i: space(mix(1., (0, fall(i, .62), 1.), (0, boom(.9, .8, .16), .7), (.04, rubble(22 + 3 * i, .8, .8, 200, decay=.2), .4), (.03, splat(i + 3, .6), .25)), .7, .15)))
 add("step_4", -6, 120, *many(3, lambda i: drive(space(mix(1.8, (0, boom(1.7, .55, .34, 900), 1.), (0, fall(i, .42), .75), (.05, rubble(23.5 + 4 * i, 1.6, .55, 90, 5000, .4), .6), (0, sub(1.2, 60, 31, .25), .5)), 1.5, .2), 1.3)))
 

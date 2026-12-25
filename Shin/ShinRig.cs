@@ -16,6 +16,8 @@ public sealed class ShinRig : MonoBehaviour
     private Quaternion[] turn, layerTurn;
     private Vector3[] move, layerMove;
     private ShinBlood blood;
+    private ShinLegs legs;
+    private float heading, reversing = 1f;
     private ShinLooks looks;
     private ShinCore core;
     private ShinChange change;
@@ -198,11 +200,23 @@ public sealed class ShinRig : MonoBehaviour
             Bones[i].localPosition = move[i];
         }
         LowerTail(dt);
+        Plant(dt, onGround);
         Resize();
         blood?.Update(dt);
         ShowGlow(dt);
         if (looks != null && Growth) looks.Update(dt, Growth, dead, change is { Done: false } ? change.Shed : 0f, change is { Done: false, Fresh: false });
         if (change is { Done: false }) change.Update(dt);
+    }
+
+    // His feet hold their ground while the walk carries him or he stands and fights. Attacks that throw him forward move his legs themselves.
+    private void Plant(float dt, bool onGround)
+    {
+        if (!Body || Shell) return;
+        legs ??= new ShinLegs(transform, Bones, Model);
+        bool thrown = action != null && !actionUpper && !action.Loops && action.Travel[action.Frames - 1] > 0.2f;
+        bool free = !onGround || air > 0.3f || dead || thrown || change is { Done: false } || action == spawn || cycleCapped;
+        bool walking = moving > 0.5f && (action == null || actionUpper || action.Steps.Length > 0);
+        legs.Update(dt, !free, walking ? heading : 0f, walking);
     }
 
     private const float TailHeight = 0.35f;
@@ -298,15 +312,25 @@ public sealed class ShinRig : MonoBehaviour
     {
         float speed = flat.magnitude;
         float walkSpeed = walk.Travel[walk.Frames - 1] / walk.Length, runSpeed = run.Travel[run.Frames - 1] / run.Length;
-        float gait = Mathf.InverseLerp(walkSpeed * 0.9f, runSpeed * 1.1f, speed);
-        float yaw = Vector3.Dot(flat, transform.forward) < -0.35f * speed ? -1f : 1f;
+        float gait = Mathf.InverseLerp(walkSpeed, runSpeed, speed);
         moving = Mathf.Lerp(moving, onGround ? Mathf.Clamp01(speed / (walkSpeed * 0.45f)) : 0f, 1f - Mathf.Exp(-dt * 7f));
-        // Feet stay planted up to MaxRate; beyond it he would look frantic, so he glides a little instead.
-        float stride = Mathf.Lerp(walk.Travel[walk.Frames - 1], run.Travel[run.Frames - 1], gait);
+        // Which way he goes compared to where he faces. Past a right angle he walks backwards.
+        if (speed > 0.3f)
+        {
+            float angle = Vector3.SignedAngle(transform.forward, flat, Vector3.up);
+            if (Mathf.Abs(angle) > (reversing > 0f ? 110f : 70f)) reversing = -1f;
+            else reversing = 1f;
+            if (reversing < 0f) angle = Mathf.DeltaAngle(180f, angle);
+            heading = Mathf.LerpAngle(heading, angle, 1f - Mathf.Exp(-dt * 9f));
+        }
+        // The walk runs exactly as fast as the ground goes by, so his feet stay planted. Only when items make him many times faster than
+        // his legs were ever meant to go does he give up and slide.
+        float stride = Mathf.Lerp(walk.Travel[walk.Frames - 1], run.Travel[run.Frames - 1], gait) * Mathf.Clamp(moving, 0.35f, 1f);
         float natural = 1f / Mathf.Lerp(walk.Length, run.Length, gait);
-        float rate = Mathf.Min(speed / stride, natural * MaxRate);
+        float wanted = speed / stride, rate = Mathf.Min(wanted, natural * MaxRate);
+        cycleCapped = wanted > rate * 1.1f && moving > 0.5f;
         float before = cycle;
-        if (onGround && moving > 0.05f) cycle = Mathf.Repeat(cycle + yaw * rate * dt, 1f);
+        if (onGround && moving > 0.05f) cycle = Mathf.Repeat(cycle + reversing * rate * dt, 1f);
         if (moving > 0.4f && action?.Steps.Length is null or 0) Steps(gait > 0.5f ? run : walk, before, cycle, Mathf.Lerp(0.45f, 0.85f, gait));
 
         idleTime += dt;
@@ -329,7 +353,8 @@ public sealed class ShinRig : MonoBehaviour
         Blend(air, null, false);
     }
 
-    private float MaxRate => Form == 2 ? 1.75f : Form == 3 ? 2.1f : 2.0f;
+    private const float MaxRate = 1.9f;
+    private bool cycleCapped;
 
     private void Overlay(float dt)
     {

@@ -175,7 +175,7 @@ internal sealed class ShinSpray : MonoBehaviour
         return gradient;
     }
 
-    private static Material Look(SprayKind kind)
+    internal static Material Look(SprayKind kind)
     {
         if (materials[(int)kind]) return materials[(int)kind];
         if (!puff)
