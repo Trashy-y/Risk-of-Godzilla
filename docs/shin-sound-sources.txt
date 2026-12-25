@@ -1,0 +1,36 @@
+Recordings behind Shin Godzilla's sounds
+
+tools/make_shin_sounds.py builds Shin/Sounds.bytes from these 30 files. Each source page marks them CC0 1.0 (public domain).
+archive.org: Red Library, Gold Tapes and SSE Library, from the USC and Sunset Editorial effects collections.
+OpenGameArt: wet_squish_slurp_impacts and break_crunch_impact by independent.nu.
+
+pig_squeal.wav	https://archive.org/download/Red_Library_Animals_Farm/R01-69-Long%20Pig%20Squeals.wav
+pig_snort.wav	https://archive.org/download/Red_Library_Animals_Farm/R01-56-Pig%20Snorts%20and%20Squeals.wav
+camel.wav	https://archive.org/download/GOLD_TAPE_12_Animals/G12-05-Camel%20Grunt.wav
+elephant.wav	https://archive.org/download/GOLD_TAPE_12_Animals/G12-18-Elephant%20Roars.wav
+donkey.wav	https://archive.org/download/SSE_Library_ANIMALS/FARM/ANMLFarm_Donkey%20braying_CS_USC.wav
+bear.wav	https://archive.org/download/Red_Library_Animals_Misc/R19-13-Bear%20Roaring.wav
+gator_growl.wav	https://archive.org/download/SSE_Library_CREATURES/DINOSAUR/CREADino_Large%20alligator%20growls%3B%20dinosaur%20or%20monster_CS_USC.wav
+gator_hiss.wav	https://archive.org/download/SSE_Library_CREATURES/DINOSAUR/CREADino_Large%20alligator%20hiss%3B%20twice_CS_USC.wav
+elephant_slow.wav	https://archive.org/download/SSE_Library_CREATURES/MONSTER/CREAMnstr_Elephant%20grunt%20and%20squeal%20slowed%20down%20to_CS_USC.wav
+bigcat_slow.wav	https://archive.org/download/SSE_Library_CREATURES/MONSTER/CREAMnstr_Deep%20throated%20growls%20of%20a%20big%20cat%20slowed_CS_USC.wav
+rockslide.wav	https://archive.org/download/GOLD_TAPE_43_Seismic_Effects/G43-02-Thunderous%20Rockslide.wav
+rocks.wav	https://archive.org/download/GOLD_TAPE_43_Seismic_Effects/G43-06-Rocks%20Fall%20in%20Heavy%20Slide.wav
+explosion.wav	https://archive.org/download/SSE_Library_EXPLOSIONS/REAL/EXPLReal_Heavy%20explosion%20with%20reverberation_CS_USC.wav
+bodyfall.wav	https://archive.org/download/GOLD_TAPE_24_Body_Falls/G24-02-Body%20Fall%20on%20Dirt.wav
+bones.wav	https://archive.org/download/Red_Library_Foley_Props_4/R27-09-Sticks%20or%20Bones%20Break.wav
+crunch.wav	https://archive.org/download/Red_Library_Foley_Props_4/R04-38-Crackling%20and%20Crunching.wav
+gurgle.wav	https://archive.org/download/Red_Library_Water_1/R13-57-Heavy%20Water%20Gurgles.wav
+whip_whoosh.wav	https://archive.org/download/SSE_Library_WEAPONS/WHIP/WEAPWhip_Whip%20whoosh_CS_USC.wav
+whip_crack.wav	https://archive.org/download/SSE_Library_WEAPONS/WHIP/WEAPWhip_Whip%20crack_CS_USC.wav
+swish.wav	https://archive.org/download/SSE_Library_SWOOSHES/SWISH/SWSH_Processed%20swishes_CS_USC.wav
+steam.wav	https://archive.org/download/SSE_Library_WATER/STEAM/WATRStm_Large%20burst%20of%20steam_CS_USC.wav
+flame.wav	https://archive.org/download/SSE_Library_FIRE/BURST/FIREBrst_Flame%20thrower_CS_USC.wav
+fire.wav	https://archive.org/download/SSE_Library_FIRE/BURNING/FIREBurn_Fire%20burning%20with%20rumble%3B%20without%20crackle_CS_USC.wav
+rocket.wav	https://archive.org/download/GOLD_TAPE_43_Seismic_Effects/G43-13-Rocket%20Steam.wav
+sparks.wav	https://archive.org/download/SSE_Library_ELECTRICITY/SPARKS/ELECSprk_Huge%20hissing%20electric%20sparks%20nearby_CS_USC.wav
+lightning.wav	https://archive.org/download/SSE_Library_ELECTRICITY/ZAP/ELECZap_Machine%20made%20electrical%20lightning%20explosions_CS_USC.wav
+tesla.wav	https://archive.org/download/SSE_Library_ELECTRICITY/BUZZ%20%26%20HUM/ELECBuzz_Tesla%20coil%20hum_CHS_USC.wav
+heart.wav	https://archive.org/download/SSE_Library_HUMAN/HEARTBEAT/HMNHart_Human%20heartbeat_CS_USC.wav
+squish.7z	https://opengameart.org/sites/default/files/independent_nu_ljudbank-wet_squish_slurp_impacts.7z
+impact.7z	https://opengameart.org/sites/default/files/independent_nu_ljudbank-break_crunch_impact.7z

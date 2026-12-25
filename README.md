@@ -67,6 +67,8 @@ The model uses venota's [Godzilla_101 sculpt](https://www.thingiverse.com/thing:
 
 Shin Godzilla uses RED COMET 0079's rigged [second form](https://sketchfab.com/3d-models/shin-godzilla-second-form-rigged-2155b19fb6b44c2f99c5b58511647218), [third form](https://sketchfab.com/3d-models/shin-godzilla-third-form-rigged-9f3306fd5c0643c0b91fc7fd83912f2a) and [fourth form](https://sketchfab.com/3d-models/shin-godzilla-rigged-d4283d3b9c514d03a254461f171b400f) models, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The mod adds its own animations and effects, resizes the textures and simplifies the meshes and rigs.
 
+His sounds are built from public domain (CC0) recordings: animals, rockfalls, fire, steam and electricity from the USC and Sunset Editorial effects libraries on the [Internet Archive](https://archive.org), and impacts by independent.nu on [OpenGameArt](https://opengameart.org). The [full list](docs/shin-sound-sources.txt) links every file.
+
 [Changelog](CHANGELOG.md) · [Survivor balance comparison](docs/Godzilla-survivor-stat-comparison-v028.csv) · [Archived hotfix](archive/README.md)
 
 ### Solo mutation preview
