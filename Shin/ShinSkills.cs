@@ -50,6 +50,7 @@ public abstract class ShinSkill : BaseSkillState
         characterBody.SetAimTimer(2f);
         Rate = Mathf.Max(0.3f, attackSpeedStat);
         Begin(Animation);
+        if (Voice != null) ShinSound.Play(Voice, gameObject);
     }
 
     private protected void Begin(string name, float blend = 0.12f)
@@ -70,6 +71,9 @@ public abstract class ShinSkill : BaseSkillState
         Strike(Now);
         if (isAuthority && Now >= Clip.Next) Finish();
     }
+
+    // What he lets out as the attack begins, if anything.
+    protected virtual string Voice => null;
 
     protected virtual void Finish() => outer.SetNextStateToMain();
 
@@ -147,7 +151,7 @@ public abstract class ShinSkill : BaseSkillState
     private protected void Slam(float strength)
     {
         RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, strength * Size, out _);
-        Util.PlaySound("Play_parent_attack1_slam", gameObject);
+        ShinSound.Play(strength > 1.2f ? "crash" : "slam", gameObject);
         Rig.Shake(0.22f * strength, 0.4f, 45f);
     }
 
@@ -169,10 +173,10 @@ public sealed class SnappingBite : ShinSkill
     protected override float Damage(int hit) => strike == 2 ? 4.2f : 2.2f;
     protected override float Walking => strike == 2 ? 0.35f : 0.6f;
     protected override float Force => strike == 2 ? 900f : 250f;
-    protected override void Swing(int hit) => Util.PlaySound("Play_lemurian_bite_attack", gameObject);
+    protected override void Swing(int hit) => ShinSound.Play(strike == 2 ? "chomp" : "bite", gameObject);
     protected override void Landed(int hit, int enemies)
     {
-        Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+        ShinSound.Play("hit", gameObject);
         Rig.Shake(strike == 2 ? 0.2f : 0.08f, 0.2f, 25f);
     }
 }
@@ -188,7 +192,7 @@ public sealed class GillBurst : ShinSkill
     protected override DamageType Effect => DamageType.IgniteOnHit;
     protected override float Damage(int hit) => 0.7f;
     protected override float Repeat(int hit) => 0.1f;
-    protected override void Swing(int hit) => Util.PlaySound("Play_bison_headbutt_attack_swing", gameObject);
+    protected override void Swing(int hit) => ShinSound.Play("gush", gameObject);
 
     public override void FixedUpdate()
     {
@@ -211,14 +215,15 @@ public sealed class BellySlide : ShinSkill
     protected override void Swing(int hit)
     {
         Slam(0.6f);
-        Util.PlaySound("Play_bison_headbutt_attack_swing", gameObject);
+        ShinSound.Play("slide", gameObject);
     }
-    protected override void Landed(int hit, int enemies) => Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+    protected override void Landed(int hit, int enemies) => ShinSound.Play("hit", gameObject);
 }
 
 public sealed class DeathThroes : ShinSkill
 {
     protected override string Animation => "DeathThroes";
+    protected override string Voice => "cry_2";
     protected override float Damage(int hit) => hit == Clip.Hits.Length - 1 ? 5.2f : 2.4f;
     protected override float Force => 1800f;
     protected override float Turning => 40f;
@@ -226,7 +231,7 @@ public sealed class DeathThroes : ShinSkill
     protected override void Swing(int hit)
     {
         if (hit == Clip.Hits.Length - 1) Slam(1.5f);
-        else Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+        else ShinSound.Play("whoosh", gameObject);
     }
 }
 
@@ -236,15 +241,16 @@ public sealed class LurchingMaul : ShinSkill
 {
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 3f)) switch { 0 => "MaulLeft", 1 => "MaulRight", _ => "MaulSlam" };
+    protected override string Voice => strike == 2 ? "cry_3" : null;
     protected override float Damage(int hit) => strike == 2 ? 4.8f : 2.6f;
     protected override float Walking => 0.4f;
     protected override float Force => strike == 2 ? 1500f : 700f;
     protected override void Swing(int hit)
     {
-        Util.PlaySound(strike == 2 ? "Play_lemurian_bite_attack" : "Play_moonBrother_swing_horizontal", gameObject);
+        ShinSound.Play(strike == 2 ? "chomp" : "whoosh", gameObject);
         if (strike == 2) Slam(0.8f);
     }
-    protected override void Landed(int hit, int enemies) => Util.PlaySound("Play_grandParent_attack1_boulderSmall_impact", gameObject);
+    protected override void Landed(int hit, int enemies) => ShinSound.Play("hit", gameObject);
 }
 
 public sealed class TailWhip : ShinSkill
@@ -256,7 +262,7 @@ public sealed class TailWhip : ShinSkill
     protected override void Swing(int hit)
     {
         RiftmawArt.DustAt(Feet + Facing * (4f * Size), RiftmawArt.SlamDust, 1.1f * Size, out _);
-        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        ShinSound.Play("crack", gameObject);
         Rig.Shake(0.28f, 0.35f, 45f);
     }
 }
@@ -264,6 +270,7 @@ public sealed class TailWhip : ShinSkill
 public sealed class Collapse : ShinSkill
 {
     protected override string Animation => "Collapse";
+    protected override string Voice => "cry_3";
     protected override float Damage(int hit) => 5.4f;
     protected override float Force => 3000f;
     protected override float Turning => 50f;
@@ -274,6 +281,7 @@ public sealed class Collapse : ShinSkill
 public sealed class Meltdown : ShinSkill
 {
     private ShinSpray steam, blast;
+    private uint sputter;
     private ShinBeam beam;
     private bool paid;
     protected override string Animation => "Meltdown";
@@ -289,10 +297,10 @@ public sealed class Meltdown : ShinSkill
     {
         if (Clip.Hits[hit].Shape == HitShape.Circle)
         {
-            Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+            ShinSound.Play("steam", gameObject);
             steam ??= ShinSpray.Create(SprayKind.Steam, 7f * Size, 2f * Size, 80f, 130f);
         }
-        else Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+        else sputter = ShinSound.Play("sputter", gameObject);
         Rig.Shake(0.2f, 0.8f, 40f);
     }
 
@@ -340,6 +348,7 @@ public sealed class Meltdown : ShinSkill
 
     public override void OnExit()
     {
+        ShinSound.Stop(ref sputter);
         if (steam) steam.Finish();
         if (blast) blast.Finish();
         if (beam) Destroy(beam.gameObject);
@@ -353,21 +362,21 @@ public sealed class TailLash : ShinSkill
 {
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 4f)) switch { 0 => "LashLeft", 1 => "LashRight", _ => "TailStab" };
+    protected override string Voice => strike == 2 ? "cry_4" : null;
     protected override float Damage(int hit) => strike == 2 ? 6.8f : 3.6f;
     protected override float Force => 2200f;
     protected override float Walking => 0.35f;
     protected override void Swing(int hit)
     {
-        Util.PlaySound("Play_moonBrother_swing_horizontal", gameObject);
+        ShinSound.Play(strike == 2 ? "stab" : "sweep", gameObject);
         if (strike != 2) return;
         RiftmawArt.DustAt(Feet + Facing * (5f * Size), RiftmawArt.SlamDust, 1.3f * Size, out _);
-        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
         Rig.Shake(0.4f, 0.4f, 55f);
     }
     protected override void Landed(int hit, int enemies)
     {
         Core.Growth?.AddEnergy(2f * Mathf.Min(5, enemies));
-        Util.PlaySound("Play_grandParent_attack1_boulderLarge_impact", gameObject);
+        ShinSound.Play("hit", gameObject);
     }
 }
 
@@ -377,6 +386,12 @@ public sealed class DorsalBarrage : ShinSkill
     private int volley;
     protected override string Animation => "DorsalBarrage";
     protected override float Damage(int hit) => 1.9f;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        ShinSound.Play("dorsal_charge", gameObject);
+    }
 
     public override void FixedUpdate()
     {
@@ -391,7 +406,7 @@ public sealed class DorsalBarrage : ShinSkill
 
     private void Fire()
     {
-        Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+        ShinSound.Play("dorsal", gameObject);
         Rig.Shake(0.12f, 0.2f, 35f);
         var targets = Core.Targets(45f, false).Take(4).Select(b => b.corePosition).ToList();
         if (targets.Count == 0)
@@ -422,6 +437,7 @@ public sealed class UnstoppableMarch : ShinSkill
     private int steps;
     private bool wasUnmovable;
     protected override string Animation => "March";
+    protected override string Voice => "cry_4";
     protected override float Damage(int hit) => 2.4f;
     protected override float Force => 900f;
     protected override float Turning => 110f;
@@ -437,7 +453,6 @@ public sealed class UnstoppableMarch : ShinSkill
         characterBody.MarkAllStatsDirty();
         wasUnmovable = (characterBody.bodyFlags & CharacterBody.BodyFlags.Unmovable) != 0;
         characterBody.bodyFlags |= CharacterBody.BodyFlags.Unmovable;
-        Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
     }
 
     public override void FixedUpdate()
@@ -479,12 +494,19 @@ public sealed class ShinAtomicBreath : ShinSkill
     private ShinBeam beam;
     private float next, ending = -1f;
     private int phase;
+    private uint gathering, roaring;
 
     protected override string Animation => "BreathStart";
     protected override bool Atomic => true;
     protected override float Turning => 48f;
     protected override float Walking => 0.25f;
     protected override float Damage(int hit) => 0f;
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        gathering = ShinSound.Play("breath_gather", gameObject);
+    }
 
     private Vector3 Mouth => Rig.MouthPoint;
     private Vector3 Direction
@@ -511,7 +533,9 @@ public sealed class ShinAtomicBreath : ShinSkill
             if (Now >= Clip.Mark("beam"))
             {
                 phase = 1;
-                Util.PlaySound("Play_titanboss_R_laser_shoot", gameObject);
+                ShinSound.Stop(ref gathering, 120);
+                ShinSound.Play("breath_open", gameObject);
+                roaring = ShinSound.Play("breath_beam", gameObject);
                 Rig.Shake(0.5f, 0.6f, 70f);
             }
             else if (Now >= Clip.Mark("smoke") && fixedAge >= next)
@@ -542,6 +566,8 @@ public sealed class ShinAtomicBreath : ShinSkill
     private void Stop()
     {
         phase = 2;
+        ShinSound.Stop(ref roaring);
+        ShinSound.Play("breath_end", gameObject);
         Begin("BreathEnd", 0.12f);
         ending = fixedAge + 1.5f / Rate;
     }
@@ -600,6 +626,8 @@ public sealed class ShinAtomicBreath : ShinSkill
 
     public override void OnExit()
     {
+        ShinSound.Stop(ref gathering);
+        ShinSound.Stop(ref roaring);
         if (smoke) smoke.Finish();
         if (fire) fire.Finish();
         if (beam) Destroy(beam.gameObject);

@@ -94,6 +94,7 @@ public sealed class ShinCore : MonoBehaviour
     private EntityStateMachine machine;
     private ShinGrowth growth;
     private int combo, applied;
+    private bool announced;
     private float comboEnds, nextTarget, nextPulse, nextIntercept, regenUntil, lastHealth;
 
     internal ShinGrowth Growth => growth ? growth : growth = ShinGrowth.Of(body);
@@ -119,22 +120,65 @@ public sealed class ShinCore : MonoBehaviour
         return user != null && user.cachedBody == body && !user.isUIFocused && !PauseManager.isPaused && body.healthComponent.alive;
     }
 
+    // A controller has one button to spare, D-pad left: it opens the cards, a tap moves to the next one and holding it takes that card.
+    internal const float HoldTime = 0.6f;
+    internal int Marked { get; private set; }
+    internal float Holding { get; private set; }
+    private bool wasDown, fresh;
+
+    internal static bool OnPad => LocalUserManager.GetFirstLocalUser()?.eventSystem?.currentInputSource == RoR2.UI.MPEventSystem.InputSource.Gamepad;
+
+    private static bool PadDown()
+    {
+        var pads = LocalUserManager.GetFirstLocalUser()?.inputPlayer?.controllers.Joysticks;
+        if (pads == null) return false;
+        foreach (var pad in pads)
+            if (pad.GetTemplate<Rewired.IGamepadTemplate>() is { } shape && shape.dPad.left.value) return true;
+        return false;
+    }
+
     private void Update()
     {
-        if (!Growth || !Growth.State.Ready || !Listening()) return;
-        var state = Growth.State;
-        if (state.Choices.Count == 0)
+        if (!Growth) return;
+        bool down = PadDown(), pressed = down && !wasDown, released = !down && wasDown;
+        wasDown = down;
+        if (!Growth.State.Ready)
         {
-            if (Input.GetKeyDown(EvolveKey)) state.Offer();
+            announced = false;
             return;
         }
+        if (!Listening())
+        {
+            Holding = 0f;
+            return;
+        }
+        var state = Growth.State;
+        if (!announced)
+        {
+            announced = true;
+            ShinSound.Play("ready", gameObject);
+        }
+        if (state.Choices.Count == 0)
+        {
+            if (!pressed && !Input.GetKeyDown(EvolveKey)) return;
+            state.Offer();
+            Marked = 0;
+            Holding = 0f;
+            // The press that opened the cards must not also pick one.
+            fresh = down;
+            return;
+        }
+        if (pressed) fresh = false;
+        if (released && !fresh && Holding < HoldTime) Marked = (Marked + 1) % state.Choices.Count;
+        Holding = down && !fresh ? Holding + Time.unscaledDeltaTime : 0f;
+        int chosen = Holding >= HoldTime ? Marked : -1;
         for (int i = 0; i < state.Choices.Count; i++)
-            if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i)))
-            {
-                state.Choose(i);
-                Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
-                break;
-            }
+            if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) chosen = i;
+        if (chosen < 0) return;
+        state.Choose(chosen);
+        Holding = 0f;
+        fresh = down;
+        ShinSound.Play("adapt", gameObject);
     }
 
     private void FixedUpdate()
@@ -184,7 +228,7 @@ public sealed class ShinCore : MonoBehaviour
             {
                 ShinBeam.Flash(Rig.BackPoint(), target.corePosition, 0.35f * Rig.Scale, 0.35f);
                 Rig.Flare(Trait.DorsalTargeting);
-                Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+                ShinSound.Play("ray", gameObject);
                 ShinDamage.Blast(body, target.corePosition, 1.5f, Form == 4 ? 2.6f : 1.6f, 0.7f, 200f, atomic: true);
             }
         }
@@ -194,7 +238,7 @@ public sealed class ShinCore : MonoBehaviour
             Rig.Flare(Trait.ThermalDischarge);
             ShinSpray.Burst(body.footPosition + Vector3.up, SprayKind.Steam, 60, 9f);
             RiftmawArt.DustAt(body.footPosition, RiftmawArt.SlamDust, 2.4f, out _);
-            Util.PlaySound("Play_parent_attack1_slam", gameObject);
+            ShinSound.Play("pulse", gameObject);
             Rig.Shake(0.3f, 0.4f, 40f);
             ShinDamage.Blast(body, body.corePosition, 11f, 3.5f, 1f, 1500f, DamageType.IgniteOnHit, atomic: true);
         }
@@ -207,7 +251,7 @@ public sealed class ShinCore : MonoBehaviour
                     || (shot.transform.position - body.corePosition).sqrMagnitude > 14f * 14f) continue;
                 nextIntercept = now + (Form == 4 ? 2f : 3.5f);
                 ShinBeam.Flash(Rig.BackPoint(), shot.transform.position, 0.25f * Rig.Scale, 0.25f);
-                Util.PlaySound("Play_titanboss_R_laser_preshoot", gameObject);
+                ShinSound.Play("zap", gameObject);
                 Rig.Flare(Trait.AtomicInterception);
                 Destroy(shot.gameObject);
                 break;
@@ -352,20 +396,35 @@ internal static class ShinHud
             var row = new Rect(x, y - 29f * scale, width, 25f * scale);
             Box(row, Panel);
             row.x += 7f * scale;
-            GUI.Label(row, nuclear ? $"[{ShinCore.EvolveKey}]  Adapt" : $"[{ShinCore.EvolveKey}]  Evolve", label);
+            GUI.Label(row, $"[{(ShinCore.OnPad ? "D-pad Left" : ShinCore.EvolveKey)}]  {(nuclear ? "Adapt" : "Evolve")}", label);
         }
         else if (state.Choices.Count > 0)
         {
             float w = 250f * scale, h = 158f * scale, gap = 14f * scale;
             float left = (Screen.width - state.Choices.Count * w - (state.Choices.Count - 1) * gap) * 0.5f, top = Screen.height * 0.64f;
+            bool pad = ShinCore.OnPad;
+            if (pad)
+            {
+                var hint = new Rect((Screen.width - 420f * scale) * 0.5f, top - 36f * scale, 420f * scale, 28f * scale);
+                Box(hint, Panel);
+                GUI.Label(hint, "D-pad Left:  tap for next,  hold to choose", title);
+            }
             for (int i = 0; i < state.Choices.Count; i++)
             {
                 var (name, about) = Traits[(int)state.Choices[i]];
                 var card = new Rect(left + i * (w + gap), top, w, h);
                 Box(card, Panel);
                 Box(new Rect(card.x, card.y, w, 3f * scale), Purple);
+                if (pad && i == core.Marked)
+                {
+                    // The marked card is framed, and the frame's foot fills while the button is held.
+                    foreach (var side in new[] { new Rect(card.x, card.y, w, 3f * scale), new Rect(card.x, card.y, 3f * scale, h), new Rect(card.xMax - 3f * scale, card.y, 3f * scale, h) })
+                        Box(side, Color.white);
+                    Box(new Rect(card.x, card.yMax - 8f * scale, w, 8f * scale), Empty);
+                    Box(new Rect(card.x, card.yMax - 8f * scale, w * Mathf.Clamp01(core.Holding / ShinCore.HoldTime), 8f * scale), Color.white);
+                }
                 Picture(new Rect(card.x + (w - 48f * scale) * 0.5f, card.y + 12f * scale, 48f * scale, 48f * scale), state.Choices[i]);
-                GUI.Label(new Rect(card.x, card.y + 64f * scale, w, 26f * scale), $"[{i + 1}]  {name}", title);
+                GUI.Label(new Rect(card.x, card.y + 64f * scale, w, 26f * scale), pad ? name : $"[{i + 1}]  {name}", title);
                 GUI.Label(new Rect(card.x + 12f * scale, card.y + 94f * scale, w - 24f * scale, h - 98f * scale), about, body);
             }
         }

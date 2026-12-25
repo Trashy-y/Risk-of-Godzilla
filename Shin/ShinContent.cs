@@ -127,6 +127,8 @@ internal static class ShinContent
             yield return AddSkin(model, model.GetComponentInChildren<ShinRig>(true), form);
         }
 
+        ShinSound.Load();
+        RoR2Application.onLoad = (System.Action)System.Delegate.Combine(RoR2Application.onLoad, new System.Action(ShinSound.Load));
         ShinScene.Get(2);
         ShinScene.Get(3);
         yield return null;

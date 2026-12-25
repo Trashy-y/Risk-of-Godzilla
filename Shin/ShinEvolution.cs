@@ -275,7 +275,7 @@ internal sealed class ShinChange
         {
             var (name, at) = scene.Cues[i];
             // The swap itself belongs to the new body.
-            if (at <= before - (fresh && before <= scene.Gone + 0.1f ? 0.1f : 0f) || at > time || (at >= scene.Gone) != fresh) continue;
+            if (at <= before - (fresh && before <= scene.Gone + 0.1f ? 0.1f : 0f) || at > time || (at >= scene.Gone) != fresh || !fired.Add(i)) continue;
             Cue(name);
         }
         Vent(dt, front);
@@ -353,6 +353,7 @@ internal sealed class ShinChange
         return burns[to] = material;
     }
 
+    private readonly HashSet<int> fired = new();
     private int core = -1;
     private int Core => core >= 0 ? core : core = Array.FindIndex(rig.Model.Names, n => n == (rig.Form == 3 ? "spine2" : "spine1"));
 
@@ -395,40 +396,41 @@ internal sealed class ShinChange
         switch (name)
         {
             case "cry":
-                Util.PlaySound("Play_alloyHunter_VO_death", self);
+                ShinSound.Play(scene.To == 4 ? "cry_3" : "wail_2", self);
                 rig.Shake(0.15f, 0.8f, 40f);
                 break;
             case "fall":
                 RiftmawArt.DustAt(feet, RiftmawArt.SlamDust, 2.4f * big, out _);
                 RiftmawArt.DustAt(feet + rig.transform.forward * (1.6f * rig.Scale), RiftmawArt.SlamDust, 1.8f * big, out _);
-                Util.PlaySound("Play_parent_attack1_slam", self);
+                ShinSound.Play("slam", self);
                 rig.Shake(0.4f, 0.5f, 60f);
                 break;
             case "split":
-                Util.PlaySound("Play_acid_larva_attack1_explo", self);
+                ShinSound.Play("tear", self);
+                ShinSound.Play("burn", self);
                 break;
             case "heave":
-                Util.PlaySound("Play_acid_larva_impact", self);
+                ShinSound.Play("heave", self);
                 rig.Shake(0.16f * big, 0.45f, 45f);
                 Steam(14, 2.6f);
                 break;
             case "arms":
-                Util.PlaySound("Play_acid_larva_attack1_explo", self);
+                ShinSound.Play("sprout", self);
                 rig.Shake(0.25f, 0.4f, 45f);
                 rig.Spurt(rig.Bones[Core].position, 90, 3.4f);
                 Steam(12, 3f);
                 break;
             case "gone":
-                Util.PlaySound("Play_acid_larva_attack1_explo", self);
+                ShinSound.Play("emerge", self);
                 rig.Shake(0.3f * big, 0.6f, 60f);
-                Steam(scene.To == 4 ? 34 : 20, 3.4f);
+                Steam(scene.To == 4 ? 90 : 60, 3.4f);
                 break;
             case "left":
             case "right":
                 rig.Footfall(feet + rig.transform.right * ((name == "right" ? 0.7f : -0.7f) * rig.Scale), 1.4f);
                 break;
             case "roar":
-                Util.PlaySound("Play_alloyHunter_VO_short_loud", self);
+                ShinSound.Play("roar_" + scene.To, self);
                 rig.Shake(0.4f * big, 1.4f, 90f);
                 break;
         }

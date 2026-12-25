@@ -30,7 +30,7 @@ public sealed class ShinRig : MonoBehaviour
     private ShinClip action, fading;
     private float actionTime, actionRate, actionWeight, fadeTime, fadeWeight, fadeIn;
     private bool actionHolds, actionUpper, fadeUpper, skillOwned;
-    private float lastVitality = -1f, nextFlinch;
+    private float lastVitality = -1f, nextFlinch, nextCry;
     private float lastStep;
 
     internal ShinModel Model => model ??= ShinModel.Get(Form);
@@ -147,7 +147,7 @@ public sealed class ShinRig : MonoBehaviour
     internal void Entrance()
     {
         Play(spawn, 1.2f, false, 0.1f);
-        Util.PlaySound("Play_alloyHunter_VO_short_loud", gameObject);
+        ShinSound.Play("cry_2", gameObject);
     }
 
     internal void Spill(Vector3 at, float radius) => blood?.Puddle(at, radius);
@@ -185,7 +185,7 @@ public sealed class ShinRig : MonoBehaviour
         {
             dead = true;
             Play(death, 1f, false, 0.15f, true);
-            Util.PlaySound("Play_alloyHunter_VO_death", gameObject);
+            ShinSound.Play("death_" + Form, gameObject);
         }
         if (!dead) React(velocity, onGround);
         Vector3 flat = Vector3.ProjectOnPlane(velocity, Vector3.up) / Scale;
@@ -255,6 +255,11 @@ public sealed class ShinRig : MonoBehaviour
         if (lost > 0.07f && action == null && Time.time > nextFlinch)
         {
             nextFlinch = Time.time + 1.6f;
+            if (Time.time > nextCry)
+            {
+                nextCry = Time.time + 6f;
+                ShinSound.Play("cry_" + Form, gameObject);
+            }
             Play(flinch, 1.15f, moving > 0.3f, 0.06f);
         }
     }
@@ -379,7 +384,7 @@ public sealed class ShinRig : MonoBehaviour
         lastStep = Time.time;
         float size = Form == 2 ? 0.6f : Form == 3 ? 0.9f : 1.35f;
         RiftmawArt.DustAt(position, RiftmawArt.FootDust, size * Mathf.Lerp(0.6f, 1.1f, strength), out _);
-        Util.PlaySound("Play_titanboss_step", gameObject);
+        ShinSound.Play("step_" + Form, gameObject);
         Shake(0.12f * strength * size, 0.2f, 30f);
     }
 

@@ -6,6 +6,10 @@ Tail Sweep now hits each enemy once for 425%, as described. A filter the game ig
 
 Shin Godzilla joins as a second survivor. He starts as the crawling second form and evolves twice during a run, with his own model, animations, stats and four skills in each form. Kills, damage taken, bosses and teleporters fill his Mutation gauge. Each evolution adds one of six adaptations, weighted toward the threats you have faced. The first two forms drip blood constantly and spill it from the gills and mouth when they attack. The fourth form spends Nuclear Energy on Atomic Breath.
 
+Shin Godzilla has his own sounds: a voice, footsteps and death cry for each form, all twelve attacks, the adaptations and both evolutions. A heartbeat tells you his gauge is full. They follow the game's sound effects volume.
+
+Shin Godzilla can evolve on a controller. D-pad Left opens the choices, a tap moves to the next one and holding it takes the marked one. The on-screen prompts change with the device in use.
+
 Shin Godzilla's evolutions now play out in full. He collapses, his skin splits from the chest outward along a burning edge, and the next form pushes out from inside, rises and roars. Second to third form takes 9.4 seconds and third to fourth takes 10.7. He is invulnerable throughout, and moving or attacking cuts the end short once he has roared. The camera pulls back to keep him in view, items sink into the old body and grow back on the new one, and spilled blood stays on the ground until it dries.
 
 Shin Godzilla's adaptations now change his body, and each one carries into his next form. Dorsal Targeting lights his fins, Hardened Carapace covers him in dark raised plates, Accelerated Regeneration opens red fissures that beat like a heart, Thermal Discharge splits his chest with glowing cracks, Atomic Interception sends arcs between his spikes, and Focused Fission burns in his throat and jaw. They flare when the adaptation acts.
