@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using EntityStates;
 using KinematicCharacterController;
@@ -197,11 +198,8 @@ internal static class ShinContent
         core.Rig = rig;
         core.Form = form;
 
-        // Items are not fitted to him yet, so none are shown.
-        var bare = ScriptableObject.CreateInstance<ItemDisplayRuleSet>();
-        bare.name = $"idrsShin{form}";
-        bare.keyAssetRuleGroups = Array.Empty<ItemDisplayRuleSet.KeyAssetRuleGroup>();
-        model.GetComponent<CharacterModel>().itemDisplayRuleSet = bare;
+        var looks = model.GetComponent<CharacterModel>();
+        looks.itemDisplayRuleSet = ShinItems.For(form, looks.itemDisplayRuleSet);
         var children = model.GetComponent<ChildLocator>();
         var pairs = (ChildLocator.NameTransformPair[])((ChildLocator.NameTransformPair[])PairsField.GetValue(children)).Clone();
         for (int i = 0; i < pairs.Length; i++)
@@ -209,7 +207,8 @@ internal static class ShinContent
             string bone = pairs[i].name switch { "Head" or "HeadCenter" => shape.Head, "Chest" => shape.Chest, "Pelvis" or "Stomach" => "pelvis", _ => null };
             if (bone != null) pairs[i].transform = Array.Find(rig.Bones, b => b.name == bone);
         }
-        PairsField.SetValue(children, pairs);
+        // Items hang from his own bones, by name.
+        PairsField.SetValue(children, pairs.Concat(rig.Bones.Select(b => new ChildLocator.NameTransformPair { name = b.name, transform = b })).ToArray());
 
         if (form > 2)
             EntityStateMachine.FindByCustomName(prefab, "Body").initialStateType = new SerializableEntityStateType(typeof(ShinArrive));
