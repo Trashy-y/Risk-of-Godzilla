@@ -283,9 +283,9 @@ public sealed class Collapse : ShinSkill
 
 public sealed class Meltdown : ShinSkill
 {
-    private ShinSpray steam, blast;
     private uint sputter;
-    private ShinBeam beam;
+    private ShinBreath breath;
+    private float held;
     private bool paid;
     protected override string Animation => "Meltdown";
     protected override bool Atomic => true;
@@ -299,10 +299,7 @@ public sealed class Meltdown : ShinSkill
     protected override void Swing(int hit)
     {
         if (Clip.Hits[hit].Shape == HitShape.Circle)
-        {
             ShinSound.Play("steam", gameObject);
-            steam ??= ShinSpray.Create(SprayKind.Steam, 7f * Size, 2f * Size, 80f, 130f);
-        }
         else sputter = ShinSound.Play("sputter", gameObject);
         Rig.Shake(0.2f, 0.8f, 40f);
     }
@@ -329,32 +326,47 @@ public sealed class Meltdown : ShinSkill
     {
         base.Update();
         if (Clip == null) return;
-        if (steam)
+        if (!breath)
         {
-            steam.Aim(Feet + Vector3.up * (1.3f * Size), Vector3.up);
-            steam.Emit(Now < 2.4f);
+            breath = ShinBreath.Create(Rig, true);
+            breath.Dim = 0.45f;
         }
-        bool firing = Now >= Clip.Mark("blast") && Now <= Clip.Mark("blast_end");
-        if (firing)
+        float vent = Clip.Mark("steam"), from = Clip.Mark("blast"), to = Clip.Mark("blast_end");
+        // The heat climbs until his skin splits with light, beats while he vents it, and goes out with the blast.
+        float heat = Mathf.InverseLerp(0.15f, vent, Now) * (1f - 0.85f * Mathf.InverseLerp(to, to + 0.7f, Now));
+        breath.Overheat(heat * (1.5f + 0.7f * Mathf.Sin(Now * 9f)));
+        breath.Charge(heat, 0.35f * heat, Mathf.InverseLerp(from - 0.6f, from, Now) * (1f - Mathf.InverseLerp(to, to + 0.4f, Now)) * 1.8f);
+        // It comes in two great gusts, one for each time he doubles over.
+        breath.Vent(Now < vent ? 0.12f * heat : Now < 2.4f ? 0.65f + 0.45f * Mathf.Abs(Mathf.Sin((Now - vent) * 2.4f)) : 0.14f * heat);
+        Vector3 mouth = Rig.MouthPoint;
+        if (Now >= from && Now <= to)
         {
-            Vector3 mouth = Rig.MouthPoint, aim = Vector3.RotateTowards(Facing, GetAimRay().direction, 0.6f, 0f);
-            // An unsteady first attempt at the breath: it wavers and sputters.
-            aim = Quaternion.Euler(3f * Mathf.Sin(Now * 23f), 4f * Mathf.Sin(Now * 17f), 0f) * aim;
-            beam ??= ShinBeam.Create();
-            blast ??= ShinSpray.Create(SprayKind.Fire, 17f * Size, 0.9f * Size, 7f, 110f);
-            beam.Set(mouth, mouth + aim * (14f * Size), 0.4f * Size * (0.7f + 0.3f * Mathf.Sin(Now * 40f)));
-            blast.Aim(mouth, aim);
+            // An unsteady first attempt at the breath. It bucks in his throat, and only now and then does it catch and become a beam.
+            float rough = Mathf.PerlinNoise(Now * 7f, 3f), age = Now - from;
+            Vector3 aim = Vector3.RotateTowards(Facing, GetAimRay().direction, 0.6f, 0f);
+            aim = Quaternion.AngleAxis(9f * (Mathf.PerlinNoise(Now * 4f, 11f) - 0.5f), Vector3.up) * Quaternion.AngleAxis(12f * (Mathf.PerlinNoise(Now * 5f, 29f) - 0.5f), Vector3.Cross(Vector3.up, Facing)) * aim;
+            float choke = rough < 0.3f ? 0.25f : 1f;
+            breath.Pour(mouth, aim, 0.5f, choke * (1f - Mathf.InverseLerp(to - 0.2f, to, Now)), 0.08f + 0.42f * rough * Mathf.InverseLerp(0f, 0.6f, age), 14f);
+            bool caught = age > 0.18f && Mathf.PerlinNoise(Now * 9f, 47f) > 0.47f;
+            held = caught ? held + Time.deltaTime : 0f;
+            if (caught)
+            {
+                bool wall = Physics.Raycast(mouth, aim, out var hit, 15f * Size, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+                breath.Beam(mouth, aim, wall ? hit.distance : 15f * Size, wall, held + 0.06f);
+            }
+            else breath.HideBeam();
         }
-        else if (beam) Destroy(beam.gameObject);
-        if (blast) blast.Emit(firing);
+        else
+        {
+            breath.HideBeam();
+            if (Now > to) breath.Wisps(mouth, Facing, 1f - Mathf.InverseLerp(to, to + 1.4f, Now));
+        }
     }
 
     public override void OnExit()
     {
         ShinSound.Stop(ref sputter);
-        if (steam) steam.Finish();
-        if (blast) blast.Finish();
-        if (beam) Destroy(beam.gameObject);
+        if (breath) breath.Finish();
         base.OnExit();
     }
 }
@@ -387,6 +399,7 @@ public sealed class DorsalBarrage : ShinSkill
 {
     private static readonly float[] Volleys = { 1.35f, 1.70f, 2.05f, 2.40f };
     private int volley;
+    private ShinBreath light;
     protected override string Animation => "DorsalBarrage";
     protected override float Damage(int hit) => 1.9f;
 
@@ -398,7 +411,7 @@ public sealed class DorsalBarrage : ShinSkill
 
     public override void FixedUpdate()
     {
-        Rig.Glow = Mathf.InverseLerp(0.4f, 1.3f, Now) * (1f - Mathf.InverseLerp(2.5f, 3.2f, Now));
+        Rig.Glow = 2f * Mathf.InverseLerp(0.4f, 1.3f, Now) * (1f - Mathf.InverseLerp(2.5f, 3.2f, Now));
         while (volley < Volleys.Length && Now >= Volleys[volley])
         {
             volley++;
@@ -407,28 +420,40 @@ public sealed class DorsalBarrage : ShinSkill
         base.FixedUpdate();
     }
 
+    private ShinBreath Light
+    {
+        get
+        {
+            if (light) return light;
+            light = ShinBreath.Create(Rig);
+            light.Dim = 0.6f;
+            return light;
+        }
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        if (Clip == null) return;
+        // Every spike lights from the tail up, blazes while the beams last, then gutters out.
+        float fade = 1f - Mathf.InverseLerp(2.75f, 3.5f, Now);
+        Light.Charge(Mathf.InverseLerp(0.1f, 1.25f, Now) * Mathf.Max(fade, 0.02f), (Now < Volleys[0] ? 1f : 1.7f) * fade, 0f);
+    }
+
     private void Fire()
     {
         ShinSound.Play("dorsal", gameObject);
-        Rig.Shake(0.12f, 0.2f, 35f);
+        Rig.Shake(0.2f, 0.25f, 45f);
         var targets = Core.Targets(45f, false).Take(4).Select(b => b.corePosition).ToList();
-        if (targets.Count == 0)
-            for (int i = 0; i < 3; i++)
-            {
-                // Nothing to seek: the beams rake the sky.
-                Vector3 up = Quaternion.AngleAxis((i - 1) * 38f + volley * 11f, Facing) * (Vector3.up - 0.2f * Facing).normalized;
-                Vector3 from = Rig.BackPoint(i);
-                ShinBeam.Flash(from, from + up * 40f, 0.26f * Size, 0.4f);
-            }
-        for (int i = 0; i < targets.Count; i++)
-        {
-            ShinBeam.Flash(Rig.BackPoint(i), targets[i], 0.26f * Size, 0.4f);
-            if (isAuthority) ShinDamage.Blast(characterBody, targets[i], 1.8f, Damage(0), 0.6f, 500f, DamageType.Generic, true, GetSkillDamageSource());
-        }
+        // Each volley outlasts the gap to the next, so the whole fan stands until the last one dies.
+        Light.Volley(targets, (volley == Volleys.Length ? 0.85f : 0.55f) / Rate, targets.Count == 0 ? 11 : 8);
+        if (isAuthority)
+            foreach (var target in targets) ShinDamage.Blast(characterBody, target, 1.8f, Damage(0), 0.6f, 500f, DamageType.Generic, true, GetSkillDamageSource());
     }
 
     public override void OnExit()
     {
+        if (light) light.Finish();
         Rig.Glow = 0f;
         base.OnExit();
     }

@@ -12,15 +12,15 @@ namespace Riftmaw.Shin;
 // around him while it lasts.
 internal sealed class ShinBreath : MonoBehaviour
 {
-    private static readonly Color Violet = new(0.50f, 0.16f, 1f), Orange = new(1f, 0.46f, 0.12f);
-    private static Material smokeLook, strandLook, billowLook, starLook, softLook, fogLook, glareLook, tongueLook, haloLook, raggedLook, coreLook;
+    private static readonly Color Violet = new(0.50f, 0.16f, 1f), Orange = new(1f, 0.46f, 0.12f), Ember = new(1f, 0.20f, 0.06f);
+    private static Material smokeLook, steamLook, strandLook, billowLook, starLook, softLook, fogLook, glareLook, tongueLook, haloLook, raggedLook, coreLook, shaftLook;
 
     private const int Points = 18, MostFires = 46;
     private const float Delay = 0.28f, BeamPace = 95f;
     private ShinRig rig;
     private float size, birth, scroll, dark, darkWish;
     private bool finished;
-    private Puffs smoke, soot, fireStream, violetStream, fireFlood, violetFlood, flames, embers, debris, fog, flare, strikes, stars;
+    private Puffs smoke, soot, steam, fireStream, violetStream, fireFlood, violetFlood, flames, embers, debris, fog, flare, strikes, stars;
     private LineRenderer halo, sheath, core;
     private Light mouthLight, backLight, groundLight;
     private SkinnedMeshRenderer throat;
@@ -31,6 +31,13 @@ internal sealed class ShinBreath : MonoBehaviour
     private readonly Queue<(Vector3 At, Vector3 Up, float When)> cuts = new();
     private readonly List<(Vector3 At, float Until, float Big)> fires = new();
     private Vector3 lastCut;
+    // Raw: the younger body, which glows red through its cracks and cannot hold the light together yet.
+    private bool raw;
+    private readonly List<SkinnedMeshRenderer> cracks = new();
+    private readonly List<Ray> rays = new();
+    private int dorsalFrom, dorsalTo;
+    // How dark the world gets around him, against the full breath.
+    internal float Dim = 1f;
     private float nextCut, nextFire;
 
     // One particle system whose puffs are placed by hand, at a steady rate whatever the frame rate.
@@ -105,10 +112,11 @@ internal sealed class ShinBreath : MonoBehaviour
             System.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startSize = size, startLifetime = life, startColor = colour }, 1);
     }
 
-    internal static ShinBreath Create(ShinRig rig)
+    internal static ShinBreath Create(ShinRig rig, bool raw = false)
     {
         var breath = new GameObject("Shin Atomic Breath").AddComponent<ShinBreath>();
         breath.rig = rig;
+        breath.raw = raw;
         breath.size = rig.Scale;
         breath.Build();
         return breath;
@@ -128,6 +136,7 @@ internal sealed class ShinBreath : MonoBehaviour
         fog = new Puffs(transform, "Fog", fogLook, 60, 0.02f, 0.002f, sooty, swell, 160f);
         smoke = new Puffs(transform, "Smoke", smokeLook, 620, 0.045f, 0.012f, sooty, swell, 90f);
         soot = new Puffs(transform, "Soot", smokeLook, 160, 0.02f, 0.05f, sooty, swell, 60f);
+        steam = new Puffs(transform, "Steam", steamLook, 420, 0.035f, 0.035f, Fade(1f, (0f, Color.white), (1f, new Color(0.8f, 0.76f, 0.78f))), swell, 40f);
         fireFlood = new Puffs(transform, "Fire flood", billowLook, 520, 0.05f, 0.09f, burning, swell, -30f);
         violetFlood = new Puffs(transform, "Violet flood", billowLook, 220, 0.05f, 0.07f, glowing, swell, -35f);
         flames = new Puffs(transform, "Flames", tongueLook, 420, 0f, 0.03f, burning, shrink, -32f, 1.5f);
@@ -150,20 +159,30 @@ internal sealed class ShinBreath : MonoBehaviour
         var set = ShinLookSet.Get(rig.Form);
         spikes = (ShinModel.Source[])set.Tips.Clone();
         System.Array.Sort(spikes, (a, b) => (rig.Model.Heads[a.Bone].z + a.Offset.z).CompareTo(rig.Model.Heads[b.Bone].z + b.Offset.z));
-        if (set.Meshes.TryGetValue("throat", out var hot))
+        // His back, without the tail and the head: where the dorsal beams break out.
+        dorsalFrom = spikes.Length * 2 / 5;
+        dorsalTo = Mathf.Max(dorsalFrom + 1, spikes.Length * 9 / 10);
+        throat = Lit("throat");
+        if (raw)
+            foreach (string mesh in new[] { "fissures", "chest" })
+                if (Lit(mesh) is { } crack) cracks.Add(crack);
+
+        SkinnedMeshRenderer Lit(string name)
         {
-            throat = RiftmawArt.Node(rig.transform, "Shin breath throat", Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
-            throat.sharedMesh = hot;
-            throat.rootBone = rig.Skin.rootBone;
-            throat.bones = rig.Bones;
-            throat.quality = SkinQuality.Bone4;
-            throat.localBounds = rig.Skin.localBounds;
+            if (!set.Meshes.TryGetValue(name, out var hot)) return null;
+            var skin = RiftmawArt.Node(rig.transform, "Shin breath " + name, Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
+            skin.sharedMesh = hot;
+            skin.rootBone = rig.Skin.rootBone;
+            skin.bones = rig.Bones;
+            skin.quality = SkinQuality.Bone4;
+            skin.localBounds = rig.Skin.localBounds;
             var all = new Material[hot.subMeshCount];
             for (int i = 0; i < all.Length; i++) all[i] = ShinLooks.SkinGlow();
-            throat.sharedMaterials = all;
-            throat.shadowCastingMode = ShadowCastingMode.Off;
-            throat.receiveShadows = false;
-            throat.enabled = false;
+            skin.sharedMaterials = all;
+            skin.shadowCastingMode = ShadowCastingMode.Off;
+            skin.receiveShadows = false;
+            skin.enabled = false;
+            return skin;
         }
 
         // The night closes in while he burns.
@@ -219,7 +238,7 @@ internal sealed class ShinBreath : MonoBehaviour
     internal void Charge(float charge, float power, float throatPower)
     {
         float dt = Time.deltaTime;
-        darkWish = Mathf.Clamp01(charge) * 0.9f;
+        darkWish = Mathf.Clamp01(charge) * 0.9f * Dim;
         int reached = Mathf.CeilToInt(Mathf.Clamp01(charge) * spikes.Length);
         if (reached > 0)
         {
@@ -230,31 +249,155 @@ internal sealed class ShinBreath : MonoBehaviour
                 for (int i = flare.Due(26f, dt); i > 0; i--)
                 {
                     var at = rig.At(spikes[Mathf.Max(0, reached - 1 - Random.Range(0, 5))]);
-                    flare.Emit(at, Vector3.zero, Random.Range(0.9f, 1.6f) * size, 0.18f, new Color(0.62f, 0.32f, 1f, 0.55f));
+                    flare.Emit(at, Vector3.zero, Random.Range(0.9f, 1.6f) * size, 0.18f, raw ? new Color(1f, 0.30f, 0.10f, 0.45f) : new Color(0.62f, 0.32f, 1f, 0.55f));
                 }
         }
-        Shine(backLight, rig.BackPoint(1), Violet, power * charge * (4.2f + 0.8f * Mathf.Sin(Time.time * 37f)));
+        Shine(backLight, rig.BackPoint(1), raw ? Ember : Violet, power * charge * (4.2f + 0.8f * Mathf.Sin(Time.time * 37f)));
         Throat(throatPower);
 
         void Star(ShinModel.Source spike, float width, float life) =>
-            stars.Emit(rig.At(spike), Vector3.zero, width * size, life, Color.Lerp(new Color(0.78f, 0.52f, 1f), new Color(1f, 0.95f, 1f), Random.value));
+            stars.Emit(rig.At(spike), Vector3.zero, width * size, life, raw ? Color.Lerp(new Color(1f, 0.26f, 0.08f), new Color(1f, 0.80f, 0.55f), Random.value)
+                : Color.Lerp(new Color(0.78f, 0.52f, 1f), new Color(1f, 0.95f, 1f), Random.value));
     }
 
-    private void Throat(float power)
+    private void Throat(float power) => Light(throat, raw ? new Color(1f, 0.55f, 0.35f) : new Color(1f, 0.86f, 1f), power);
+
+    // The heat inside him showing through every crack in his skin.
+    internal void Overheat(float power)
     {
-        if (!throat) return;
-        throat.enabled = power > 0.02f;
+        foreach (var crack in cracks) Light(crack, new Color(1f, 0.30f, 0.08f), power);
+    }
+
+    private void Light(SkinnedMeshRenderer skin, Color colour, float power)
+    {
+        if (!skin) return;
+        skin.enabled = power > 0.02f;
         paint ??= new MaterialPropertyBlock();
-        paint.SetColor("_TintColor", new Color(1f, 0.86f, 1f) * (power * (1f + 0.12f * Mathf.Sin(Time.time * 53f))));
-        throat.SetPropertyBlock(paint);
+        paint.SetColor("_TintColor", colour * (power * (1f + 0.12f * Mathf.Sin(Time.time * 53f))));
+        skin.SetPropertyBlock(paint);
+    }
+
+    // Scalding steam bursting out of his gills and off his back, rolling away along the ground all round him.
+    internal void Vent(float power)
+    {
+        if (power <= 0f) return;
+        float dt = Time.deltaTime;
+        Vector3 middle = rig.transform.position;
+        for (int i = steam.Due(230f * power, dt); i > 0; i--)
+        {
+            bool low = Random.value < 0.68f;
+            Vector3 from = low || rig.Model.Gills.Length == 0 ? rig.At(spikes[Random.Range(0, spikes.Length)]) : rig.At(rig.Model.Gills[Random.Range(0, rig.Model.Gills.Length)]);
+            // What comes off his back sinks and spreads in a ring; what his gills throw out goes up and to the sides.
+            Vector2 round = Random.insideUnitCircle.normalized;
+            Vector3 way = new Vector3(round.x, low ? Random.Range(0f, 0.12f) : Random.Range(0.1f, 0.9f), round.y);
+            if (low) from = middle + way * (Random.Range(0.4f, 1.6f) * size) + Vector3.up * (Random.Range(0.3f, 1.4f) * size);
+            float shade = Random.Range(0.62f, 0.95f);
+            steam.Emit(from, way * (Random.Range(4f, 13f) * size), Random.Range(1.3f, 3f) * size, Random.Range(0.9f, 2.1f), new Color(shade, shade * 0.92f, shade * 0.90f, Random.Range(0.35f, 0.6f)));
+        }
+        for (int i = embers.Due(26f * power, dt); i > 0; i--)
+            embers.Emit(rig.At(spikes[Random.Range(0, spikes.Length)]), (Vector3.up * Random.Range(1f, 5f) + Random.insideUnitSphere * 3f) * size, Random.Range(0.08f, 0.18f) * size, Random.Range(0.5f, 1.3f), new Color(1f, 0.5f, 0.2f, 1f));
+    }
+
+    // ---------------------------------------------------------------- dorsal beams
+
+    // One straight beam from one lit spike. It stays rooted there as he moves, and swings a little while it lasts.
+    private sealed class Ray
+    {
+        internal LineRenderer Halo, Core;
+        internal ShinModel.Source From;
+        internal Vector3 Way, Drift, Target;
+        internal bool Aimed, Landed, Live;
+        internal float Born, Life, Width;
+    }
+
+    // A fan of beams off his back. Two come together on each target, and the rest rake the sky.
+    internal void Volley(IReadOnlyList<Vector3> targets, float seconds, int loose)
+    {
+        int count = targets.Count * 2 + loose, reach = dorsalTo - dorsalFrom;
+        for (int i = 0; i < count; i++)
+        {
+            bool aimed = i < targets.Count * 2;
+            // Spread evenly along his back, so that no two leave from the same spot.
+            float along = aimed ? 0.35f + 0.6f * Random.value : (i - targets.Count * 2 + Random.value) / loose;
+            var ray = rays.Find(r => !r.Live);
+            if (ray == null)
+            {
+                rays.Add(ray = new Ray { Halo = Straight("Dorsal halo", new Color(0.46f, 0.26f, 1f, 0.55f), haloLook), Core = Straight("Dorsal beam", new Color(1f, 0.93f, 0.90f, 1f), shaftLook) });
+            }
+            ray.From = spikes[dorsalFrom + Mathf.Clamp((int)(along * reach), 0, reach - 1)];
+            // From his hips they point behind him, from his shoulders up and over his head.
+            float pitch = Mathf.Lerp(158f, 62f, along) + Random.Range(-9f, 9f), lean = Random.Range(-38f, 38f);
+            ray.Way = Quaternion.AngleAxis(lean, Vector3.forward) * new Vector3(0f, Mathf.Sin(pitch * Mathf.Deg2Rad), Mathf.Cos(pitch * Mathf.Deg2Rad));
+            ray.Drift = Random.onUnitSphere * 9f;
+            ray.Aimed = aimed;
+            ray.Landed = false;
+            ray.Target = aimed ? targets[i / 2] : default;
+            ray.Born = Time.time + (aimed ? 0f : Random.Range(0f, 0.06f));
+            ray.Life = seconds * Random.Range(0.85f, 1.1f);
+            ray.Width = Random.Range(0.75f, 1.25f) * (aimed ? 1.25f : 1f);
+            ray.Live = true;
+        }
+
+        LineRenderer Straight(string name, Color colour, Material look)
+        {
+            var line = Ribbon(name, colour, look);
+            line.positionCount = 2;
+            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(0.15f, 0.8f), new Keyframe(1f, 1.6f));
+            return line;
+        }
+    }
+
+    private void Rays(float dt, float now)
+    {
+        foreach (var ray in rays)
+        {
+            if (!ray.Live) continue;
+            float age = now - ray.Born;
+            if (age >= ray.Life * 0.93f || !rig)
+            {
+                ray.Live = ray.Halo.enabled = ray.Core.enabled = false;
+                continue;
+            }
+            if (age < 0f) continue;
+            Vector3 from = rig.At(ray.From);
+            Vector3 to = ray.Aimed ? ray.Target : from + rig.transform.rotation * (Quaternion.Euler(ray.Drift * age) * ray.Way) * (60f * size);
+            // Snaps out at full strength, holds, and dies away. It is gone before it gets too thin to draw.
+            float power = Mathf.Clamp01(age / 0.04f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, age / ray.Life)));
+            float width = 0.30f * ray.Width * size * power * (1f + 0.5f * Mathf.Exp(-age * 16f) + 0.08f * Mathf.Sin(now * 71f + ray.Width * 40f));
+            foreach (var line in new[] { ray.Halo, ray.Core })
+            {
+                line.enabled = true;
+                line.SetPosition(0, from);
+                line.SetPosition(1, to);
+            }
+            ray.Halo.widthMultiplier = width * 3.4f;
+            ray.Core.widthMultiplier = width;
+            if (Random.value < dt * 22f) flare.Emit(from, Vector3.zero, Random.Range(1.2f, 2f) * size, 0.12f, new Color(0.86f, 0.74f, 1f, 0.75f));
+            if (!ray.Aimed || ray.Landed || age < 0.03f) continue;
+            ray.Landed = true;
+            Fireball(to, (to - from).normalized);
+        }
+    }
+
+    // Something caught at the end of a beam goes up in a ball of white fire.
+    private void Fireball(Vector3 at, Vector3 along)
+    {
+        flare.Emit(at, Vector3.zero, 6.5f * size, 0.16f, new Color(1f, 0.84f, 0.66f, 1f));
+        for (int i = 0; i < 11; i++)
+            fireFlood.Emit(at + Random.insideUnitSphere * (0.35f * size), (Random.onUnitSphere * Random.Range(2f, 6.5f) + along * 2.5f) * size,
+                Random.Range(1f, 2.2f) * size, Random.Range(0.35f, 0.85f), new Color(1f, Random.Range(0.62f, 0.86f), Random.Range(0.28f, 0.6f), 0.95f));
+        for (int i = 0; i < 9; i++)
+            debris.Emit(at, (Random.onUnitSphere * Random.Range(5f, 13f) + along * 5f + Vector3.up * 3f) * size, Random.Range(0.12f, 0.28f) * size, Random.Range(0.5f, 1.1f), new Color(1f, 0.74f, 0.36f, 1f));
+        for (int i = 0; i < 2; i++)
+            soot.Emit(at, (Vector3.up * Random.Range(1f, 3f) + Random.insideUnitSphere * 1.5f) * size, Random.Range(1.4f, 2.4f) * size, Random.Range(0.9f, 1.6f), Smoke(0.5f));
     }
 
     // smoking and burning: how hard each pours, 0 to 1. heat: 0 while the fire is orange, 1 once it has turned violet and pinched to a thread.
-    internal void Pour(Vector3 mouth, Vector3 direction, float smoking, float burning, float heat)
+    internal void Pour(Vector3 mouth, Vector3 direction, float smoking, float burning, float heat, float far = 22f)
     {
         float dt = Time.deltaTime, now = Time.time;
-        bool landed = Physics.Raycast(mouth, direction, out var ground, 22f * size, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
-        Vector3 end = landed ? ground.point : mouth + direction * (22f * size), up = landed ? ground.normal : Vector3.up;
+        bool landed = Physics.Raycast(mouth, direction, out var ground, far * size, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+        Vector3 end = landed ? ground.point : mouth + direction * (far * size), up = landed ? ground.normal : Vector3.up;
         float drop = Vector3.Distance(mouth, end);
         Vector3 ahead = Vector3.ProjectOnPlane(direction, up).normalized, aside = Vector3.Cross(up, ahead);
 
@@ -293,7 +436,7 @@ internal sealed class ShinBreath : MonoBehaviour
             {
                 for (int i = jet.Due(rate, dt); i > 0; i--)
                     jet.Emit(mouth + direction * (Random.value * pace * dt + 0.9f * wide * size) + Random.insideUnitSphere * (0.30f * wide * size), (direction + Random.insideUnitSphere * (spread * wide)) * (pace * Random.Range(0.8f, 1.15f)),
-                        Random.Range(0.9f, 1.9f) * wide * size, drop / pace * 1.8f, colour);
+                        Random.Range(0.9f, 1.9f) * wide * size, drop / pace * (landed ? 1.8f : 1.15f), colour);
             }
 
             void Flood(Puffs flood, float rate, Color colour, float scale)
@@ -383,7 +526,7 @@ internal sealed class ShinBreath : MonoBehaviour
     // What still hangs from his mouth when the beam has died.
     internal void Wisps(Vector3 mouth, Vector3 direction, float amount)
     {
-        darkWish = 0.5f * amount;
+        darkWish = 0.5f * amount * Dim;
         for (int i = smoke.Due(22f * amount, Time.deltaTime); i > 0; i--)
             smoke.Emit(mouth, direction * (Random.Range(0.6f, 2.2f) * size) + Vector3.up * Random.Range(0.4f, 1.4f), Random.Range(0.7f, 1.4f) * size, Random.Range(1.2f, 2.2f), new Color(0.26f, 0.21f, 0.30f, 0.5f));
         Shine(mouthLight, mouth, Violet, 2.5f * amount);
@@ -395,6 +538,8 @@ internal sealed class ShinBreath : MonoBehaviour
         HideBeam();
         mouthLight.enabled = backLight.enabled = false;
         if (throat) Destroy(throat.gameObject);
+        foreach (var crack in cracks)
+            if (crack) Destroy(crack.gameObject);
         finished = true;
         darkWish = 0f;
         Destroy(gameObject, 6.5f);
@@ -403,6 +548,8 @@ internal sealed class ShinBreath : MonoBehaviour
     private void OnDestroy()
     {
         if (throat) Destroy(throat.gameObject);
+        foreach (var crack in cracks)
+            if (crack) Destroy(crack.gameObject);
         if (!dusk || !dusk.sharedProfile) return;
         foreach (var setting in dusk.sharedProfile.settings) Destroy(setting);
         Destroy(dusk.sharedProfile);
@@ -411,6 +558,7 @@ internal sealed class ShinBreath : MonoBehaviour
     private void Update()
     {
         float dt = Time.deltaTime, now = Time.time;
+        Rays(dt, now);
         if (finished) Shine(groundLight, groundLight.transform.position, Orange, fires.Count * 0.12f);
         dark = Mathf.MoveTowards(dark, darkWish, dt * (darkWish > dark ? 0.6f : 0.8f));
         if (dusk)
@@ -516,6 +664,8 @@ internal sealed class ShinBreath : MonoBehaviour
         billowLook = Look("billows", billows, 1.9f);
         tongueLook = Look("tongues", Tongues(), 1.8f);
         smokeLook = Look("smoke", Sheet("Shin smoke billows", 2.8f, 2.8f, 1.1f, 0.95f), 1f, true);
+        steamLook = Look("steam", Sheet("Shin steam billows", 2.4f, 2.4f, 0.8f, 1.1f), 1f, true);
+        shaftLook = Look("shaft", RiftmawArt.BeamTexture(), 4f);
         fogLook = Look("fog", ShinSpray.Puff(), 1f);
         glareLook = Look("glare", Glow(), 1.5f);
         softLook = Look("soft", ShinSpray.Puff(), 2f);
@@ -523,7 +673,7 @@ internal sealed class ShinBreath : MonoBehaviour
         haloLook = Look("halo", RiftmawArt.BeamTexture(), 1f);
         raggedLook = Look("ragged", Ragged("Shin beam edge", 0.44f, 0.30f, 0.20f, 3f), 1.3f);
         coreLook = Look("core", Ragged("Shin beam core", 0.46f, 0.20f, 0.16f, 11f), 3.5f);
-        foreach (var look in new[] { haloLook, raggedLook, coreLook })
+        foreach (var look in new[] { haloLook, raggedLook, coreLook, shaftLook })
             if (look) look.mainTextureScale = new Vector2(0.055f, 1f);
 
         static Material Look(string name, Texture texture, float boost, bool solid = false)

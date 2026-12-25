@@ -5,10 +5,10 @@ using UnityEngine.Rendering;
 
 namespace Riftmaw.Shin;
 
-// A thin purple beam with a white-hot core.
+// A quick white beam in a violet glow, like the ones off his back.
 internal sealed class ShinBeam : MonoBehaviour
 {
-    private static readonly Color Violet = new(0.62f, 0.16f, 1f, 0.85f), Hot = new(0.96f, 0.84f, 1f, 1f);
+    private static readonly Color Violet = new(0.50f, 0.24f, 1f, 0.60f), Hot = new(1f, 0.93f, 0.92f, 1f);
     private static Material glow;
     private LineRenderer outer, core;
     private float width, life = -1f, age;
