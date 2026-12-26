@@ -162,6 +162,8 @@ public sealed class ShinRig : MonoBehaviour
     }
 
     internal float Glow;
+    // How steeply the blood from his gills climbs, for when he aims it at something above him.
+    internal float Rise;
     private float shownGlow;
     private Transform[] backs;
     private MaterialPropertyBlock paint;

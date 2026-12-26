@@ -296,7 +296,7 @@ internal sealed class ShinBlood
                 speed = gillSpeed[slit];
                 away = rig.Bones[model.Gills[slit].Bone].TransformDirection(model.Gills[slit].Outward).normalized;
             }
-            Vector3 ahead = mouth ? away : (rig.transform.forward + Vector3.up * 0.12f);
+            Vector3 ahead = mouth ? away : (rig.transform.forward + Vector3.up * (0.12f + rig.Rise));
             float scale = rig.Scale;
             Vector3 mean = 0.75f * speed + (away * (outward * 0.8f) + ahead * (forward * 0.72f)) * scale;
             bool lands = Ground(from, mean, out Vector3 ground, out Vector3 up);
@@ -353,7 +353,7 @@ internal sealed class ShinBlood
             side = last[s + 1 < last.Length ? s + 1 : s] - last[s > 0 ? s - 1 : s];
             side = side.sqrMagnitude > 0.0001f ? side.normalized : rig.transform.up;
         }
-        Vector3 ahead = fromMouth ? away : rig.transform.forward + Vector3.up * 0.12f;
+        Vector3 ahead = fromMouth ? away : rig.transform.forward + Vector3.up * (0.12f + rig.Rise);
         // Slow swells rather than jitter, so that neighbouring pieces stay together.
         float push = 0.62f + 0.65f * Mathf.PerlinNoise(now * 3.1f, seed);
         // It follows the swing of his neck, not every tremble of it.

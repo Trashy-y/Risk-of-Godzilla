@@ -208,6 +208,8 @@ public sealed class SnappingBite : ShinSkill
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 2.4f)) switch { 0 => "Bite1", 1 => "Bite2", _ => "Chomp" };
     protected override float Damage(int hit) => strike == 2 ? 4.2f : 2.2f;
+    // He is low, but he can throw his long neck up at what flies over him.
+    protected override float Tall(float lift) => 3.4f + 2.5f * lift;
     protected override float Walking => strike == 2 ? 0.35f : 0.6f;
     protected override float Force(int hit) => strike == 2 ? 450f : 100f;
     protected override void Swing(int hit) => ShinSound.Play(strike == 2 ? "chomp" : "bite", gameObject);
@@ -229,14 +231,23 @@ public sealed class GillBurst : ShinSkill
     protected override DamageType Effect => DamageType.IgniteOnHit;
     protected override float Damage(int hit) => 0.9f;
     protected override float Repeat(int hit) => 0.1f;
+    // The jets go where he aims, and spread out as they climb.
+    protected override float Tall(float lift) => 3.4f + 4f * lift;
     protected override void Swing(int hit) => ShinSound.Play("gush", gameObject);
+
+    public override void OnExit()
+    {
+        Rig.Rise = 0f;
+        base.OnExit();
+    }
 
     public override void FixedUpdate()
     {
         base.FixedUpdate();
+        Rig.Rise = Mathf.Clamp(GetAimRay().direction.y, 0f, 0.85f) * 1.2f;
         if (Now >= Clip.Hits[0].From && Now <= Clip.Hits[0].To + 0.2f)
             for (int i = 0; i < 2; i++)
-                ShinImpact.Steam(Rig.At(Rig.Model.Gills[Random.Range(0, Rig.Model.Gills.Length)]) + Facing * (Random.Range(0f, 2.5f) * Size), Facing * (Random.Range(2f, 6f) * Size), Size);
+                ShinImpact.Steam(Rig.At(Rig.Model.Gills[Random.Range(0, Rig.Model.Gills.Length)]) + (Facing + Vector3.up * Rig.Rise) * (Random.Range(0f, 2.5f) * Size), (Facing + Vector3.up * Rig.Rise) * (Random.Range(2f, 6f) * Size), Size);
         if (pooled || Now < 1.15f) return;
         pooled = true;
         Vector3 spot = Feet + Facing * (3.6f * Size);
@@ -298,7 +309,7 @@ public sealed class LurchingMaul : ShinSkill
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 3f)) switch { 0 => "MaulLeft", 1 => "MaulRight", _ => "MaulSlam" };
     protected override string Voice => strike == 2 ? "cry_3" : null;
-    protected override float Damage(int hit) => strike == 2 ? 5.6f : 3f;
+    protected override float Damage(int hit) => strike == 2 ? 6f : 3.2f;
     // He rears up to snap at whatever flies over him.
     protected override float Tall(float lift) => 3.4f + 3f * lift;
     protected override float Walking => 0.4f;
@@ -363,7 +374,7 @@ public sealed class Meltdown : ShinSkill
     protected override float Force(int hit) => 60f;
     protected override float Turning => 55f;
     protected override DamageType Effect => DamageType.IgniteOnHit;
-    protected override float Damage(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 0.9f : 1.7f;
+    protected override float Damage(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 1f : 2.2f;
     protected override float Repeat(int hit) => Clip.Hits[hit].Shape == HitShape.Circle ? 0.16f : 0.1f;
 
     protected override void Swing(int hit)

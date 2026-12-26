@@ -21,7 +21,7 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 | Utility | Seismic Stomp | Rear up and stomp forward, stunning enemies with a 560% shockwave that also reaches low fliers. Use it in midair to dive down and stomp on landing. 8-second cooldown. |
 | Utility alternate | Flying Dropkick | Sail feet-first a long way and stun enemies on impact or landing for 640% damage, rebounding off what you hit. Build Heat on hit. 9-second cooldown. |
 | Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam, 95% to 125% per tick by Heat (10-second cooldown). You can move at 30% speed while firing the held aimed beam. At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward beam that pulses for 340% within 18 meters. |
-| Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 1000% to 1800% damage. You are invulnerable during the 0.43-second beam. At 100% Heat, protection begins 0.6 seconds before firing and the impact deals 2050% within 18 meters and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
+| Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 1000% to 1800% damage. You are invulnerable during the 0.43-second beam. At 100% Heat, protection begins 0.6 seconds before firing and the impact deals 2400% within 18 meters and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
 ## Shin Godzilla
 
@@ -31,10 +31,10 @@ Kills, damage taken, bosses and teleporters fill the **Mutation** gauge above hi
 
 | Slot | Second form | Third form | Fourth form |
 | --- | --- | --- | --- |
-| Primary | **Snapping Bite**: 220%, 220%, then 420% | **Lurching Maul**: 260%, 260%, then 480% | **Tail Lash**: 360%, 360%, then 680% |
-| Secondary | **Gill Burst**: sprays burning blood that pools and slows | **Tail Whip**: a 560% stunning line | **Dorsal Barrage**: back beams seek up to four enemies |
-| Utility | **Belly Slide**: plough through enemies for 380% | **Collapse**: fall chest-first for 540% and a stun | **Unstoppable March**: armor, speed and a 200% quake each step |
-| Special | **Death Throes**: thrash for 240% hits, then a 520% slam | **Meltdown**: vent steam, then cough up a beam for 8% of your health | **Atomic Breath**: smoke, then fire, then a purple beam while energy lasts |
+| Primary | **Snapping Bite**: 220%, 220%, then 420% | **Lurching Maul**: 320%, 320%, then 600% | **Tail Lash**: 400%, 400%, then 760% |
+| Secondary | **Gill Burst**: sprays burning blood where you aim, which pools and slows | **Tail Whip**: a 650% stunning line that also hits fliers above it | **Dorsal Barrage**: back beams seek up to four enemies |
+| Utility | **Belly Slide**: plough through enemies for 450% | **Collapse**: fall chest-first for 600% and a stun | **Unstoppable March**: armor, speed and a 200% quake each step |
+| Special | **Death Throes**: thrash for 300% hits, then a 650% slam | **Meltdown**: vent steam, then cough up a beam for 8% of your health | **Atomic Breath**: smoke, then fire, then a purple beam while energy lasts, with 40 armor throughout |
 
 | Adaptation | Effect |
 | --- | --- |
