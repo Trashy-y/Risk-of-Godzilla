@@ -17,6 +17,7 @@ internal sealed class ShinBlood
     private readonly ShinRig rig;
     private readonly ShinModel model;
     private readonly Vector3[] last, gillSpeed;
+    private readonly Vector3[] ropeSpeed;
     private Vector3 lastMouth, mouthSpeed;
     private readonly Drop[] drops = new Drop[MaxDrops];
     private readonly Splat[] splats = new Splat[MaxSplats];
@@ -32,7 +33,20 @@ internal sealed class ShinBlood
     private readonly Vector3[] splatPoints = new Vector3[MaxSplats * (Rim + 1)], splatNormals = new Vector3[MaxSplats * (Rim + 1)];
     private readonly Vector2[] circle = new Vector2[Rim], hexagon = new Vector2[Sides];
     private const int Sides = 6, Points = 2 * Sides + 2;
-    private static Material wet, pooled;
+
+    // When it really pours, blood holds together: a flat rope from every slit, side by side, so close that they hang like a curtain.
+    private struct Link { internal Vector3 At, Speed, Side, Ground, Up; internal float Thick, Die; internal bool Lands, Live, Marks; }
+    private struct Gush { internal float Amount, Outward, Forward; }
+    private const int Links = 40, Mouths = 2;
+    private const float LinkEvery = 1f / 45f;
+    private readonly Link[][] strands;
+    private readonly int[] newest;
+    private readonly bool[] flowing;
+    private readonly Mesh strandMesh;
+    private readonly Vector3[] strandPoints, strandNormals;
+    private float linkOwed;
+    private int linked;
+    private static Material wet, pooled, thickly;
 
     internal ShinBlood(ShinRig rig)
     {
@@ -45,6 +59,9 @@ internal sealed class ShinBlood
         {
             wet = RiftmawArt.Material("Shin blood", new Color(0.46f, 0.018f, 0.012f), new Color(0.055f, 0.001f, 0.001f));
             wet.SetFloat("_Smoothness", 0.8f);
+            // In bulk it is nearly black, and too thick to glitter.
+            thickly = RiftmawArt.Material("Shin blood rope", new Color(0.36f, 0.012f, 0.010f), new Color(0.050f, 0.001f, 0.001f));
+            thickly.SetFloat("_Smoothness", 0.3f);
             pooled = RiftmawArt.Material("Shin blood pool", new Color(0.40f, 0.012f, 0.010f), new Color(0.045f, 0.001f, 0.001f));
             pooled.SetFloat("_Smoothness", 0.55f);
         }
@@ -75,6 +92,24 @@ internal sealed class ShinBlood
                 faces[at + 1] = first + 1 + i;
                 faces[at + 2] = first + 1 + (i + 1) % Rim;
             }
+        int ropes = last.Length + Mouths, rings = Links + 1;
+        ropeSpeed = new Vector3[ropes];
+        strands = new Link[ropes][];
+        for (int i = 0; i < ropes; i++) strands[i] = new Link[Links];
+        newest = new int[ropes];
+        flowing = new bool[ropes];
+        strandPoints = new Vector3[ropes * rings * Sides];
+        strandNormals = new Vector3[strandPoints.Length];
+        var skin = new int[ropes * Links * Sides * 6];
+        f = 0;
+        for (int s = 0; s < ropes; s++)
+            for (int k = 0; k < Links; k++)
+                for (int i = 0; i < Sides; i++)
+                {
+                    int v = (s * rings + k) * Sides, next = (i + 1) % Sides;
+                    foreach (int corner in new[] { v + i, v + Sides + i, v + next, v + next, v + Sides + i, v + Sides + next }) skin[f++] = corner;
+                }
+        strandMesh = Build("Curtain", strandPoints, strandNormals, skin, thickly, ShadowCastingMode.On);
         splatMesh = Build("Pool", splatPoints, splatNormals, faces, pooled, ShadowCastingMode.Off);
     }
 
@@ -93,6 +128,7 @@ internal sealed class ShinBlood
     // He is gone, but what he spilled stays until it dries.
     internal void Leave()
     {
+        System.Array.Clear(flowing, 0, flowing.Length);
         if (holder && real && holder.scene.isLoaded && rig.gameObject.scene.isLoaded) holder.AddComponent<Stain>().Blood = this;
         else Dispose();
     }
@@ -116,6 +152,7 @@ internal sealed class ShinBlood
     {
         if (holder) Object.Destroy(holder);
         Object.Destroy(dropMesh);
+        Object.Destroy(strandMesh);
         Object.Destroy(splatMesh);
     }
 
@@ -158,6 +195,8 @@ internal sealed class ShinBlood
     {
         MoveDrops(dt);
         DrawDrops();
+        MoveStrands(dt);
+        DrawStrands();
         DrawSplats();
     }
 
@@ -212,8 +251,13 @@ internal sealed class ShinBlood
             woundOwed -= burst;
             Pour(false, burst, 1.1f, 0.2f, 1f);
         }
-        if (rig.Current == null) return;
+        if (rig.Current == null)
+        {
+            Flow(default, default, dt);
+            return;
+        }
         float time = rig.CurrentTime;
+        Gush gills = default, mouth = default;
         foreach (var row in clip.Blood)
         {
             if (time < row.From || time > row.To) continue;
@@ -221,8 +265,13 @@ internal sealed class ShinBlood
             rowOwed += 620f * Mathf.Pow(row.Amount, 0.85f) * beat * dt;
             int count = (int)rowOwed;
             rowOwed -= count;
-            Pour(row.Mouth, count, row.Outward, row.Forward, row.Amount > 2.5f ? 1.2f : 1f);
+            Pour(row.Mouth, count, row.Outward, row.Forward, row.Amount > 2.5f ? 1.35f : 1f);
+            if (row.Amount < 1.25f) continue;
+            var gush = new Gush { Amount = row.Amount * beat, Outward = row.Outward, Forward = row.Forward };
+            if (row.Mouth) mouth = gush;
+            else gills = gush;
         }
+        Flow(gills, mouth, dt);
     }
 
     private void Pour(bool mouth, int count, float outward, float forward, float size)
@@ -267,6 +316,142 @@ internal sealed class ShinBlood
                     Live = true
                 };
                 nextDrop = (nextDrop + 1) % MaxDrops;
+            }
+        }
+    }
+
+    private void Flow(in Gush gills, in Gush mouth, float dt)
+    {
+        linkOwed = Mathf.Min(linkOwed + dt, 4f * LinkEvery);
+        while (linkOwed >= LinkEvery)
+        {
+            linkOwed -= LinkEvery;
+            linked++;
+            for (int s = 0; s < strands.Length; s++) Extend(s, s < last.Length ? gills : mouth);
+        }
+    }
+
+    // The next piece of one rope leaves the wound.
+    private void Extend(int s, in Gush gush)
+    {
+        bool fromMouth = s >= last.Length, flows = gush.Amount > 0f;
+        if (!flows && !flowing[s]) return;
+        float scale = rig.Scale, now = Time.time, seed = s * 3.7f;
+        Vector3 from, speed, away, side;
+        if (fromMouth)
+        {
+            side = rig.transform.right;
+            from = lastMouth + side * ((s - last.Length - 0.5f) * 0.16f * scale);
+            speed = mouthSpeed;
+            away = rig.Bones[model.Lip.Bone].TransformDirection(new Vector3(0f, -0.35f, 1f)).normalized;
+        }
+        else
+        {
+            from = last[s];
+            speed = gillSpeed[s];
+            away = rig.Bones[model.Gills[s].Bone].TransformDirection(model.Gills[s].Outward).normalized;
+            side = last[s + 1 < last.Length ? s + 1 : s] - last[s > 0 ? s - 1 : s];
+            side = side.sqrMagnitude > 0.0001f ? side.normalized : rig.transform.up;
+        }
+        Vector3 ahead = fromMouth ? away : rig.transform.forward + Vector3.up * 0.12f;
+        // Slow swells rather than jitter, so that neighbouring pieces stay together.
+        float push = 0.62f + 0.65f * Mathf.PerlinNoise(now * 3.1f, seed);
+        // It follows the swing of his neck, not every tremble of it.
+        speed.y *= 0.4f;
+        ropeSpeed[s] = Vector3.Lerp(ropeSpeed[s], speed, 0.16f);
+        Vector3 leave = 0.6f * ropeSpeed[s] + (away * (gush.Outward * 0.8f) + ahead * (gush.Forward * 0.72f)) * (push * scale)
+            + side * ((Mathf.PerlinNoise(now * 2.3f, seed + 40f) - 0.5f) * (0.5f + 0.25f * (gush.Outward + gush.Forward)) * scale);
+        // It tears here and there, and a thin flow is mostly tears.
+        float full = Mathf.InverseLerp(1.2f, 5f, gush.Amount);
+        // Thrown round by a swing it flies apart, or it would wind itself about him in hoops.
+        full -= 1.3f * Mathf.InverseLerp(1.2f, 3.6f, ropeSpeed[s].magnitude / scale);
+        float whole = Mathf.Clamp01((Mathf.PerlinNoise(now * 6.5f, seed + 80f) - Mathf.LerpUnclamped(0.46f, 0.20f, full)) * 3.2f);
+        float thick = flows && flowing[s] ? (Mathf.Lerp(0.008f, 0.020f, full) + 0.013f * Mathf.Sqrt(gush.Amount)) * scale * whole * (0.75f + 0.5f * Mathf.PerlinNoise(now * 9f, seed)) : 0f;
+        bool lands = Ground(from, leave, out Vector3 ground, out Vector3 up);
+        newest[s] = (newest[s] + 1) % Links;
+        strands[s][newest[s]] = new Link { At = from, Speed = leave, Side = side, Ground = ground, Up = up, Thick = thick, Die = now + 2.2f, Lands = lands, Live = true, Marks = thick > 0f && (linked + s) % 3 == 0 };
+        flowing[s] = flows;
+    }
+
+    private void MoveStrands(float dt)
+    {
+        foreach (var strand in strands)
+            for (int i = 0; i < Links; i++)
+            {
+                ref var link = ref strand[i];
+                if (!link.Live) continue;
+                link.Speed.y -= 9.8f * dt;
+                link.At += link.Speed * dt;
+                bool down = link.Lands && Vector3.Dot(link.At - link.Ground, link.Up) <= 0f;
+                if (!down && Time.time <= link.Die) continue;
+                link.Live = false;
+                float thick = link.Thick;
+                link.Thick = 0f;
+                if (!down || !link.Marks) continue;
+                Vector3 along = Vector3.ProjectOnPlane(link.Speed, link.Up);
+                float slide = along.magnitude;
+                along = slide > 0.05f ? along / slide : Vector3.Cross(link.Up, Vector3.right).normalized;
+                splats[nextSplat] = new Splat
+                {
+                    At = link.At - link.Up * Vector3.Dot(link.At - link.Ground, link.Up) + link.Up * Random.Range(0.012f, 0.032f),
+                    Along = along, Across = Vector3.Cross(link.Up, along), Born = Time.time,
+                    Size = thick * Random.Range(3.5f, 7f), Long = 1f + Mathf.Min(1.8f, 0.25f * slide), Live = true
+                };
+                nextSplat = (nextSplat + 1) % MaxSplats;
+            }
+    }
+
+    private readonly Vector3[] line = new Vector3[Links + 1];
+    private readonly float[] girth = new float[Links + 1];
+
+    private void DrawStrands()
+    {
+        for (int s = 0; s < strands.Length; s++)
+        {
+            var strand = strands[s];
+            int v = s * (Links + 1) * Sides;
+            // The rope starts in the wound itself, however long ago its newest piece left.
+            ref var first = ref strand[newest[s]];
+            Vector3 root = !flowing[s] ? first.At : s < last.Length ? last[s] : lastMouth + first.Side * ((s - last.Length - 0.5f) * 0.16f * scale);
+            line[0] = root;
+            girth[0] = first.Thick;
+            for (int k = 0; k < Links; k++)
+            {
+                ref var link = ref strand[(newest[s] - k + Links) % Links];
+                line[k + 1] = link.At;
+                girth[k + 1] = link.Thick;
+            }
+            // Rounded off twice over, so that it hangs in curves and tears into points.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Vector3 at = line[0];
+                float wide = girth[0];
+                for (int k = 1; k < Links; k++)
+                {
+                    Vector3 mine = line[k];
+                    float own = girth[k];
+                    // A dead piece lies wherever it fell; pulling the living towards it would stretch them across the ground.
+                    if (own > 0f && wide > 0f && girth[k + 1] > 0f) line[k] = 0.25f * at + 0.5f * mine + 0.25f * line[k + 1];
+                    girth[k] = Mathf.Min(0.25f * wide + 0.5f * own + 0.25f * girth[k + 1], own * 2f);
+                    at = mine;
+                    wide = own;
+                }
+            }
+            for (int k = 0; k <= Links; k++)
+                Ring(v + k * Sides, line[k], line[Mathf.Min(k + 1, Links)], line[Mathf.Max(k - 1, 0)], strand[(newest[s] - Mathf.Max(k - 1, 0) + Links) % Links].Side, girth[k]);
+        }
+        Upload(strandMesh, strandPoints, strandNormals);
+
+        void Ring(int v, Vector3 at, Vector3 next, Vector3 previous, Vector3 side, float thick)
+        {
+            Vector3 way = next - previous;
+            Vector3 wide = Vector3.ProjectOnPlane(side, way);
+            wide = wide.sqrMagnitude > 0.0001f ? wide.normalized : Vector3.right;
+            Vector3 flat = Vector3.Cross(way.sqrMagnitude > 0.000001f ? way.normalized : Vector3.up, wide);
+            for (int i = 0; i < Sides; i++)
+            {
+                strandPoints[v + i] = at + wide * (hexagon[i].x * thick * 1.9f) + flat * (hexagon[i].y * thick * 0.9f);
+                strandNormals[v + i] = (wide * (hexagon[i].x * 0.7f) + flat * hexagon[i].y).normalized;
             }
         }
     }

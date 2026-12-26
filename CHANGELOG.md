@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- **Shin Godzilla's other beams, after the film.** Dorsal Barrage now throws a whole fan of white beams, each from its own lit spike along his back, and whatever they catch goes up in a fireball. Meltdown splits his skin with molten light, buries the ground around him in steam, and coughs up fire that only now and then catches into a beam. Damage is unchanged.
+Shin Godzilla's other beams follow the film too. Dorsal Barrage throws a whole fan of white beams, each from its own lit spike along his back, and whatever they catch goes up in a fireball. Meltdown splits his skin with molten light, buries the ground around him in steam, and coughs up fire that only now and then catches into a beam. Damage is unchanged.
+
+His weight now shows on the ground. Unstoppable March, Tail Lash, Tail Whip, Collapse, Belly Slide, Death Throes, the last blow of Lurching Maul and hard landings crack the earth, throw up rock and roll dust away from him, coloured by the ground and light of the stage. The last stab of Tail Lash drives its tip into the ground instead of stopping above it. His blows no longer borrow Godzilla's orange hit flash.
+
+When his second and third forms bleed hard, the blood pours from their gills in ropes and curtains instead of scattered drops, and Gill Burst steams.
+
 Shin Godzilla's feet now stay planted when he moves. All three forms have new walk and sprint cycles drawn at the speed the game really moves them, and each foot is pinned to the ground from the moment it lands until it lifts, through turns, slopes and speed items. Unstoppable March steps faster to match its speed; each quake deals 200% damage instead of 240%, so the total stays about the same.
 
 Shin Godzilla's Atomic Breath follows the film more closely, and it is slow. Light climbs his spikes from the tail up as he bows, black smoke rolls over the ground, and after three seconds it catches and becomes a flood of fire. The fire turns violet as it is squeezed thinner and thinner. After more than five seconds it breaks into a ragged, white-hot beam that starts just in front of his mouth, and he hauls it up from the ground to your crosshair over about a second and a half. The beam then trails behind the crosshair. Ground it cuts bursts into flame a moment later and keeps burning, whatever it strikes blazes, the world dims around him, and the camera steps to one side so that you can see it. Smoke and fire hit more often for less, 25% and 40% a time instead of 50% and 100%, so they do about the same in total. Even a tap now carries the beam all the way up.

@@ -41,7 +41,7 @@ internal sealed class ShinBreath : MonoBehaviour
     private float nextCut, nextFire;
 
     // One particle system whose puffs are placed by hand, at a steady rate whatever the frame rate.
-    private sealed class Puffs
+    internal sealed class Puffs
     {
         internal readonly ParticleSystem System;
         private float owed;
@@ -226,7 +226,12 @@ internal sealed class ShinBreath : MonoBehaviour
         return lamp;
     }
 
-    private static Gradient Fade(float peak, params (float At, Color Colour)[] keys)
+    // The same smoke and light, for the other effects that need them.
+    internal static Material Cloud { get { Paint(); return steamLook; } }
+    internal static Material Glare { get { Paint(); return glareLook; } }
+    internal static Material Soft { get { Paint(); return softLook; } }
+
+    internal static Gradient Fade(float peak, params (float At, Color Colour)[] keys)
     {
         var gradient = new Gradient();
         gradient.SetKeys(System.Array.ConvertAll(keys, k => new GradientColorKey(k.Colour, k.At)),
@@ -283,6 +288,7 @@ internal sealed class ShinBreath : MonoBehaviour
         if (power <= 0f) return;
         float dt = Time.deltaTime;
         Vector3 middle = rig.transform.position;
+        var light = ShinImpact.Daylight;
         for (int i = steam.Due(230f * power, dt); i > 0; i--)
         {
             bool low = Random.value < 0.68f;
@@ -292,7 +298,7 @@ internal sealed class ShinBreath : MonoBehaviour
             Vector3 way = new Vector3(round.x, low ? Random.Range(0f, 0.12f) : Random.Range(0.1f, 0.9f), round.y);
             if (low) from = middle + way * (Random.Range(0.4f, 1.6f) * size) + Vector3.up * (Random.Range(0.3f, 1.4f) * size);
             float shade = Random.Range(0.62f, 0.95f);
-            steam.Emit(from, way * (Random.Range(4f, 13f) * size), Random.Range(1.3f, 3f) * size, Random.Range(0.9f, 2.1f), new Color(shade, shade * 0.92f, shade * 0.90f, Random.Range(0.35f, 0.6f)));
+            steam.Emit(from, way * (Random.Range(4f, 13f) * size), Random.Range(1.3f, 3f) * size, Random.Range(0.9f, 2.1f), new Color(shade * light.r, shade * 0.92f * light.g, shade * 0.90f * light.b, Random.Range(0.35f, 0.6f)));
         }
         for (int i = embers.Due(26f * power, dt); i > 0; i--)
             embers.Emit(rig.At(spikes[Random.Range(0, spikes.Length)]), (Vector3.up * Random.Range(1f, 5f) + Random.insideUnitSphere * 3f) * size, Random.Range(0.08f, 0.18f) * size, Random.Range(0.5f, 1.3f), new Color(1f, 0.5f, 0.2f, 1f));
@@ -447,7 +453,7 @@ internal sealed class ShinBreath : MonoBehaviour
             }
         }
         Fog(burning, dt);
-        Glare(mouth, Color.Lerp(new Color(1f, 0.6f, 0.3f, 0.6f), new Color(0.8f, 0.5f, 1f, 0.8f), heat), burning * Mathf.Lerp(1.5f, 0.8f, heat), dt);
+        Flash(mouth, Color.Lerp(new Color(1f, 0.6f, 0.3f, 0.6f), new Color(0.8f, 0.5f, 1f, 0.8f), heat), burning * Mathf.Lerp(1.5f, 0.8f, heat), dt);
         Shine(mouthLight, mouth + direction * size, Color.Lerp(Orange, Violet, heat), burning * 6f + smoking * 1.2f);
         Shine(groundLight, end + up * size, Color.Lerp(Orange, Violet, heat * 0.7f), landed ? burning * (8f + 1.5f * Mathf.Sin(now * 23f)) : 0f);
     }
@@ -475,7 +481,7 @@ internal sealed class ShinBreath : MonoBehaviour
         Slide(coreLook, scroll * 8.5f);
 
         Fog(1f, dt);
-        Glare(mouth, new Color(0.92f, 0.72f, 1f, 1f), 1.5f * power * kick, dt);
+        Flash(mouth, new Color(0.92f, 0.72f, 1f, 1f), 1.5f * power * kick, dt);
         // Sparks torn off along its length.
         for (int i = embers.Due(34f * power, dt); i > 0; i--)
             embers.Emit(Vector3.Lerp(start, end, Random.value * 0.8f), (direction * Random.Range(4f, 16f) + Random.insideUnitSphere * 3f) * size, Random.Range(0.10f, 0.24f) * size, Random.Range(0.25f, 0.6f), new Color(1f, 0.62f, 1f, 1f));
@@ -632,7 +638,7 @@ internal sealed class ShinBreath : MonoBehaviour
         }
     }
 
-    private void Glare(Vector3 mouth, Color colour, float width, float dt)
+    private void Flash(Vector3 mouth, Color colour, float width, float dt)
     {
         if (width <= 0.02f) return;
         for (int i = flare.Due(36f, dt); i > 0; i--) flare.Emit(mouth, Vector3.zero, width * Random.Range(2.4f, 3.2f) * size, 0.09f, colour);

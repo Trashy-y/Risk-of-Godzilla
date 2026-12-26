@@ -70,8 +70,40 @@ public abstract class ShinSkill : BaseSkillState
         base.FixedUpdate();
         Steer();
         Strike(Now);
+        if (!struckGround && Now >= Impact)
+        {
+            struckGround = true;
+            Smash();
+        }
         if (isAuthority && Now >= Clip.Next) Finish();
     }
+
+    // When the blow reaches the ground, for those that do, and what happens there.
+    protected virtual float Impact => float.MaxValue;
+    protected virtual void Smash() { }
+
+    // The wind of his tail going by lifts the dust under it.
+    private protected void DragTail(float from, float to)
+    {
+        Vector3 tip = Rig.TailTip;
+        if (Now < from || Now > to || dragged == 0f)
+        {
+            lastTip = tip;
+            dragged = 1f;
+            return;
+        }
+        // Laid down by distance, not by time: the tip of a swing crosses his whole width in a blink.
+        Vector3 moved = tip - lastTip;
+        int puffs = Mathf.Min(10, (int)(moved.magnitude / (0.55f * Size)));
+        if (puffs == 0) return;
+        for (int i = 1; i <= puffs; i++)
+            ShinImpact.Skid(lastTip + moved * (i / (float)puffs), moved / Mathf.Max(GetDeltaTime(), 0.001f), Size, 1.15f);
+        lastTip = tip;
+    }
+
+    private Vector3 lastTip;
+    private float dragged;
+    private bool struckGround;
 
     // What he lets out as the attack begins, if anything.
     protected virtual string Voice => null;
@@ -132,7 +164,7 @@ public abstract class ShinSkill : BaseSkillState
             Damage(index), Proc, Force(index), Effect, Atomic, GetSkillDamageSource(), Inside, victims, critical, Facing * Force(index), points);
         if (count == 0) return;
         for (int i = 0; i < Mathf.Min(points.Count, 3); i++)
-            if (Repeat(index) <= 0f) RiftmawRig.ImpactFlash(RiftmawArt.HeavyFlash, points[i], Facing, 1.6f + Size);
+            if (Repeat(index) <= 0f) ShinImpact.Hit(Rig, points[i], Facing, Mathf.Clamp(Damage(index) / 4f, 0.7f, 1.4f));
         Landed(index, count);
 
         bool Inside(HurtBox box)
@@ -151,9 +183,9 @@ public abstract class ShinSkill : BaseSkillState
         }
     }
 
-    private protected void Slam(float strength)
+    private protected void Slam(float strength, float ahead = 0f)
     {
-        RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, strength * Size, out _);
+        ShinImpact.Slam(Feet + Facing * (ahead * Size), Size, Mathf.Min(1f, 0.7f * strength));
         ShinSound.Play(strength > 1.2f ? "crash" : "slam", gameObject);
         Rig.Shake(0.22f * strength, 0.4f, 45f);
     }
@@ -200,6 +232,9 @@ public sealed class GillBurst : ShinSkill
     public override void FixedUpdate()
     {
         base.FixedUpdate();
+        if (Now >= Clip.Hits[0].From && Now <= Clip.Hits[0].To + 0.2f)
+            for (int i = 0; i < 2; i++)
+                ShinImpact.Steam(Rig.At(Rig.Model.Gills[Random.Range(0, Rig.Model.Gills.Length)]) + Facing * (Random.Range(0f, 2.5f) * Size), Facing * (Random.Range(2f, 6f) * Size), Size);
         if (pooled || Now < 1.15f) return;
         pooled = true;
         Vector3 spot = Feet + Facing * (3.6f * Size);
@@ -217,8 +252,18 @@ public sealed class BellySlide : ShinSkill
     protected override float Turning => 70f;
     protected override void Swing(int hit)
     {
-        Slam(0.6f);
+        Slam(0.8f, 1f);
         ShinSound.Play("slide", gameObject);
+    }
+
+    // He ploughs a furrow of dust the whole way.
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (Now < Clip.Hits[0].From || Now > Clip.Hits[0].To + 0.25f || !isGrounded) return;
+        Vector3 side = Vector3.Cross(Vector3.up, Facing) * (0.9f * Size);
+        ShinImpact.Skid(Feet + side + Facing * Size, (Facing + side) * 5f, Size, 1.1f);
+        ShinImpact.Skid(Feet - side + Facing * Size, (Facing - side) * 5f, Size, 1.1f);
     }
     protected override void Landed(int hit, int enemies) => ShinSound.Play("hit", gameObject);
 }
@@ -233,8 +278,14 @@ public sealed class DeathThroes : ShinSkill
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit)
     {
-        if (hit == Clip.Hits.Length - 1) Slam(1.5f);
+        if (hit == Clip.Hits.Length - 1) Slam(1.5f, 0.8f);
         else ShinSound.Play("whoosh", gameObject);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        DragTail(Clip.Hits[0].From - 0.1f, Clip.Hits[^1].To);
     }
 }
 
@@ -251,7 +302,7 @@ public sealed class LurchingMaul : ShinSkill
     protected override void Swing(int hit)
     {
         ShinSound.Play(strike == 2 ? "chomp" : "whoosh", gameObject);
-        if (strike == 2) Slam(0.8f);
+        if (strike == 2) Slam(0.9f, 2.4f);
     }
     protected override void Landed(int hit, int enemies) => ShinSound.Play("hit", gameObject);
 }
@@ -264,9 +315,21 @@ public sealed class TailWhip : ShinSkill
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit)
     {
-        RiftmawArt.DustAt(Feet + Facing * (4f * Size), RiftmawArt.SlamDust, 1.1f * Size, out _);
         ShinSound.Play("crack", gameObject);
-        Rig.Shake(0.28f, 0.35f, 45f);
+    }
+    protected override float Impact => Clip.Mark("impact");
+    protected override void Smash()
+    {
+        // The whole length of it comes down at once.
+        ShinImpact.Slam(Rig.TailTip, Size, 0.9f);
+        ShinImpact.Slam(Feet + Facing * (2.6f * Size), Size, 0.5f);
+        Rig.Shake(0.34f, 0.4f, 50f);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        DragTail(0.85f, 1.3f);
     }
 }
 
@@ -278,7 +341,7 @@ public sealed class Collapse : ShinSkill
     protected override float Force(int hit) => 1300f;
     protected override float Turning => 50f;
     protected override DamageType Effect => DamageType.Stun1s;
-    protected override void Swing(int hit) => Slam(1.5f);
+    protected override void Swing(int hit) => Slam(1.6f, 2.2f);
 }
 
 public sealed class Meltdown : ShinSkill
@@ -384,9 +447,18 @@ public sealed class TailLash : ShinSkill
     protected override void Swing(int hit)
     {
         ShinSound.Play(strike == 2 ? "stab" : "sweep", gameObject);
-        if (strike != 2) return;
-        RiftmawArt.DustAt(Feet + Facing * (5f * Size), RiftmawArt.SlamDust, 1.3f * Size, out _);
-        Rig.Shake(0.4f, 0.4f, 55f);
+    }
+    protected override float Impact => strike == 2 ? ShinRig.StabLands : float.MaxValue;
+    protected override void Smash()
+    {
+        ShinImpact.Slam(Rig.TailTip, Size, 0.95f);
+        Rig.Shake(0.5f, 0.45f, 60f);
+    }
+
+    public override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (strike != 2) DragTail(Clip.Hits[0].From - 0.12f, Clip.Hits[0].To + 0.1f);
     }
     protected override void Landed(int hit, int enemies)
     {
@@ -493,8 +565,9 @@ public sealed class UnstoppableMarch : ShinSkill
         if (Now >= steps * Clip.Length / 4f)
         {
             steps++;
-            RiftmawArt.DustAt(Feet, RiftmawArt.SlamDust, 0.8f * Size, out _);
-            Rig.Shake(0.24f, 0.3f, 45f);
+            // Left and right in turn, under the foot that has just come down.
+            ShinImpact.Slam(Rig.FootPoint(steps % 2 == 0), Size, 0.6f);
+            Rig.Shake(0.30f, 0.35f, 50f);
             if (isAuthority)
                 ShinDamage.Blast(characterBody, Feet + Vector3.up, 5.5f * Size, Damage(0), 0.7f, Force(0), DamageType.Generic, false,
                     GetSkillDamageSource(), box => box.collider.ClosestPoint(Feet).y < Feet.y + 3f);

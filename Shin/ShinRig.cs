@@ -200,6 +200,7 @@ public sealed class ShinRig : MonoBehaviour
             Bones[i].localPosition = move[i];
         }
         LowerTail(dt);
+        DriveTail();
         Plant(dt, onGround);
         Resize();
         blood?.Update(dt);
@@ -219,6 +220,51 @@ public sealed class ShinRig : MonoBehaviour
         legs.Update(dt, !free, walking ? heading : 0f, walking);
     }
 
+    private void FindTail()
+    {
+        if (tail != null) return;
+        tail = System.Array.FindAll(Bones, b => b.name.StartsWith("tail"));
+        System.Array.Sort(tail, (a, b) => a.IsChildOf(b) ? 1 : -1);
+        reach = new Vector3[tail.Length];
+    }
+
+    // The very end of his tail, a little past its last bone.
+    internal Vector3 TailTip
+    {
+        get
+        {
+            FindTail();
+            return tail[^1].position * 2f - tail[^2].position;
+        }
+    }
+
+    internal Vector3 FootPoint(bool right)
+    {
+        foot ??= new[] { System.Array.Find(Bones, b => b.name.Contains("foot.L")), System.Array.Find(Bones, b => b.name.Contains("foot.R")) };
+        var bone = foot[right ? 1 : 0];
+        return bone ? bone.position : transform.position;
+    }
+
+    private Transform[] foot;
+    internal const float StabLands = 1.50f;
+
+    // The stab was drawn for open air. Here the end of his tail is bent on down until it is buried in whatever ground lies beneath it.
+    private void DriveTail()
+    {
+        if (!Body || action is not { Name: "TailStab" }) return;
+        float drive = Smooth(Mathf.InverseLerp(1.22f, StabLands, actionTime)) * (1f - Smooth(Mathf.InverseLerp(1.95f, 2.6f, actionTime))) * Smooth(actionWeight);
+        if (drive <= 0f) return;
+        Vector3 tip = TailTip;
+        if (!Physics.Raycast(tip + Vector3.up * Scale, Vector3.down, out var ground, 7f * Scale, LayerIndex.world.mask, QueryTriggerInteraction.Ignore)) return;
+        Vector3 goal = Vector3.Lerp(tip, ground.point - Vector3.up * (0.25f * Scale), drive);
+        for (int pass = 0; pass < 4; pass++)
+            for (int i = tail.Length - 2; i >= tail.Length / 4; i--)
+            {
+                var bend = Quaternion.FromToRotation(TailTip - tail[i].position, goal - tail[i].position);
+                tail[i].rotation = Quaternion.RotateTowards(Quaternion.identity, bend, 5f) * tail[i].rotation;
+            }
+    }
+
     private const float TailHeight = 0.35f;
     private Transform[] tail;
     private Vector3[] reach;
@@ -232,12 +278,7 @@ public sealed class ShinRig : MonoBehaviour
         bool free = dead || change is { Done: false } || action is { Name: "LashLeft" or "LashRight" or "TailStab" };
         lowered = Mathf.MoveTowards(lowered, free ? 0f : 1f, dt * 2.2f);
         if (lowered <= 0f) return;
-        if (tail == null)
-        {
-            tail = System.Array.FindAll(Bones, b => b.name.StartsWith("tail"));
-            System.Array.Sort(tail, (a, b) => a.IsChildOf(b) ? 1 : -1);
-            reach = new Vector3[tail.Length];
-        }
+        FindTail();
         for (int i = 0; i < tail.Length - 1; i++) reach[i] = tail[i + 1].position - tail[i].position;
         float height = Mathf.Lerp(1f, TailHeight, Smooth(lowered));
         for (int i = 0; i < tail.Length - 1; i++)
@@ -268,7 +309,7 @@ public sealed class ShinRig : MonoBehaviour
             {
                 if (action == null || !skillOwned) Play(land, Mathf.Lerp(1.7f, 1.05f, hard), false, 0.05f);
                 Footfall(transform.position, Mathf.Lerp(0.6f, 1.5f, hard));
-                if (hard > 0.6f) RiftmawArt.DustAt(transform.position, RiftmawArt.SlamDust, Scale * hard, out _);
+                if (hard > 0.45f) ShinImpact.Slam(transform.position, Scale, hard * (Form == 2 ? 0.5f : Form == 3 ? 0.7f : 0.95f));
             }
             fallSpeed = 0f;
             jumped = false;
