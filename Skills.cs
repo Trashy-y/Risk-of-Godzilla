@@ -162,7 +162,7 @@ public sealed class RendingClaws : RiftmawSkill
                 center += Vector3.up * (1.65f * biteLift);
             if (isAuthority)
             {
-                targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 3.9f : 2.05f, 1f, 240f, DamageType.Generic);
+                targets = Blast(center, bite ? 3.5f : 4.1f, bite ? 4.4f : 2.3f, 1f, 240f, DamageType.Generic);
                 if (targets > 0)
                     Reactor.AddHeat(bite ? 19f : 10f);
             }
@@ -686,9 +686,9 @@ public sealed class FlyingDropkick : RiftmawSkill
 
 public sealed class AtomicBlast : RiftmawSkill
 {
-    internal const float MinimumDamage = 9f;
-    internal const float PartialHeatCeiling = 16f;
-    internal const float FullHeatDamage = 20.5f;
+    internal const float MinimumDamage = 10f;
+    internal const float PartialHeatCeiling = 18f;
+    internal const float FullHeatDamage = 24f;
     internal const float Cooldown = 14f;
     internal const float FullHeatRadius = 18f;
     internal const float PartialHeatRadius = 16f;
@@ -768,7 +768,8 @@ public sealed class AtomicBlast : RiftmawSkill
             float radius = fullHeat ? 24f : Mathf.Lerp(12.5f, 20f, heat);
             float reach = fullHeat ? FullHeatRadius : Mathf.Lerp(12.5f, PartialHeatRadius, heat);
             if (isAuthority)
-                Blast(target + normal * 0.38f, reach,
+                // Lifted well off the ground, or a bump in it would count as cover from the blast.
+                Blast(target + normal * 1.6f, reach,
                     fullHeat ? FullHeatDamage : Mathf.Lerp(MinimumDamage, PartialHeatCeiling, heat), 1f,
                     fullHeat ? 350f : 1050f, DamageType.Generic);
             Reactor.Rig.AtomicDetonation(target, normal, radius, heat, fullHeat, GetTeam());

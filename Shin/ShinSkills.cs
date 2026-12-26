@@ -38,6 +38,8 @@ public abstract class ShinSkill : BaseSkillState
     protected abstract float Damage(int hit);
     // Seconds between repeats inside one long hit; zero strikes each enemy once.
     protected virtual float Repeat(int hit) => 0f;
+    // How far above his feet a hit reaches, before his size. Lift is how far up he is aiming, from 0 to 0.85.
+    protected virtual float Tall(float lift) => 3.4f;
     protected virtual void Swing(int hit) { }
     protected virtual void Landed(int hit, int enemies) { }
 
@@ -156,9 +158,9 @@ public abstract class ShinSkill : BaseSkillState
 
     private void Land(int index, ShinHit hit)
     {
-        float reach = hit.Reach * Size * 1.12f, tall = 3.4f * Size;
-        var victims = struck[index];
         float lift = Mathf.Clamp(GetAimRay().direction.y, -0.2f, 0.85f);
+        float reach = hit.Reach * Size * 1.12f, tall = Tall(Mathf.Max(0f, lift)) * Size;
+        var victims = struck[index];
         points.Clear();
         int count = ShinDamage.Blast(characterBody, Feet + Vector3.up * (1.2f * Size), Mathf.Sqrt(reach * reach + tall * tall),
             Damage(index), Proc, Force(index), Effect, Atomic, GetSkillDamageSource(), Inside, victims, critical, Facing * Force(index), points);
@@ -225,7 +227,7 @@ public sealed class GillBurst : ShinSkill
     protected override float Force(int hit) => 60f;
     protected override float Walking => 0.3f;
     protected override DamageType Effect => DamageType.IgniteOnHit;
-    protected override float Damage(int hit) => 0.7f;
+    protected override float Damage(int hit) => 0.9f;
     protected override float Repeat(int hit) => 0.1f;
     protected override void Swing(int hit) => ShinSound.Play("gush", gameObject);
 
@@ -247,7 +249,7 @@ public sealed class GillBurst : ShinSkill
 public sealed class BellySlide : ShinSkill
 {
     protected override string Animation => "BellySlide";
-    protected override float Damage(int hit) => 3.8f;
+    protected override float Damage(int hit) => 4.5f;
     protected override float Force(int hit) => 1100f;
     protected override float Turning => 70f;
     protected override void Swing(int hit)
@@ -272,7 +274,7 @@ public sealed class DeathThroes : ShinSkill
 {
     protected override string Animation => "DeathThroes";
     protected override string Voice => "cry_2";
-    protected override float Damage(int hit) => hit == Clip.Hits.Length - 1 ? 5.2f : 2.4f;
+    protected override float Damage(int hit) => hit == Clip.Hits.Length - 1 ? 6.5f : 3f;
     protected override float Force(int hit) => hit == Clip.Hits.Length - 1 ? 1400f : 0f;
     protected override float Turning => 40f;
     protected override DamageType Effect => DamageType.Stun1s;
@@ -296,7 +298,9 @@ public sealed class LurchingMaul : ShinSkill
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 3f)) switch { 0 => "MaulLeft", 1 => "MaulRight", _ => "MaulSlam" };
     protected override string Voice => strike == 2 ? "cry_3" : null;
-    protected override float Damage(int hit) => strike == 2 ? 4.8f : 2.6f;
+    protected override float Damage(int hit) => strike == 2 ? 5.6f : 3f;
+    // He rears up to snap at whatever flies over him.
+    protected override float Tall(float lift) => 3.4f + 3f * lift;
     protected override float Walking => 0.4f;
     protected override float Force(int hit) => strike == 2 ? 700f : 200f;
     protected override void Swing(int hit)
@@ -310,7 +314,9 @@ public sealed class LurchingMaul : ShinSkill
 public sealed class TailWhip : ShinSkill
 {
     protected override string Animation => "TailWhip";
-    protected override float Damage(int hit) => 5.6f;
+    protected override float Damage(int hit) => 6.5f;
+    // The tail comes down from high overhead, through anything in the air above the line.
+    protected override float Tall(float lift) => 8f;
     protected override float Force(int hit) => 900f;
     protected override DamageType Effect => DamageType.Stun1s;
     protected override void Swing(int hit)
@@ -338,7 +344,7 @@ public sealed class Collapse : ShinSkill
 {
     protected override string Animation => "Collapse";
     protected override string Voice => "cry_3";
-    protected override float Damage(int hit) => 5.4f;
+    protected override float Damage(int hit) => 6f;
     protected override float Force(int hit) => 1300f;
     protected override float Turning => 50f;
     protected override DamageType Effect => DamageType.Stun1s;
@@ -442,7 +448,7 @@ public sealed class TailLash : ShinSkill
     private int strike;
     protected override string Animation => (strike = Core.NextStrike(3, 4f)) switch { 0 => "LashLeft", 1 => "LashRight", _ => "TailStab" };
     protected override string Voice => strike == 2 ? "cry_4" : null;
-    protected override float Damage(int hit) => strike == 2 ? 6.8f : 3.6f;
+    protected override float Damage(int hit) => strike == 2 ? 7.6f : 4f;
     protected override float Force(int hit) => strike == 2 ? 1000f : 250f;
     protected override float Walking => 0.35f;
     protected override void Swing(int hit)
@@ -474,7 +480,7 @@ public sealed class DorsalBarrage : ShinSkill
     private int volley;
     private ShinBreath light;
     protected override string Animation => "DorsalBarrage";
-    protected override float Damage(int hit) => 1.9f;
+    protected override float Damage(int hit) => 2f;
 
     public override void OnEnter()
     {
@@ -517,7 +523,7 @@ public sealed class DorsalBarrage : ShinSkill
     {
         ShinSound.Play("dorsal", gameObject);
         Rig.Shake(0.2f, 0.25f, 45f);
-        var targets = Core.Targets(45f, false).Take(4).Select(b => b.corePosition).ToList();
+        var targets = Core.Targets(45f, false).Take(4).Select(b => Core.Mark(b)).ToList();
         // Each volley outlasts the gap to the next, so the whole fan stands until the last one dies.
         Light.Volley(targets, (volley == Volleys.Length ? 0.85f : 0.55f) / Rate, targets.Count == 0 ? 11 : 8);
         if (isAuthority)
@@ -551,8 +557,7 @@ public sealed class UnstoppableMarch : ShinSkill
         // Exactly as fast as the ground goes by under him.
         Rate = 1.9f;
         Begin("March", 0.3f);
-        characterBody.baseArmor += Hide;
-        characterBody.MarkAllStatsDirty();
+        Core.Guard = Hide;
         wasUnmovable = (characterBody.bodyFlags & CharacterBody.BodyFlags.Unmovable) != 0;
         characterBody.bodyFlags |= CharacterBody.BodyFlags.Unmovable;
     }
@@ -578,8 +583,7 @@ public sealed class UnstoppableMarch : ShinSkill
 
     public override void OnExit()
     {
-        characterBody.baseArmor -= Hide;
-        characterBody.MarkAllStatsDirty();
+        Core.Guard = 0f;
         if (!wasUnmovable) characterBody.bodyFlags &= ~CharacterBody.BodyFlags.Unmovable;
         base.OnExit();
     }
@@ -591,7 +595,9 @@ public sealed class UnstoppableMarch : ShinSkill
 // Smoke pours out first, then fire, then the beam, which lasts while the button is held and there is energy to burn.
 public sealed class ShinAtomicBreath : ShinSkill
 {
-    internal const float Cost = 25f, Tick = 0.125f, SmokeDamage = 0.25f, FireDamage = 0.4f, BeamDamage = 1.2f, Drain = 25f;
+    internal const float Cost = 25f, Tick = 0.125f, SmokeDamage = 0.35f, FireDamage = 0.5f, BeamDamage = 1.6f, Drain = 25f;
+    // He is rooted to the spot for the whole of it, so his hide takes more of what he cannot dodge.
+    private const float Hide = 40f;
     private const float Range = 55f;
     // How long the beam takes to climb from the ground in front of him to where he is aiming.
     private const float Climb = 1.55f;
@@ -614,6 +620,7 @@ public sealed class ShinAtomicBreath : ShinSkill
     {
         base.OnEnter();
         gathering = ShinSound.Play("breath_gather", gameObject);
+        Core.Guard = Hide;
         // The camera steps out to one side, or his own head would hide the beam from whoever is firing it.
         if (!cameraTargetParams || !cameraTargetParams.cameraParams) return;
         var frame = cameraTargetParams.cameraParams.data;
@@ -799,6 +806,7 @@ public sealed class ShinAtomicBreath : ShinSkill
         ShinSound.Stop(ref roaring);
         if (breath) breath.Finish();
         if (wide && cameraTargetParams) cameraTargetParams.RemoveParamsOverride(view, 1.4f);
+        Core.Guard = 0f;
         Rig.Glow = 0f;
         base.OnExit();
     }

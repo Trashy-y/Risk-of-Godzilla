@@ -45,5 +45,6 @@ internal sealed class BlastReach
         return false;
     }
 
-    private bool Sees(Vector3 point) => !Physics.Linecast(center, point, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+    // Asks what the line hit even though it is not used: without that, some terrain (Abandoned Aqueduct) reports hits on nothing.
+    private bool Sees(Vector3 point) => !Physics.Linecast(center, point, out _, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
 }

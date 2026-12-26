@@ -25,11 +25,11 @@ internal static class ShinContent
     // His clips are already paced for his weight, so every form attacks at 1.0 and attack speed items scale that.
     private static readonly Dictionary<int, Shape> Forms = new()
     {
-        [2] = new Shape { Health = 140f, HealthPerLevel = 42f, Damage = 11f, Armor = 0f, Speed = 5.6f, Size = 1.35f, Height = 2.3f, Radius = 0.9f,
+        [2] = new Shape { Health = 160f, HealthPerLevel = 48f, Damage = 11f, Armor = 10f, Speed = 5.6f, Size = 1.35f, Height = 2.3f, Radius = 0.9f,
             Mass = 220f, Reach = 4.5f, CameraBack = -13.5f, CameraUp = 1.3f, Head = "head", Chest = "spine1" },
-        [3] = new Shape { Health = 180f, HealthPerLevel = 46f, Damage = 13f, Armor = 10f, Speed = 4.8f, Size = 1.25f, Height = 3.2f, Radius = 0.95f,
+        [3] = new Shape { Health = 200f, HealthPerLevel = 50f, Damage = 13f, Armor = 15f, Speed = 4.8f, Size = 1.25f, Height = 3.2f, Radius = 0.95f,
             Mass = 320f, Reach = 5.5f, CameraBack = -15.5f, CameraUp = 1.9f, Head = "head", Chest = "spine2" },
-        [4] = new Shape { Health = 240f, HealthPerLevel = 50f, Damage = 16f, Armor = 20f, Speed = 4.2f, Size = 1.3f, Height = 4.6f, Radius = 1.25f,
+        [4] = new Shape { Health = 240f, HealthPerLevel = 54f, Damage = 16f, Armor = 20f, Speed = 4.2f, Size = 1.3f, Height = 4.6f, Radius = 1.25f,
             Mass = 600f, Reach = 7.5f, CameraBack = -21f, CameraUp = 3.0f, Head = "head", Chest = "spine1" }
     };
 
@@ -71,27 +71,27 @@ internal static class ShinContent
         ["BITE_NAME"] = "Snapping Bite",
         ["BITE_DESC"] = "Snap twice for <style=cIsDamage>220% damage</style>, then lunge into a chomp for <style=cIsDamage>420% damage</style>.",
         ["GILL_NAME"] = "Gill Burst",
-        ["GILL_DESC"] = "<style=cIsDamage>Burning</style>. Spray scalding blood from your gills for <style=cIsDamage>6x70% damage</style>. It leaves a pool that <style=cIsUtility>slows</style> enemies and deals <style=cIsDamage>90% damage per second</style>.",
+        ["GILL_DESC"] = "<style=cIsDamage>Burning</style>. Spray scalding blood from your gills for <style=cIsDamage>6x90% damage</style>. It leaves a pool that <style=cIsUtility>slows</style> enemies and deals <style=cIsDamage>120% damage per second</style>.",
         ["SLIDE_NAME"] = "Belly Slide",
-        ["SLIDE_DESC"] = "Kick off and plough forward on your belly, dealing <style=cIsDamage>380% damage</style> to everything you hit.",
+        ["SLIDE_DESC"] = "Kick off and plough forward on your belly, dealing <style=cIsDamage>450% damage</style> to everything you hit.",
         ["THROES_NAME"] = "Death Throes",
-        ["THROES_DESC"] = "<style=cIsUtility>Stunning</style>. Thrash wildly for <style=cIsDamage>3x240% damage</style>, then slam down for <style=cIsDamage>520% damage</style>.",
+        ["THROES_DESC"] = "<style=cIsUtility>Stunning</style>. Thrash wildly for <style=cIsDamage>3x300% damage</style>, then slam down for <style=cIsDamage>650% damage</style>.",
         ["MAUL_NAME"] = "Lurching Maul",
-        ["MAUL_DESC"] = "Swing your body left and right for <style=cIsDamage>260% damage</style>, then slam down jaws first for <style=cIsDamage>480% damage</style>.",
+        ["MAUL_DESC"] = "Swing your body left and right for <style=cIsDamage>300% damage</style>, then slam down jaws first for <style=cIsDamage>560% damage</style>. Aim up to snap at <style=cIsUtility>flying</style> enemies.",
         ["WHIP_NAME"] = "Tail Whip",
-        ["WHIP_DESC"] = "<style=cIsUtility>Stunning</style>. Crack your tail down in a long line for <style=cIsDamage>560% damage</style>.",
+        ["WHIP_DESC"] = "<style=cIsUtility>Stunning</style>. Crack your tail down in a long line for <style=cIsDamage>650% damage</style>. It also hits <style=cIsUtility>flying</style> enemies above the line.",
         ["COLLAPSE_NAME"] = "Collapse",
-        ["COLLAPSE_DESC"] = "<style=cIsUtility>Stunning</style>. Throw yourself forward and crash down for <style=cIsDamage>540% damage</style> around you.",
+        ["COLLAPSE_DESC"] = "<style=cIsUtility>Stunning</style>. Throw yourself forward and crash down for <style=cIsDamage>600% damage</style> around you.",
         ["MELT_NAME"] = "Meltdown",
         ["MELT_DESC"] = "<style=cIsDamage>Burning</style>. Vent steam for <style=cIsDamage>90% damage</style> per hit, then cough up a wavering blast for <style=cIsDamage>170% damage</style> per hit. <style=cIsHealth>Costs 8% of your current health</style>.",
         ["LASH_NAME"] = "Tail Lash",
-        ["LASH_DESC"] = "Sweep your tail twice for <style=cIsDamage>360% damage</style>, then stab down for <style=cIsDamage>680% damage</style>. Hits restore <style=cIsUtility>Nuclear Energy</style>.",
+        ["LASH_DESC"] = "Sweep your tail twice for <style=cIsDamage>400% damage</style>, then stab down for <style=cIsDamage>760% damage</style>. Hits restore <style=cIsUtility>Nuclear Energy</style>.",
         ["BARRAGE_NAME"] = "Dorsal Barrage",
-        ["BARRAGE_DESC"] = "Fire 4 volleys of beams from your back that seek up to 4 enemies for <style=cIsDamage>190% damage</style> each. Prefers <style=cIsUtility>flying</style> enemies.",
+        ["BARRAGE_DESC"] = "Fire 4 volleys of beams from your back that seek up to 4 enemies for <style=cIsDamage>200% damage</style> each. Prefers <style=cIsUtility>flying</style> enemies.",
         ["MARCH_NAME"] = "Unstoppable March",
         ["MARCH_DESC"] = "Stride forward for 5s with <style=cIsUtility>60 armor</style> and <style=cIsUtility>no knockback</style>. Every step shakes the ground for <style=cIsDamage>200% damage</style>.",
         ["BREATH_NAME"] = "Atomic Breath",
-        ["BREATH_DESC"] = "Pour out smoke, then fire, then a piercing beam for <style=cIsDamage>120% damage</style> per hit. Hold to keep firing. Needs <style=cIsUtility>25% Nuclear Energy</style> and drains it."
+        ["BREATH_DESC"] = "Pour out smoke, then fire, then a piercing beam for <style=cIsDamage>160% damage</style> per hit. Hold to keep firing. Gain <style=cIsUtility>40 armor</style> throughout. Needs <style=cIsUtility>25% Nuclear Energy</style> and drains it."
     };
 
     internal static void ApplyLanguage()

@@ -231,7 +231,7 @@ internal sealed class ShinPool : MonoBehaviour
         }
         if (Time.fixedTime < nextTick) return;
         nextTick = Time.fixedTime + 0.5f;
-        ShinDamage.Blast(owner, transform.position + Vector3.up * 0.6f, radius, 0.45f, 0.2f, 0f, DamageType.SlowOnHit, true, source,
+        ShinDamage.Blast(owner, transform.position + Vector3.up * 0.6f, radius, 0.6f, 0.2f, 0f, DamageType.SlowOnHit, true, source,
             box => box.collider.ClosestPoint(transform.position).y < transform.position.y + 1.8f);
     }
 }

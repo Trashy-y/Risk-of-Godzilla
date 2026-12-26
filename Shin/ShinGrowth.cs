@@ -50,8 +50,9 @@ internal sealed class ShinGrowth : MonoBehaviour
     internal static bool Enemy(CharacterBody self, CharacterBody other) =>
         self && Hostile(self, other) && other.healthComponent && other.healthComponent.alive;
 
+    // Barrels and other props count as enemies to the game, but nobody controls them.
     private static bool Hostile(CharacterBody self, CharacterBody other) =>
-        other && other.teamComponent && self.teamComponent &&
+        other && other.master && other.teamComponent && self.teamComponent &&
         TeamMask.GetEnemyTeams(self.teamComponent.teamIndex).HasTeam(other.teamComponent.teamIndex);
 
     internal static int Near(CharacterBody self, float radius) =>
@@ -198,12 +199,24 @@ public sealed class ShinCore : MonoBehaviour
         if (NetworkServer.active && machine.state is not ShinEvolve and not ShinArrive) Adapt();
     }
 
+    // Extra armor while an attack lasts. Kept apart from his adaptations, so that gaining one in the middle of it upsets neither.
+    private float guard;
+    internal float Guard
+    {
+        set
+        {
+            body.baseArmor += value - guard;
+            guard = value;
+            body.MarkAllStatsDirty();
+        }
+    }
+
     private void ApplyTraits()
     {
         if (applied == Growth.State.Count) return;
         applied = Growth.State.Count;
         var plain = BodyCatalog.GetBodyPrefabBodyComponent(body.bodyIndex);
-        body.baseArmor = plain.baseArmor + (Growth.Has(Trait.HardenedCarapace) ? 15f : 0f);
+        body.baseArmor = plain.baseArmor + (Growth.Has(Trait.HardenedCarapace) ? 15f : 0f) + guard;
         body.baseRegen = plain.baseRegen + (Growth.Has(Trait.AcceleratedRegeneration) ? 1f : 0f);
         body.MarkAllStatsDirty();
     }
@@ -226,10 +239,10 @@ public sealed class ShinCore : MonoBehaviour
             var target = Targets(40f, flying: true).FirstOrDefault();
             if (target)
             {
-                ShinBeam.Flash(Rig.BackPoint(), target.corePosition, 0.35f * Rig.Scale, 0.35f);
+                ShinBeam.Flash(Rig.BackPoint(), Mark(target), 0.35f * Rig.Scale, 0.35f);
                 Rig.Flare(Trait.DorsalTargeting);
                 ShinSound.Play("ray", gameObject);
-                ShinDamage.Blast(body, target.corePosition, 1.5f, Form == 4 ? 2.6f : 1.6f, 0.7f, 200f, atomic: true);
+                ShinDamage.Blast(body, Mark(target), 1.5f, Form == 4 ? 2.6f : 1.6f, 0.7f, 200f, atomic: true);
             }
         }
         if (Growth.Has(Trait.ThermalDischarge) && now >= nextPulse && ShinGrowth.Near(body, 9f) >= 4)
@@ -261,11 +274,16 @@ public sealed class ShinCore : MonoBehaviour
 
     internal IEnumerable<CharacterBody> Targets(float range, bool flying) =>
         CharacterBody.readOnlyInstancesList.Where(b => ShinGrowth.Enemy(body, b) && (!flying || b.isFlying)
-                && (b.corePosition - body.corePosition).sqrMagnitude < range * range && Sees(b.corePosition))
+                && (b.corePosition - body.corePosition).sqrMagnitude < range * range && (Sees(b.corePosition) || Sees(Above(b))))
             .OrderBy(b => (b.corePosition - body.corePosition).sqrMagnitude * (b.isFlying ? 0.35f : 1f)).ToList();
 
+    // An enemy climbing out of the ground has its middle still buried, so he shoots at the part that shows.
+    internal Vector3 Mark(CharacterBody target) => Sees(target.corePosition) ? target.corePosition : Above(target);
+    private static Vector3 Above(CharacterBody target) => new(target.corePosition.x, Mathf.Max(target.corePosition.y, target.footPosition.y) + 1f, target.corePosition.z);
+
     private bool Sees(Vector3 point) =>
-        !Physics.Linecast(Rig.BackPoint() + Vector3.up, point, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
+        // Without asking for the hit, some terrain reports one where there is nothing. See BlastReach.
+        !Physics.Linecast(Rig.BackPoint() + Vector3.up, point, out _, LayerIndex.world.mask, QueryTriggerInteraction.Ignore);
 }
 
 internal static class ShinDamage

@@ -16,12 +16,12 @@ Play as Godzilla in **Risk of Rain 2**. Land claw, bite, tail, and stomp hits to
 | Slot | Move | How it plays |
 | --- | --- | --- |
 | Passive | Reactor Heat | Claw, tail, and utility hits fill the meter. Save your Heat for an atomic special. |
-| Primary | Rending Claws | Hold the primary button to rake left and right for 205% each, then lunge in and bite for 390% and extra Heat. Aim up to bite low-flying enemies. |
+| Primary | Rending Claws | Hold the primary button to rake left and right for 230% each, then lunge in and bite for 440% and extra Heat. Aim up to bite low-flying enemies. |
 | Secondary | Tail Sweep | Spin a full circle and whip the tail through everything around you for 425% damage and heavy knockback. Each enemy hit adds Heat, up to five. 5-second cooldown. |
 | Utility | Seismic Stomp | Rear up and stomp forward, stunning enemies with a 560% shockwave that also reaches low fliers. Use it in midair to dive down and stomp on landing. 8-second cooldown. |
 | Utility alternate | Flying Dropkick | Sail feet-first a long way and stun enemies on impact or landing for 640% damage, rebounding off what you hit. Build Heat on hit. 9-second cooldown. |
 | Special | Atomic Breath | Tap for a brief aimed shot that preserves Heat (5.5-second cooldown). Hold for the full piercing beam, 95% to 125% per tick by Heat (10-second cooldown). You can move at 30% speed while firing the held aimed beam. At 100% Heat, aim at least 20° upward to keep it aimed, or aim lower for a skyward beam that pulses for 340% within 18 meters. |
-| Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 900% to 1600% damage. You are invulnerable during the 0.43-second beam. At 100% Heat, protection begins 0.6 seconds before firing and the impact deals 2050% within 18 meters and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
+| Special alternate | Atomic Blast | Tap for the same quick aimed shot as Atomic Breath, which preserves Heat and can pick off fliers (5.5-second cooldown). Hold to fire a short shot that detonates on impact for 1000% to 1800% damage. You are invulnerable during the 0.43-second beam. At 100% Heat, protection begins 0.6 seconds before firing and the impact deals 2050% within 18 meters and raises a mushroom cloud with a 43-meter knockback wave. 14-second cooldown. |
 
 ## Shin Godzilla
 

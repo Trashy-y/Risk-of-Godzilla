@@ -116,7 +116,7 @@ internal sealed class RiftmawContent : IContentPackProvider
         ["PASSIVE_NAME"] = "Reactor Heat",
         ["PASSIVE_DESC"] = "Claws, bites, tail strikes and utility hits build <style=cIsUtility>Reactor Heat</style>. Heat never decays. Hold your Special to spend it all. At <style=cIsUtility>100% Heat</style>, your Special gains a new effect.",
         ["CLAW_NAME"] = "Rending Claws",
-        ["CLAW_DESC"] = "Slash twice for <style=cIsDamage>205% damage</style> per hit. Finish with a lunging bite for <style=cIsDamage>390% damage</style> and extra Heat. Aim up to bite low-flying enemies.",
+        ["CLAW_DESC"] = "Slash twice for <style=cIsDamage>230% damage</style> per hit. Finish with a lunging bite for <style=cIsDamage>440% damage</style> and extra Heat. Aim up to bite low-flying enemies.",
         ["TAIL_NAME"] = "Tail Sweep",
         ["TAIL_DESC"] = "Spin and whip nearby enemies away for <style=cIsDamage>425% damage</style>. Each enemy hit builds Heat, up to <style=cIsUtility>5 enemies</style>.",
         ["STOMP_NAME"] = "Seismic Stomp",
