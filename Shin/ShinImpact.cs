@@ -103,12 +103,12 @@ internal sealed class ShinImpact : MonoBehaviour
     {
         var surface = SurfaceDefProvider.GetObjectSurfaceDef(ground.collider, ground.point);
         // The colours surfaces are filed under are far louder than the surfaces themselves, so only a little of the hue is kept.
-        var plain = new Color(0.54f, 0.49f, 0.43f);
+        var plain = new Color(0.66f, 0.575f, 0.475f);
         if (!surface) return plain;
         if (surface.name.Contains("Snow") || surface.name.Contains("Ice")) return new Color(0.86f, 0.89f, 0.93f);
         var colour = surface.approximateColor;
         float grey = Mathf.Clamp(colour.grayscale, 0.45f, 0.75f);
-        return Color.Lerp(Color.Lerp(new Color(grey, grey, grey), colour, 0.18f), plain, 0.45f);
+        return Color.Lerp(Color.Lerp(new Color(grey * 1.04f, grey, grey * 0.92f), colour, 0.05f), plain, 0.6f);
     }
 
     // Dust and steam are drawn without the stage's lights, so they are tinted here by how bright and what colour the place is.
@@ -137,9 +137,9 @@ internal sealed class ShinImpact : MonoBehaviour
         var earth = Earth(ground);
         Vector3 up = ground.normal, point = ground.point;
         float big = size * Mathf.Lerp(0.55f, 1f, strength);
-        ShinCrack.Open(point, up, size * strength, earth * 0.20f);
+        ShinCrack.Open(point, up, size * strength, earth * 0.16f);
 
-        here.paint.SetColor(Tint, earth * 0.8f);
+        here.paint.SetColor(Tint, earth * 0.66f);
         here.rockLook.SetPropertyBlock(here.paint);
         for (int i = Mathf.RoundToInt(26f * strength); i > 0; i--)
         {

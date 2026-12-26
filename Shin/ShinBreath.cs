@@ -331,8 +331,8 @@ internal sealed class ShinBreath : MonoBehaviour
                 rays.Add(ray = new Ray { Halo = Straight("Dorsal halo", new Color(0.46f, 0.26f, 1f, 0.55f), haloLook), Core = Straight("Dorsal beam", new Color(1f, 0.93f, 0.90f, 1f), shaftLook) });
             }
             ray.From = spikes[dorsalFrom + Mathf.Clamp((int)(along * reach), 0, reach - 1)];
-            // From his hips they point behind him, from his shoulders up and over his head.
-            float pitch = Mathf.Lerp(158f, 62f, along) + Random.Range(-9f, 9f), lean = Random.Range(-38f, 38f);
+            // From his hips they lean back behind him, from his shoulders up and over his head.
+            float pitch = Mathf.Lerp(136f, 62f, along) + Random.Range(-9f, 9f), lean = Random.Range(-38f, 38f);
             ray.Way = Quaternion.AngleAxis(lean, Vector3.forward) * new Vector3(0f, Mathf.Sin(pitch * Mathf.Deg2Rad), Mathf.Cos(pitch * Mathf.Deg2Rad));
             ray.Drift = Random.onUnitSphere * 9f;
             ray.Aimed = aimed;

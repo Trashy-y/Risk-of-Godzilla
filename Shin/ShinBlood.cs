@@ -364,7 +364,7 @@ internal sealed class ShinBlood
         // It tears here and there, and a thin flow is mostly tears.
         float full = Mathf.InverseLerp(1.2f, 5f, gush.Amount);
         // Thrown round by a swing it flies apart, or it would wind itself about him in hoops.
-        full -= 1.3f * Mathf.InverseLerp(1.2f, 3.6f, ropeSpeed[s].magnitude / scale);
+        full -= 1.5f * Mathf.InverseLerp(0.7f, 2.4f, ropeSpeed[s].magnitude / scale);
         float whole = Mathf.Clamp01((Mathf.PerlinNoise(now * 6.5f, seed + 80f) - Mathf.LerpUnclamped(0.46f, 0.20f, full)) * 3.2f);
         float thick = flows && flowing[s] ? (Mathf.Lerp(0.008f, 0.020f, full) + 0.013f * Mathf.Sqrt(gush.Amount)) * scale * whole * (0.75f + 0.5f * Mathf.PerlinNoise(now * 9f, seed)) : 0f;
         bool lands = Ground(from, leave, out Vector3 ground, out Vector3 up);

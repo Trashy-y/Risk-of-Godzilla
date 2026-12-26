@@ -323,6 +323,7 @@ public sealed class TailWhip : ShinSkill
         // The whole length of it comes down at once.
         ShinImpact.Slam(Rig.TailTip, Size, 0.9f);
         ShinImpact.Slam(Feet + Facing * (2.6f * Size), Size, 0.5f);
+        ShinSound.Play("slam", gameObject);
         Rig.Shake(0.34f, 0.4f, 50f);
     }
 
