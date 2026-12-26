@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Balanced both Godzillas against the game's own survivors, measured on single enemies, on groups and in fights at 2, 10 and 20 minutes.
+
+Shin Godzilla's second form has 160 health and 10 armor, up from 140 and 0. Gill Burst deals 6x90% and its pool 120% per second, Belly Slide 450%, and Death Throes 300% per hit and 650% for the slam. He can aim his bites and Gill Burst up at flying enemies, and the blood sprays where he aims.
+
+His third form has 200 health and 20 armor, up from 180 and 10. Lurching Maul deals 320%, 320% and 600%, Tail Whip 650%, Collapse 600%, and Meltdown 100% per hit of steam and 220% per hit of the blast. Tail Whip hits flying enemies above its line, and Lurching Maul reaches higher when he aims up.
+
+His fourth form gains 54 health per level, up from 50. Tail Lash deals 400%, 400% and 760%, Dorsal Barrage 200% per beam, and Atomic Breath 35% per hit of smoke, 50% of fire and 160% of the beam. He has 40 extra armor for as long as Atomic Breath lasts.
+
+The original Godzilla's Rending Claws deal 230% and the bite 440%, up from 205% and 390%. Atomic Blast deals 1000% to 1800%, or 2400% at full Heat, up from 900% to 1600% and 2050%.
+
+Fixed attacks missing on Abandoned Aqueduct. The ground there reported cover where there was none, so Dorsal Barrage could ignore enemies in plain sight and blasts could pass over them. Dorsal Barrage no longer wastes beams on explosive barrels, and Atomic Blast no longer loses its hits to small bumps in the ground when it lands close by.
+
 Shin Godzilla's other beams follow the film too. Dorsal Barrage throws a whole fan of white beams, each from its own lit spike along his back, and whatever they catch goes up in a fireball. Meltdown splits his skin with molten light, buries the ground around him in steam, and coughs up fire that only now and then catches into a beam. Damage is unchanged.
 
 His weight now shows on the ground. Unstoppable March, Tail Lash, Tail Whip, Collapse, Belly Slide, Death Throes, the last blow of Lurching Maul and hard landings crack the earth, throw up rock and roll dust away from him, coloured by the ground and light of the stage. The last stab of Tail Lash drives its tip into the ground instead of stopping above it. His blows no longer borrow Godzilla's orange hit flash.
